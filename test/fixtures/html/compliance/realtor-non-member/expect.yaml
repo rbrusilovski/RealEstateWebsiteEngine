@@ -1,0 +1,8 @@
+# The Florida good page set for palmetto-team-fl, whose site.yaml says is_realtor_member: false, plus the term
+# "REALTOR®" in the homepage copy and a Block R logo (Phase 2 Step 4.2): a non-member may use neither, so the
+# run exits 1 with only REALTOR-NON-MEMBER. The logo PNG is makePng(24, 24, [0, 80, 160]) from
+# test/fixtures/tools/make-png.js.
+site: palmetto-team-fl
+exit: 1
+rules:
+  - REALTOR-NON-MEMBER

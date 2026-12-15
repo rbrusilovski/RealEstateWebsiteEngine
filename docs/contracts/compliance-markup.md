@@ -168,11 +168,33 @@ nearest common block.
 | `data-re-consent-disclosure` | the consent disclosure text next to the SMS box | Step 4.4, Phase 6 |
 | `data-re-eho` | the Equal Housing Opportunity statement or logo | Step 4.4 |
 | `data-re-realtor-footnote` | the REALTOR® definition footnote | Step 4.2 |
-| `data-re-block-r` | the Block R logo `<img>` | Step 4.2 |
+| `data-re-block-r` | the Block R logo `<img>`, or a container holding it | Step 4.2 |
 
 Heuristics: a form that collects a phone number is one with a `data-re-contact="phone"` field or an
 `input[type=tel]`; without a `data-re-eho` mark the statement is found in visible text (logo `alt` text
 included). The owning steps record any further detail here as they implement it.
+
+### REALTOR® marks (Step 4.2, `compliance.realtor`)
+
+- **Footnote.** `data-re-realtor-footnote` marks the element holding the REALTOR® definition. With any such
+  mark on a page, only marked footnotes count there, and their visible text must contain the rule's
+  definition (`REALTOR-FOOTNOTE` `params.definition`, "member of the National Association of REALTORS®"; case
+  and ® ignored). A page with no mark uses the heuristic: any line of visible text containing the definition.
+  The footnote must come after the term's first use on the page (in visible-text line order); its lines are
+  exempt from the adjacency and descriptor rules, not from the case rule.
+- **Block R.** `blockRImages(page)` returns every visible `<img>` marked `data-re-block-r` (on the image, or
+  the images inside a marked container; a marked element with no image counts as a logo with no file), plus
+  (fail closed, always on) every unmarked visible `<img>` whose file name looks like the logo (`block-r`,
+  `blockr`, `block_r`, `realtor-logo`, `realtor-mark`, `realtor-block`) or whose `alt` says "Block R" or
+  "REALTOR® logo/mark/block". A logo counts as official only when its `src` is a file of the built site that is
+  byte-for-byte one of the files the client uploaded to the rule's `official_upload_dir` (`media/realtor-marks/`
+  in the client folder). The `alt` text of a Block R image is not a use of the term. Size and isolation space
+  are Phase 3's (`REALTOR-BLOCK-R-SIZE`).
+- **States of licensure** (NAR 12-9) use the identity part `data-re-identity="license-states"` (§ Identity
+  line): on a page that marks identity only marked parts count; an unmarked page states them in a clause after
+  "Licensed in", "State of licensure" or "States of licensure" (the rule's params), up to `.`, `;` or `|`. A
+  state counts when its two-letter code (upper case) or its name appears there. An address ("TX 77999") is not
+  a statement of licensure.
 
 ## Adjacency and block scope
 

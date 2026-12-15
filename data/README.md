@@ -12,6 +12,9 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
   `FHA-AD-TARGETING` (Phase 2).
 - `compliance/fair-housing-terms.yaml`: the fair-housing copy linter's term list (kind `term-list`; not
   exhaustive, never an approved list; a human reviews it) and its `FH-*` rules (Phase 2).
+- `compliance/realtor-marks.yaml` and `compliance/nar-code.yaml`: the REALTOR® membership marks rules and NAR
+  Code of Ethics Article 12 rules (kind `rules`; `REALTOR-*`, `NAR-12-*`) checked by `compliance.realtor` for
+  REALTOR® members, and the non-member rule (Phase 2).
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.

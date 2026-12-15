@@ -52,9 +52,11 @@ async function checkPages(pages, site) {
 
 // Step 3.5: a TX homepage also needs the two TREC notice links (compliance.required-links); their targets are
 // https addresses, which need no file in the temp dist.
-const TX_LINE = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC.</p><p><a href="https://notices.harbor.test/iabs.pdf">TREC Information About Brokerage Services</a> <a href="https://notices.harbor.test/cpn.pdf">TREC Consumer Protection Notice</a></p>';
+// Step 4.2: harbor and cove are REALTOR® members, so a page shows the firm name (NAR-12-5) and one page the
+// states of licensure (NAR-12-9).
+const TX_LINE = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Licensed in Texas.</p><p><a href="https://notices.harbor.test/iabs.pdf">TREC Information About Brokerage Services</a> <a href="https://notices.harbor.test/cpn.pdf">TREC Consumer Protection Notice</a></p>';
 const NY_LINE = '<p data-re-identity="line"><span data-re-identity="brokerage">Kestrel Falls Realty LLC</span>, <span data-re-identity="broker-phone">(518) 555-0130</span></p>';
-const CA_LINE = '<p>Rivera Group with Marisol Coast Realty Inc. Lucia Rivera, DRE #01999101.</p>';
+const CA_LINE = '<p>Rivera Group with Marisol Coast Realty Inc. Lucia Rivera, DRE #01999101. Licensed in California.</p>';
 
 test('plugin shape: inputs dist and site, check only, one params schema per rule, rules declared in data', () => {
   assert.deepEqual(identity.inputs, ['dist', 'site']);
@@ -123,7 +125,7 @@ test('identityFacts leaves TODO values out and keeps assumed names', () => {
 });
 
 test('TX: the homepage must show the broker and the license holder; other pages are not checked', async () => {
-  const ok = await checkPages({ 'index.html': TX_LINE, 'about/index.html': '<p>No identity here.</p>' }, CLIENT.TX);
+  const ok = await checkPages({ 'index.html': TX_LINE, 'about/index.html': '<p>Tidewater Lane Realty LLC. No licensee is named here.</p>' }, CLIENT.TX);
   assert.deepEqual(ok.ids, []);
   assert.equal(ok.exit, 0);
 
@@ -274,10 +276,11 @@ test('without --site the plugin is skipped; the deferred prominence rules are li
     const out = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
     return JSON.parse(out.stdout).rules_to_confirm.filter((e) => e.reason === 'checked from Phase 3').map((e) => e.id);
   };
-  // Step 3.5 adds the TX link-label sizes and the NY notice placement (above the fold).
-  assert.deepEqual(await deferred(CLIENT.TX), ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE']);
-  assert.deepEqual(await deferred(CLIENT.CA), ['CA-BROKER-PROMINENCE', 'CA-LICENSE-NUMBER-SIZE']);
-  assert.deepEqual(await deferred(CLIENT.FL), ['FL-TEAM-NAME-SIZE']);
-  assert.deepEqual(await deferred(CLIENT.NY), ['NY-HOUSING-NOTICE-PLACEMENT']);
-  assert.deepEqual(await deferred(CLIENT.WA), []);
+  // Step 3.5 adds the TX link-label sizes and the NY notice placement (above the fold); Step 4.2 the national
+  // Block R size and isolation rule (no state scope, so every site lists it).
+  assert.deepEqual(await deferred(CLIENT.TX), ['REALTOR-BLOCK-R-SIZE', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE']);
+  assert.deepEqual(await deferred(CLIENT.CA), ['CA-BROKER-PROMINENCE', 'CA-LICENSE-NUMBER-SIZE', 'REALTOR-BLOCK-R-SIZE']);
+  assert.deepEqual(await deferred(CLIENT.FL), ['FL-TEAM-NAME-SIZE', 'REALTOR-BLOCK-R-SIZE']);
+  assert.deepEqual(await deferred(CLIENT.NY), ['NY-HOUSING-NOTICE-PLACEMENT', 'REALTOR-BLOCK-R-SIZE']);
+  assert.deepEqual(await deferred(CLIENT.WA), ['REALTOR-BLOCK-R-SIZE']);
 });

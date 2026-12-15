@@ -149,13 +149,79 @@ the guard tests pass.
     with exactly their ids; good fixtures exit 0; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `docs/contracts/compliance-markup.md` covers the footnote and Block R marks as implemented
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] `docs/contracts/compliance-markup.md` covers the footnote and Block R marks as implemented
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-realtor.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 32 / # pass 32 / # fail 0` (15 REALTOR cases + 17 fixture cases, incl. `ok - compliance fixture
+    realtor-marks-misuse` and `ok - compliance fixture realtor-non-member`); acceptance ends `ALL PASS` (`PASS
+    A6a:minimal`, `PASS A6a:two-h1`, `PASS A6e`, `PASS A6e:blockers`, ...). Lower-case "realtor", "Realtor®" and
+    "REALTOR" without ® give `REALTOR-CASE`; "Top Chicago REALTOR®" and "my REALTOR®" give `REALTOR-DESCRIPTOR`;
+    "a REALTOR®", "REALTOR® services" and "Maren Okafor REALTOR®" (no punctuation) give `REALTOR-ADJACENT`; a page
+    using the term without the definition (or with it above the first use, or a marked footnote without it) gives
+    `REALTOR-FOOTNOTE`; a Block R logo that is not byte-for-byte an upload in `media/realtor-marks/` (none
+    uploaded, altered bytes, remote, missing file) gives `REALTOR-BLOCK-R`, and the official upload passes; a
+    non-member's term or logo gives `REALTOR-NON-MEMBER`; a member page without the firm name gives `NAR-12-5`,
+    a site with no page showing the firm name and every license state gives `NAR-12-9`. E-mail addresses,
+    domains and URLs in lower case (`maren@realtor-okafor.test`, `okafor.realtor`, `Realtor.com`,
+    `https://www.nar.realtor/...`) and "National Association of REALTORS®" are not flagged.
+    `realtor-marks-misuse` exits 1 with exactly `REALTOR-ADJACENT`, `REALTOR-BLOCK-R`, `REALTOR-CASE`,
+    `REALTOR-DESCRIPTOR`, `REALTOR-FOOTNOTE`; `realtor-non-member` with exactly `REALTOR-NON-MEMBER`; every good
+    fixture and `html/minimal` exit 0.
+  - Markup contract: `docs/contracts/compliance-markup.md` § "REALTOR® marks (Step 4.2)" documents the footnote
+    mark (marked-only when present, definition text, after the first use), the Block R mark and heuristic (file
+    name or alt text, official = byte-for-byte upload) and the `license-states` identity part used for NAR 12-9.
+  - Regression gate: `npm test` exit 0 (629 tests, 628 pass, 0 fail, 1 skipped: the pre-existing root-only J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate` exit 0
+    (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0 (all files
+    99.69 lines / 94.55 branches / 99.06 functions; `realtor.js` 99.80 / 86.57 / 98.51). No `.claude-plugin/`,
+    `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not required. No dependency added.
+  - Data: new `data/compliance/realtor-marks.yaml` (kind `rules`, version 1; `REALTOR-CASE`, `REALTOR-ADJACENT`,
+    `REALTOR-DESCRIPTOR` confirm; `REALTOR-FOOTNOTE`, `REALTOR-BLOCK-R`, `REALTOR-NON-MEMBER` blocker;
+    `REALTOR-BLOCK-R-SIZE` later-phase `browser.prominence` phase 3 with `min_px: 20`,
+    `isolation_ratio_of_block_width: 0.5`) and `data/compliance/nar-code.yaml` (kind `rules`, version 1;
+    `NAR-12-5`, `NAR-12-9` blocker; `NAR-12-11` later-phase `compliance.legal-pages` phase 6); all primary,
+    sources the Membership Marks Manual and NAR's Article 12 page [P].
+  - Files: `data/compliance/{realtor-marks,nar-code}.yaml`; `packages/cli/src/checks/compliance/{realtor.js,index.js}`;
+    `packages/cli/test/compliance-realtor.test.js`; `test/fixtures/html/compliance/{realtor-marks-misuse,
+    realtor-non-member}/` (good TX / FL page sets plus the misuses; logo PNG from `makePng(24, 24, [0, 80, 160])`,
+    checked by the test). Docs (Conventions): `docs/contracts/{compliance-markup,check-plugins,data-files,
+    content-model}.md`, `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`.
+  - Fixture upkeep (harbor, cove and cascade are members, so NAR-12-9 now needs the states of licensure): the
+    homepage footer identity line of `ca-good`, `ca-team-no-license`, `fh-violations`, `tx-good`,
+    `tx-missing-iabs`, `tx-wrong-label`, `wa-good` and `wa-realty-brand` gains `<span
+    data-re-identity="license-states">Licensed in <State></span>`; `html/minimal/index.html` and
+    `html/core/two-h1/index.html` (Phase 1 fixtures checked with harbor) gain "Licensed in Texas." No
+    `expect.yaml` changed; no golden changed; harbor's content unchanged.
+  - Existing tests updated only because the new plugin, data files and later-phase rules exist (none weakened):
+    `check-exit-codes.test.js` (one more `CHECK-SKIPPED` without `--site`, for `compliance.realtor`);
+    `check-plugins.test.js` (default plugin list; temp roots also hold `nar-code` and `realtor-marks`, `rules`
+    files); `validate-plugins.test.js` (`compliance.realtor` is check-only); `data-validate.test.js` (cross-check
+    list names the new producer; `byKind('rules')` adds the two files); `rules-deferred.test.js`,
+    `compliance-identity.test.js` and `compliance-links-labels.test.js` ("Rules to confirm" adds
+    `REALTOR-BLOCK-R-SIZE`, Phase 3, for every site and `NAR-12-11`, Phase 6; the TX and CA temp homepages say
+    "Licensed in Texas/California." and the TX "other page" names the firm, because harbor and cove are members).
+- **Notes:** Readings: (1) The copy rules (`REALTOR-CASE`, `-ADJACENT`, `-DESCRIPTOR`) are `confirm` (plan A5:
+  copy linters flag); footnote, Block R, non-member and the NAR display rules block (primary). (2) "Footnote on the
+  page where the term is first used": every page of a site can be the first a visitor reads, so each page that
+  uses the term needs the definition after its first use. (3) "Official file" has no machine-readable source in
+  the research (no official hashes), so the engine takes the file the client uploads to `media/realtor-marks/`
+  (`params.official_upload_dir`) as the official one and requires the built logo to be that file byte-for-byte
+  (unaltered). (4) NAR 12-5 is checked as the firm name on every page of a member's site (fail closed); SoP
+  12-5's link-to-disclosures route is for small displays and is not offered. NAR 12-9 needs one page with the
+  firm name and every `identity.license_states` state; a page that marks identity must mark the states
+  (`license-states` part), matching the identity contract. (5) Uses inside domains, e-mails, URLs, association or
+  board names, and Block R alt text are not uses of the term. (6) Later-phase `REALTOR-BLOCK-R-SIZE` and
+  `NAR-12-11` have no state scope and `applies_to` cannot express membership, so "Rules to confirm" lists them for
+  non-member sites too (harmless; a later step could filter by membership). One failed attempt: a test expected
+  only `REALTOR-FOOTNOTE` for a page with a marked footnote lacking the definition; the unmarked definition on
+  that page is then ordinary copy and its leading "REALTOR®" is correctly `REALTOR-ADJACENT` (test corrected).
+  A first descriptor run took "Ask any" for "Ask any realtor"; it now keeps only the word before the term plus
+  capitalised words ("Top Chicago").
 
 ## Step 4.3: "Free" linter and Reg Z trigger check
 - **Goal:** `check --site` flags "free", "no cost to you" and "seller pays" claims about buyer or seller

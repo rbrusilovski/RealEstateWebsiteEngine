@@ -20,7 +20,8 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
     posts/<id>.md           frontmatter = post; body required
     market-reports/<id>.md  frontmatter = market report; body required
   media/                    images, referenced relative to the content file (Astro image() convention),
-                            e.g. ../../media/people/maren-okafor.png
+                            e.g. ../../media/people/maren-okafor.png; media/realtor-marks/ holds the
+                            official Block R file a REALTOR® member uploads (Phase 2 Step 4.2)
 ```
 
 - `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
@@ -36,6 +37,11 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
   `data/compliance/fair-housing-terms.yaml` in every content entry's string values and Markdown body
   (`FH-*`, confirm, so the run exits 1 until the flag is acknowledged in `site.yaml`
   `compliance.acknowledged`), and `check` flags them in the built pages.
+  Step 4.2 adds `compliance.realtor` (`check --site`): `is_realtor_member` decides whether the REALTOR® mark
+  rules apply (member) or any use of the term or the Block R logo is reported (non-member); a member's
+  official Block R file is uploaded to `media/realtor-marks/` in the client folder, and the built site's logo
+  must be byte-for-byte that file; a member's site shows the firm name on every page and, on one page, the
+  firm name with every `identity.license_states` state.
 - Entry id = file name without extension; it must be lower-case words joined by hyphens.
 - Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
   file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).

@@ -6,8 +6,9 @@ import { identity } from './identity.js';
 import { requiredLinksPlugin } from './required-links.js';
 import { licenseLabels } from './license-labels.js';
 import { fairHousing } from './fair-housing.js';
+import { realtor } from './realtor.js';
 
 /** @type {import('../../types.js').CheckPlugin[]} */
-const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing];
+const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor];
 
 export default compliance;

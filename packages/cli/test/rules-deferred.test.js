@@ -86,9 +86,10 @@ test('data validate: checklist-only and later-phase rules pass; check --site lis
     // Step 3.4: the repo's own later-phase rules for TX (TX-BROKER-NAME-SIZE; Step 3.5 adds the two link-label
     // sizes) are listed with their reason too; every other entry is a plugin rule and carries none.
     // Step 4.1 adds the repo's checklist-only FHA-AD-TARGETING (federal) and TX-PROTECTED-CLASSES.
-    const repoDeferred = ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE'];
+    // Step 4.2 adds the national later-phase REALTOR-BLOCK-R-SIZE (Phase 3) and NAR-12-11 (Phase 6).
+    const repoDeferred = ['REALTOR-BLOCK-R-SIZE', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'NAR-12-11'];
     const repoChecklist = ['FHA-AD-TARGETING', 'TX-PROTECTED-CLASSES'];
-    const repoListed = [...repoDeferred.map((id) => [id, 'checked from Phase 3']), ...repoChecklist.map((id) => [id, 'checklist-only'])]
+    const repoListed = [...repoDeferred.map((id) => [id, id === 'NAR-12-11' ? 'checked from Phase 6' : 'checked from Phase 3']), ...repoChecklist.map((id) => [id, 'checklist-only'])]
       .sort((x, y) => x[0].localeCompare(y[0]));
     assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoListed);
     assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id) && !repoChecklist.includes(e.id)).every((e) => !('reason' in e)), 'plugin rules carry no reason');

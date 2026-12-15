@@ -124,7 +124,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 3.4 [x] Identity and license-number checks
 - Step 3.5 [x] Required links and license-type labels
 - Step 4.1 [x] Fair-housing terms data and linter
-- Step 4.2 [ ] REALTOR® marks and NAR Article 12 linter
+- Step 4.2 [x] REALTOR® marks and NAR Article 12 linter
 - Step 4.3 [ ] "Free" linter and Reg Z trigger check
 - Step 4.4 [ ] EHO statement and SMS consent markup checks
 - Step 5.1 [ ] MLS profiles and IDX display check

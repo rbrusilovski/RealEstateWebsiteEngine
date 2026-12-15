@@ -236,6 +236,39 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   `content validate` applies them too (Step 3.3), so an acknowledged flag stops failing both. Content files
   are linted by `content validate`, built pages by `check`. `lintFairHousing(text, data, { categories? })` is
   the pure matcher (a term-list body, a categories array or a DataSet), for the Step 6.5 lookup tool.
+- `compliance.realtor` (`realtor.js`; inputs `dist` and `site`, so it runs only in `check --site`; tags
+  compliance, realtor; rules `REALTOR-CASE`, `REALTOR-ADJACENT`, `REALTOR-DESCRIPTOR` (confirm: copy flags, plan
+  A5), `REALTOR-FOOTNOTE`, `REALTOR-BLOCK-R`, `REALTOR-NON-MEMBER`, `NAR-12-5`, `NAR-12-9` (blockers), in
+  `data/compliance/realtor-marks.yaml` and `nar-code.yaml`). It reads `site.yaml` `is_realtor_member`; a
+  `site.yaml` that did not validate reports nothing. A **use** of the term is a whole-word "realtor" or
+  "realtors" in any case in a page's visible text, except inside a domain, e-mail address or URL
+  ("realtor.com", "maren@realtor-okafor.test"), at the end of an association's or board's name ("National
+  Association of REALTORS®"), or in a Block R image's `alt` text. **Members:** on each line, the term must be
+  in capital letters followed by `params.symbol` (`REALTOR-CASE`, `evidence.problem` `case` or `symbol`); the
+  text before it must end with a member's or the brokerage's name (people's `full_name` and `display_name`,
+  the brokerage's licensed and assumed names; case ignored) and one of `params.separators`
+  (`REALTOR-ADJACENT`, problem `no-name`, or `no-punctuation` for "Maren Okafor REALTOR®"); and no word may
+  sit between the punctuation and the term other than an article or conjunction from
+  `params.not_descriptors` (`REALTOR-DESCRIPTOR`, `evidence.descriptor`: the word before the term plus the
+  capitalised words before it, at most three: "Top Chicago"). Lines of the definition footnote are exempt
+  from adjacency and descriptors. Each page with a use outside the footnote needs the definition
+  (`params.definition`, compared with case and ® ignored) on a line after the first use (`REALTOR-FOOTNOTE`,
+  problem `missing` or `above-first-use`; a page with a `data-re-realtor-footnote` mark counts only marked
+  footnotes). Each Block R image (`blockRImages`, `compliance-markup.md`) must load a file of the built site
+  that is byte-for-byte one of the regular files in `<site>/<params.official_upload_dir>` (no symbolic links,
+  real path inside the site, at most 5 MB): `REALTOR-BLOCK-R` with problem `remote`, `no-file`,
+  `no-official-upload` or `not-official`. `NAR-12-5`: every page shows the firm name (`pageIdentity` brokerage
+  parts, as `compliance.identity` finds them; one finding per page). `NAR-12-9`: at least one page shows the
+  firm name and every `identity.license_states` state (code or name; `pageLicenseStates`: marked
+  `license-states` parts on a page that marks identity, else the clause after one of
+  `params.license_states_phrases` up to `.`, `;` or `|`); otherwise one finding at the dist root with
+  `evidence: { license_states, closest_page, missing }`. **Non-members:** every use of the term (one finding
+  per page and spelling, `evidence.mark: term`) and every Block R image (`evidence.mark: block-r`) is
+  `REALTOR-NON-MEMBER`. Findings are located at the page with an excerpt (Block R: the image's position).
+  `lintRealtorLine(line, { names, symbol, separators, notDescriptors })`, `termOccurrences(line)`,
+  `statesNamed(text, codes)`, `pageLicenseStates(page, codes, phrases)`, `blockRImages(page)` and
+  `officialUploads(siteRoot, dir)` are exported. Block R size and isolation (`REALTOR-BLOCK-R-SIZE`) are a
+  later-phase rule of `browser.prominence`; the 12-11 privacy statement (`NAR-12-11`) of `compliance.legal-pages`.
 
 ## Producers
 

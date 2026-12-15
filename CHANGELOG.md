@@ -50,6 +50,17 @@
   `FHA-AD-TARGETING` (paid housing ads not targeted by protected traits or proxies); each state profile
   gains the checklist-only, unverified `<CODE>-PROTECTED-CLASSES` (CA, FL and WA version 3, TX and NY
   version 4).
+- REALTOR® marks and NAR Article 12 (Step 4.2): new `data/compliance/realtor-marks.yaml` and
+  `data/compliance/nar-code.yaml`; the plugin `compliance.realtor` (`check --site`) reads `site.yaml`
+  `is_realtor_member`. For a member it reports `REALTOR-CASE` (lower case or no ®), `REALTOR-ADJACENT` (the term
+  not set off next to a member's or the brokerage's name) and `REALTOR-DESCRIPTOR` ("Top Chicago REALTOR®"), all
+  confirm; `REALTOR-FOOTNOTE` (no definition "member of the National Association of REALTORS®" after the term's
+  first use on the page), `REALTOR-BLOCK-R` (a Block R logo that is not byte-for-byte a file the client uploaded
+  to `media/realtor-marks/`), `NAR-12-5` (the firm name on every page) and `NAR-12-9` (the firm name with every
+  license state on one page), blockers. For a non-member any use of the term or the logo is `REALTOR-NON-MEMBER`
+  (blocker). Domains, e-mail addresses and association names ("National Association of REALTORS®") are not uses.
+  `REALTOR-BLOCK-R-SIZE` (Phase 3) and `NAR-12-11` (Phase 6) are later-phase rules. New marks
+  `data-re-realtor-footnote`, `data-re-block-r` and the `license-states` identity part are read as implemented.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

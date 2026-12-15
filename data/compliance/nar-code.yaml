@@ -1,0 +1,83 @@
+# NAR Code of Ethics, Article 12 (Phase 2). Values come only from docs/research/niche.md §4.3 (Article 12 and
+# its Standards of Practice). The Code binds REALTOR® members, so the plugin compliance.realtor checks these
+# rules only when site.yaml says `is_realtor_member: true`. Step 4.2 adds 12-5, 12-9 and 12-11; Steps 4.3 and
+# 5.2 add 12-1 and 12-7 with their checks.
+meta:
+  id: nar-code
+  title: NAR Code of Ethics, Article 12
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "NAR, Code of Ethics Article 12 and its Standards of Practice"
+      url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements) and NAR's Article 12 page; confirm every rule below."
+rules:
+  - id: NAR-12-5
+    title: Firm name shown clearly
+    description: "A REALTOR®'s advertising shows the name of the REALTOR®'s firm clearly (NAR Code of Ethics, Standard of Practice 12-5)."
+    category: compliance
+    check: compliance.realtor
+    applies_to:
+      pages: [all]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-5"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-5"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-5: firm name shown clearly in ads (or via a link to required disclosures)\"; §9 checklist: \"brokerage licensed name on every page ... (NAR 12-5/12-9)\". The check asks for the firm name on every page of a member's site (fail closed; the link-to-disclosures route is for displays with little room). Re-read SoP 12-5 on NAR's Article 12 page."
+    non_suppressible: true
+    fix: "Show the firm's licensed name on every page, for example in the footer identity line (data-re-identity=\"brokerage\")."
+  - id: NAR-12-9
+    title: Firm name and states of licensure on the website
+    description: "A REALTOR® firm's website shows the firm name and the state(s) where it is licensed; an agent's website shows the firm name and the agent's state(s) of licensure (NAR Code of Ethics, Standard of Practice 12-9)."
+    category: compliance
+    check: compliance.realtor
+    applies_to:
+      pages: [all]
+    params:
+      # Phrases that introduce the states of licensure on a page that does not mark them
+      # (data-re-identity="license-states").
+      license_states_phrases: [licensed in, state of licensure, states of licensure]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-9"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-9"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-9: firm websites show the firm name and state(s) of licensure; agent websites show the firm name and the agent's state(s) of licensure\"; engine requirement: \"MUST show, for REALTOR® clients, the firm name and state(s) of licensure on every site (12-9)\". The states are site.yaml identity.license_states; the check asks for one page showing the firm name with every one of them. Re-read SoP 12-9."
+    non_suppressible: true
+    fix: "Add the states of licensure next to the firm name, for example \"Tidewater Lane Realty LLC. Licensed in Texas.\" in the footer, marked data-re-identity=\"license-states\" on pages that mark identity."
+  - id: NAR-12-11
+    title: Privacy statement on sharing or selling consumer data
+    description: "A REALTOR® who collects consumer information online discloses whether that information will be shared with or sold to others (NAR Code of Ethics, Standard of Practice 12-11)."
+    category: compliance
+    check: compliance.legal-pages
+    deferred:
+      phase: 6
+      reason: "The privacy policy and lead forms are built and checked by the Phase 6 legal pages."
+    applies_to:
+      pages: [legal]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-11"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-11"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-11: disclose if consumer data collected online will be shared or sold\"; engine requirement: \"MUST include a privacy policy statement on whether lead data is shared or sold (12-11)\" (also §9 checklist, CalOPPA privacy policy row). Applies to REALTOR® members. Re-read SoP 12-11."
+    non_suppressible: true
+    fix: "State in the privacy policy whether consumer information collected on the site is shared with or sold to others (the Phase 6 privacy policy page does this)."

@@ -146,6 +146,28 @@ a term list or a state profile. Step 4.1 starts it with `FHA-AD-TARGETING` (`eng
 `info`: paid housing ads must not target or exclude audiences by protected traits or proxies and should use
 the platform's housing special ad category; HUD withdrew its 2024 guidance but the Act applies).
 
+### REALTOR® marks and NAR Code rules
+
+`data/compliance/realtor-marks.yaml` (kind `rules`, `meta.id: realtor-marks`, Phase 2 Step 4.2; source: NAR
+Membership Marks Manual [P]) and `data/compliance/nar-code.yaml` (kind `rules`, `meta.id: nar-code`; source:
+NAR Code of Ethics Article 12 [P]) hold the rules of `compliance.realtor` (`docs/contracts/check-plugins.md`),
+which reads `site.yaml` `is_realtor_member`. Every rule has `applies_to.pages: [all]` (NAR-12-11: `[legal]`).
+
+| Rule | Severity | Params |
+|---|---|---|
+| `REALTOR-CASE` | confirm | `symbol` (`®`) |
+| `REALTOR-ADJACENT` | confirm | `separators`: punctuation that sets the term off from the name (`,`, `|`, `–`, `—`, ` - `) |
+| `REALTOR-DESCRIPTOR` | confirm | `not_descriptors`: articles and conjunctions that end a run of descriptive words |
+| `REALTOR-FOOTNOTE` | blocker | `definition` (`member of the National Association of REALTORS®`) |
+| `REALTOR-BLOCK-R` | blocker | `official_upload_dir` (`media/realtor-marks`, relative to the client folder) |
+| `REALTOR-BLOCK-R-SIZE` | blocker | later-phase (`browser.prominence`, Phase 3): `min_px` 20, `isolation_ratio_of_block_width` 0.5 |
+| `REALTOR-NON-MEMBER` | blocker | none |
+| `NAR-12-5` | blocker | none |
+| `NAR-12-9` | blocker | `license_states_phrases`: phrases that introduce the states on unmarked pages (`licensed in`, ...) |
+| `NAR-12-11` | blocker | later-phase (`compliance.legal-pages`, Phase 6) |
+
+NAR 12-1 and 12-7 are added to `nar-code.yaml` by Steps 4.3 and 5.2 with their checks.
+
 ## Source
 
 `{ title, url?, ref?, evidence_label: P|S|E, retrieved?, locator? }`: a source needs a `url` or a `ref`;

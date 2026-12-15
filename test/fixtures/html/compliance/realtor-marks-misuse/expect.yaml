@@ -1,0 +1,14 @@
+# The Texas good page set (harbor-solo-tx, a REALTOR® member) plus a person page that misuses the REALTOR®
+# marks once per rule (Phase 2 Step 4.2): "Top Port Alder REALTOR®" (descriptor), "REALTOR" without ® and
+# "realtor" in lower case (case), "a REALTOR®" and "any realtor" not next to a name (adjacency), no definition
+# footnote on the page, and a Block R logo that is not an official upload (harbor has no
+# media/realtor-marks/ file). The e-mail address and domain with lower-case "realtor" are not flagged. The
+# logo PNG is makePng(24, 24, [0, 80, 160]) from test/fixtures/tools/make-png.js.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - REALTOR-ADJACENT
+  - REALTOR-BLOCK-R
+  - REALTOR-CASE
+  - REALTOR-DESCRIPTOR
+  - REALTOR-FOOTNOTE

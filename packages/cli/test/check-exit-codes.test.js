@@ -19,9 +19,9 @@ test('exit 0: minimal dist with and without the harbor site', async () => {
   assert.equal(r.exitCode, 0);
   const rep = JSON.parse(r.stdout);
   // Step 3.4: compliance.identity (inputs dist and site) is skipped without --site too; Step 3.5:
-  // compliance.required-links and compliance.license-labels likewise.
-  assert.deepEqual(rep.findings.map((f) => [f.rule, f.severity]), [['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info']]);
-  assert.deepEqual(rep.findings.map((f) => f.message.split(' skipped')[0]), ['core.site-gates', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels']);
+  // compliance.required-links and compliance.license-labels likewise; Step 4.2: compliance.realtor too.
+  assert.deepEqual(rep.findings.map((f) => [f.rule, f.severity]), [['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info']]);
+  assert.deepEqual(rep.findings.map((f) => f.message.split(' skipped')[0]), ['core.site-gates', 'compliance.identity', 'compliance.realtor', 'compliance.required-links', 'compliance.license-labels']);
   assert.deepEqual(rep.checks.find((c) => c.id === 'core.site-gates'), { id: 'core.site-gates', title: 'Site release gates', status: 'skipped', reason: 'needs --site', findings: 0, duration_ms: 0 });
 });
 

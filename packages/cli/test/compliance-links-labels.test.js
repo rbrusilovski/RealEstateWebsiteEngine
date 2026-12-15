@@ -51,7 +51,8 @@ async function checkPages(pages, site) {
   }
 }
 
-const TX_ID = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC.</p>';
+// Step 4.2: harbor is a REALTOR® member, so the homepage also shows the state of licensure (NAR-12-9).
+const TX_ID = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Licensed in Texas.</p>';
 const IABS = 'Texas Real Estate Commission Information About Brokerage Services';
 const CPN = 'Texas Real Estate Commission Consumer Protection Notice';
 const link = (label, href, ruleId) => `<a${ruleId ? ` data-re-required-link="${ruleId}"` : ''} href="${href}">${label}</a>`;
@@ -322,8 +323,9 @@ test('scope: NY checklist and placement rules are listed for NY sites only; a TX
   }
   const tx = await listed(TX);
   assert.ok(tx.every(([id]) => !id.startsWith('NY-')), 'no NY rule for a TX site');
-  // Step 4.1 adds the federal FHA-AD-TARGETING and TX-PROTECTED-CLASSES checklist-only rules.
-  assert.deepEqual(tx.map(([id]) => id), ['FHA-AD-TARGETING', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'TX-PROTECTED-CLASSES']);
+  // Step 4.1 adds the federal FHA-AD-TARGETING and TX-PROTECTED-CLASSES checklist-only rules; Step 4.2 the
+  // later-phase NAR-12-11 (Phase 6 legal pages) and REALTOR-BLOCK-R-SIZE (Phase 3).
+  assert.deepEqual(tx.map(([id]) => id), ['FHA-AD-TARGETING', 'NAR-12-11', 'REALTOR-BLOCK-R-SIZE', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'TX-PROTECTED-CLASSES']);
 
   const r = await checkPages({ 'index.html': '<p>Maren Okafor, Broker.</p>' }, TX);
   assert.ok(r.findings.every((f) => f.rule.startsWith('TX-')));
