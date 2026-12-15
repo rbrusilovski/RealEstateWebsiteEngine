@@ -14,12 +14,20 @@ sells_or_shares_personal_info), markets*, contact*, site_url, raw_material* (int
 reviews, closed_deals, statistics, neighborhoods, photos: each `collected`, `requested` or
 `not_applicable`), acknowledgments, operator, notes.
 
+`intake.acknowledgments` is reserved for onboarding decisions (an unsupported state or segment the
+operator accepts) and is consumed by `intake validate` from Phase 2; Phase 1 validates its shape and
+otherwise ignores it. `site.yaml` `compliance.acknowledged` is for `check` findings.
+
 Booleans may be `TODO: ...` during intake (the error message says `Expected a boolean or a "TODO: <what is
 missing>" value`, C7).
 
 `re-engine intake validate <file>`: schema issues are `INTAKE-SCHEMA` blockers with file:line; TODO
 values are `CONTENT-TODO-DRAFT` warnings. Phase 1 is schema only; Phase 2 adds the compliance plugin
 (team names, state support) through the C12 plugin step (`docs/contracts/check-plugins.md`).
+
+`intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
+builds and `check`. Phase 2 identity checks (team name, state identity elements) run on site content as
+well as on intake.
 
 ## brief.yaml
 

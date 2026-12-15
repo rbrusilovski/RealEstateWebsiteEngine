@@ -88,10 +88,21 @@ intake compliance checks (team names, state support).
 - `core.site-gates` (inputs `site`; tags core, release): `CONTENT-TODO` and `BRIEF-UNAPPROVED-CHECK`
   always; with `--release` also `FIXTURE-CONTENT`, `BRIEF-NOT-HUMAN-APPROVED`, `RELEASE-DATA-STALE`.
 
+## Producers
+
+Every rule needs a registered producer: a rule's `check` is either an engine producer (`engine.*`) or
+the id of a registered plugin. `check` and the validate commands that run plugins refuse engine data
+with a rule whose producer is not registered (exit 2, "run re-engine data validate"), so no rule is
+silently never evaluated (J1-3). Phase 2 defines how rules whose producer arrives in a later phase, and
+info-only unverified rules, are represented, and builds "Rules to confirm" from data (see
+the project's `process/CARRY-FORWARD.md`).
+
 ## Severity by state (A14)
 
-A finding's severity never varies. Where a requirement is a blocker in one state and a warning elsewhere
-(e.g. altered images: blocker in CA), Phase 2 defines two rule ids with `applies_to.states`.
+A rule's severity never varies; Phase 2 extends `applies_to` with a state exclusion (or equivalent) when
+it adds the first state split (e.g. altered images: blocker in CA, warning elsewhere). In Phase 1
+`applies_to` is advisory: plugins call `rules.appliesTo(rule, site)`, and `applies_to.pages` is reserved
+until the Phase 2 compliance-markup contract defines page kinds.
 
 ## Browser provider
 

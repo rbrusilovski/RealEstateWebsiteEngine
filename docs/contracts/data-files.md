@@ -71,6 +71,17 @@ or `meta.id` are `DATA-DUPLICATE-ID`; everything else is `DATA-SCHEMA`.
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
 registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).
 
+Every rule needs a registered producer: `check` and the validate commands that run plugins enforce the
+same producer cross-check when they load engine data, and stop with exit 2 (naming the rule and its
+`check`, and pointing to `re-engine data validate`) when a rule's producer is not registered (J1-3).
+Phase 2 defines how rules whose producer arrives in a later phase, and info-only unverified rules, are
+represented in data, and builds the report's "Rules to confirm" section from the data (see
+the project's `process/CARRY-FORWARD.md`).
+
+`applies_to` is advisory in Phase 1: the runner does not filter findings by it; plugins call
+`rules.appliesTo(rule, site)` themselves. `applies_to.pages` is reserved until the Phase 2
+compliance-markup contract defines page kinds; Phase 1 validates its shape only.
+
 ## Knowledge files
 
 Every `knowledge/**/*.md` except `README.md`: Markdown with YAML frontmatter `title`, `summary?`,

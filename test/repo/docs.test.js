@@ -53,3 +53,23 @@ test('package READMEs and MIGRATIONS.md exist', () => {
   }
   assert.match(read('packages', 'schema', 'MIGRATIONS.md'), /^## v1 /m);
 });
+
+test('J1-4: contracts document producers, reserved fields and the authoritative site file', () => {
+  const doc = (f) => read('docs', 'contracts', f).replace(/\s+/g, ' ');
+  for (const f of ['data-files.md', 'check-plugins.md']) {
+    assert.ok(doc(f).includes('Every rule needs a registered producer'), `${f}: producer statement missing`);
+    assert.ok(doc(f).includes('builds the report\'s "Rules to confirm" section from the data') || doc(f).includes('builds "Rules to confirm" from data'), `${f}: Phase 2 rules-to-confirm statement missing`);
+  }
+  for (const f of ['suppressions-and-acks.md', 'intake-and-brief.md']) {
+    assert.ok(doc(f).includes('`intake.acknowledgments` is reserved for onboarding decisions'), `${f}: intake.acknowledgments statement missing`);
+    assert.ok(doc(f).includes('consumed by `intake validate` from Phase 2'), `${f}: Phase 2 consumer missing`);
+  }
+  assert.ok(doc('check-plugins.md').includes("A rule's severity never varies; Phase 2 extends `applies_to` with a state exclusion (or equivalent) when it adds the first state split"));
+  assert.ok(!doc('check-plugins.md').includes('defines two rule ids with `applies_to.states`'), 'old A14 claim still present');
+  assert.ok(doc('data-files.md').includes('`applies_to` is advisory in Phase 1'));
+  assert.ok(doc('data-files.md').includes('`applies_to.pages` is reserved until the Phase 2 compliance-markup contract defines page kinds'));
+  for (const f of ['content-model.md', 'intake-and-brief.md']) {
+    assert.ok(doc(f).includes('after scaffolding, `content/site/site.yaml` is authoritative for builds and `check`'), `${f}: authoritative statement missing`);
+    assert.ok(doc(f).includes('Phase 2 identity checks (team name, state identity elements) run on site content as well as on intake'), `${f}: identity check statement missing`);
+  }
+});

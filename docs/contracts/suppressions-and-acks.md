@@ -55,6 +55,10 @@ compliance:
       note: Checked the wording with the broker of record.
 ```
 
+`intake.acknowledgments` is reserved for onboarding decisions (an unsupported state or segment the
+operator accepts) and is consumed by `intake validate` from Phase 2; Phase 1 validates its shape and
+otherwise ignores it. `site.yaml` `compliance.acknowledged` is for `check` findings.
+
 Matching open `confirm` findings become `acknowledged` and no longer fail the run. An acknowledgment that
 matches nothing, or names a rule whose severity is not `confirm`, gives `ACK-UNUSED` (info) and changes
 nothing. Acknowledgments and suppressions apply only in `check`, not in the validate commands.
