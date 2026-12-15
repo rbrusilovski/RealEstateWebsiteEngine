@@ -99,15 +99,45 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
     equals the CLI exit code, on one passing and one failing input each.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] The existing CLI tests pass with no change to their files (`git diff --stat packages/cli/test`
+  - [x] Test passes (pass signal observed)
+  - [x] The existing CLI tests pass with no change to their files (`git diff --stat packages/cli/test`
         shows only `api.test.js` added)
-  - [ ] `docs/contracts/cli.md` documents the API and its error behaviour
-  - [ ] No regressions: regression gate passes, including the Phase 1 goldens untouched
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] `docs/contracts/cli.md` documents the API and its error behaviour
+  - [x] No regressions: regression gate passes, including the Phase 1 goldens untouched
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/api.test.js`: exit 0,
+    `# tests 10 # pass 10 # fail 0`. For each of the six commands the API report deep-equals the
+    child-process CLI's `--format json` stdout (after removing `checks[].duration_ms`) with equal exit
+    codes, on a passing input (repo data defaults; harbor intake, brief, site; `check html/minimal --site
+    harbor`) exit 0 and a failing one (`test/fixtures/data/bad-duplicate-id.yaml` for both data commands;
+    malformed-YAML copies of harbor's intake and brief; harbor copy without `content/site`;
+    `check html/core/no-h1`) exit 1; plus `--only`/`--no-browser`, explicit `now`/`engineRoot`, and every
+    `UsageError`/`EngineError` path (CLI exit 2 for the same inputs).
+  - `git diff --cached --stat packages/cli/test`: only `packages/cli/test/api.test.js | 174 +` (no existing
+    test file changed); no golden file in the diff.
+  - Regression gate: `npm test` exit 0 (`# tests 450 # pass 449 # fail 0`, 1 skipped = the existing
+    root-only J1-19 test); `npm run schemas:check` exit 0 ("JSON Schemas up to date (16 files)");
+    `re-engine data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`, no
+    FAIL; `npm run test:coverage` exit 0 (all files 99.59 lines / 96.57 branches / 98.58 functions;
+    `api.js` 100 / 99.26 / 100). `claude plugin validate .` not required (no `.claude-plugin/`, `.mcp.json`
+    or `packages/mcp` change). No dependency added.
+  - Files: `packages/cli/src/api.js` (new: `dataValidate`, `dataStale`, `intakeValidate`, `briefValidate`,
+    `contentValidate`, `check` returning `{ report, exitCode }`; re-exports `UsageError`, `EngineError`,
+    `DEFAULT_STALE_DAYS`); `packages/cli/src/commands/{common,data-validate,data-stale,intake-validate,
+    brief-validate,content-validate,check}.js` (parse argv, check `--format`, call the API, render);
+    `packages/cli/src/commands/{validate-shared,data-shared}.js` removed (their logic moved into `api.js`);
+    `packages/cli/package.json` (`exports["./api"]`); `packages/cli/test/api.test.js`;
+    `docs/contracts/cli.md` ("Programmatic API" section); Conventions "docs in sync":
+    `docs/architecture.md` (layout row names `src/api.js`; §1.5 points to the API section).
 - **Notes:**
+  - API paths must be absolute (`UsageError` otherwise); optional `label`/`labels` keep the CLI's error
+    messages naming the path as typed, so CLI behaviour is unchanged. The CLI keeps its argv-level checks
+    (`--format`, `--days` text, `--only` parsing and the `--release` combinations) before calling the API;
+    the API repeats the `--release` checks so MCP callers get the same usage errors.
+  - First run of the action: 1 failure in my own new test (it used `--only html.basics`; the plugin id is
+    `core.html-basics`); fixed the test, no code change.
 
 ## Step 1.3: Validate and check MCP tools
 - **Goal:** the server exposes `data_validate`, `data_stale`, `intake_validate`, `brief_validate`,

@@ -12,7 +12,8 @@
     "re-engine": "bin/re-engine.js"
   },
   "exports": {
-    ".": "./src/main.js"
+    ".": "./src/main.js",
+    "./api": "./src/api.js"
   },
   "scripts": {
     "test": "node --test --import ../../test/setup/no-network.js \"test/**/*.test.js\""

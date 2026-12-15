@@ -1,0 +1,282 @@
+// Programmatic API (Phase 2 A8): one function per report-producing command, returning the report object
+// and exit code. The CLI commands (`src/commands/*.js`) parse argv, call these and render; the MCP server
+// (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints or writes files.
+import fs from 'node:fs';
+import path from 'node:path';
+import { engineRoot as findEngineRoot, toPosixRel } from './util/paths.js';
+import { UsageError, EngineError } from './util/errors.js';
+import { now as clockNow } from './util/clock.js';
+import { loadCoreRules, loadData, defaultDataPaths, discover } from './data/load-data.js';
+import { staleItems, DEFAULT_STALE_DAYS } from './data/stale.js';
+import { buildReport } from './model/report.js';
+import { makeFinding } from './model/finding.js';
+import { findingSink, loadSite, loadSiteDoc, reportIssues } from './site/load-site.js';
+import { documentTodos } from './site/todo.js';
+import { toPointer } from './util/pointer.js';
+import { runChecks, runValidatePlugins } from './checks/runner.js';
+import { defaultPlugins } from './checks/index.js';
+
+export { UsageError, EngineError } from './util/errors.js';
+export { DEFAULT_STALE_DAYS } from './data/stale.js';
+
+/**
+ * Options every API function accepts.
+ * @typedef {object} CommonOptions
+ * @property {string} [engineRoot] absolute engine root (default: `RE_ENGINE_ROOT` from `env`, else the repo)
+ * @property {Date} [now] the clock (default: `RE_ENGINE_NOW` from `env`, else the current time)
+ * @property {Record<string, string|undefined>} [env] environment read for the defaults (default `process.env`)
+ * @property {string} [cwd] absolute directory that finding file paths are shown relative to (default `process.cwd()`)
+ * @property {any[]} [plugins] check plugins (default: the registered ones; tests replace them)
+ * @property {Function} [getBrowser] browser provider (tests)
+ */
+
+/** @typedef {{ report: any, exitCode: 0|1|2 }} ApiResult */
+
+const result = (report) => ({ report, exitCode: report.result.exit_code });
+
+/** Engine root from the option (validated like RE_ENGINE_ROOT) or the environment. */
+function resolveRoot(opts) {
+  if (opts.engineRoot !== undefined) {
+    requireAbsolute(opts.engineRoot, 'engineRoot');
+    return findEngineRoot({ RE_ENGINE_ROOT: opts.engineRoot });
+  }
+  return findEngineRoot(opts.env ?? process.env);
+}
+
+/** The clock from the option or the environment. */
+function resolveNow(opts) {
+  if (opts.now !== undefined) {
+    if (!(opts.now instanceof Date) || Number.isNaN(opts.now.getTime())) throw new UsageError('now must be a valid Date');
+    return opts.now;
+  }
+  return clockNow(opts.env ?? process.env);
+}
+
+function resolveCwd(opts) {
+  if (opts.cwd === undefined) return process.cwd();
+  requireAbsolute(opts.cwd, 'cwd');
+  return opts.cwd;
+}
+
+/** API paths are absolute: a front end resolves the user's path against its own working directory. */
+function requireAbsolute(p, what) {
+  if (typeof p !== 'string' || p === '') throw new UsageError(`${what} must be a non-empty path`);
+  if (!path.isAbsolute(p)) throw new UsageError(`${what} must be an absolute path, got "${p}"`);
+  return p;
+}
+
+/** Fail with an EngineError (exit 2) naming `label` when `abs` is missing or of the wrong kind. */
+function requirePath(abs, label, what = 'file', kind = 'file') {
+  if (!fs.existsSync(abs)) throw new EngineError(`${what} not found: ${label}`);
+  // J1-19: the expected kind is checked here, so the error names the path instead of failing later.
+  const st = fs.statSync(abs);
+  if (kind === 'file' && !st.isFile()) throw new EngineError(`${what} is ${st.isDirectory() ? 'a directory' : 'not a regular file'}, expected a file: ${label}`);
+  if (kind === 'directory' && !st.isDirectory()) throw new EngineError(`${what} is not a directory: ${label}`);
+  return abs;
+}
+
+/** Report CONTENT-TODO-DRAFT (warn) for every TODO in a loaded document. */
+function reportTodoDrafts(add, doc) {
+  for (const t of documentTodos(doc)) {
+    add('CONTENT-TODO-DRAFT', {
+      message: t.inBody ? `TODO in the Markdown body: ${t.value}` : `${t.path.join('.')}: ${t.value}`,
+      location: { file: doc.file, line: t.line, column: t.column, field: t.inBody ? null : toPointer(t.path) },
+      key: t.inBody ? t.key : undefined, // J1-21: line-independent
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Data commands
+
+/** Resolve inputs common to the data commands (order of checks as in Phase 1). */
+function prepareDataRun(opts) {
+  const root = resolveRoot(opts);
+  const now = resolveNow(opts);
+  const cwd = resolveCwd(opts);
+  const given = opts.paths ?? [];
+  if (!Array.isArray(given)) throw new UsageError('paths must be an array of absolute paths');
+  for (const p of given) requireAbsolute(p, 'path');
+  const labels = opts.labels ?? given;
+  const isDefault = given.length === 0;
+  const paths = isDefault ? defaultDataPaths(root) : given.slice();
+  for (const [i, p] of paths.entries()) {
+    if (!fs.existsSync(p)) throw new EngineError(`path not found: ${isDefault ? p : labels[i]}`);
+  }
+  const meta = loadCoreRules(root);
+  // J1-20: an explicit path that holds nothing to validate is an error, never a clean pass.
+  for (const [i, p] of paths.entries()) {
+    if (!isDefault && discover([p], { engineRoot: root }).length === 0) {
+      throw new EngineError(`no data or knowledge files under ${labels[i]} (expected .yaml, .yml or .md files)`);
+    }
+  }
+  return { root, now, cwd, paths, isDefault, meta };
+}
+
+function loadForRun(run, { plugins } = {}) {
+  return loadData(run.paths, {
+    engineRoot: run.root,
+    cwd: run.cwd,
+    now: run.now,
+    meta: run.meta,
+    referenceRules: run.meta,
+    crossCheck: run.isDefault && plugins ? { plugins } : undefined,
+  });
+}
+
+/**
+ * `re-engine data validate`: validate engine data files and knowledge notes. With no `paths`, the engine's
+ * `data/` and `knowledge/` are validated and rule producers are cross-checked against the plugins.
+ * @param {CommonOptions & { paths?: string[], labels?: string[] }} [opts] `labels` name the paths in errors
+ * @returns {Promise<ApiResult>}
+ */
+export async function dataValidate(opts = {}) {
+  const run = prepareDataRun(opts);
+  const plugins = opts.plugins ?? defaultPlugins;
+  const ds = loadForRun(run, { plugins: plugins.map((p) => ({ id: p.id, rules: p.rules })) });
+  return result(buildReport({
+    kind: 'data-validate', now: run.now, inputs: { files: run.paths }, options: {},
+    findings: ds.issues, dataVersions: ds.versions, rules: run.meta,
+  }));
+}
+
+/**
+ * `re-engine data stale`: rules, data files and knowledge notes not verified within `days` days.
+ * @param {CommonOptions & { paths?: string[], labels?: string[], days?: number }} [opts]
+ * @returns {Promise<ApiResult>}
+ */
+export async function dataStale(opts = {}) {
+  const days = opts.days ?? DEFAULT_STALE_DAYS;
+  if (!Number.isInteger(days) || days < 0) throw new UsageError(`days must be a whole number of days (got "${days}")`);
+  const run = prepareDataRun(opts);
+  const ds = loadForRun(run);
+  // Knowledge notes with a valid date, as loaded (and size-capped) by loadData (CODE-19).
+  const { knowledge } = ds;
+  const roots = new Map([...ds.files.map((f) => [f.path, f.root]), ...knowledge.map((k) => [k.path, k.root])]);
+  const rule = run.meta.get('DATA-STALE');
+  const findings = ds.issues.slice();
+  for (const it of staleItems(ds, knowledge, { now: run.now, days })) {
+    const what = it.kind === 'rule' ? `rule ${it.id}` : it.kind === 'file' ? `data file ${it.id}` : 'knowledge note';
+    findings.push(makeFinding(rule, {
+      message: `${what} was last verified on ${it.date}, ${it.age} days ago (limit ${days})`,
+      location: { root: roots.get(it.path) ?? 'engine', file: it.path, field: it.field },
+      evidence: { date: it.date, age_days: it.age, limit_days: days },
+      key: it.id ?? it.path,
+    }));
+  }
+  return result(buildReport({
+    kind: 'data-stale', now: run.now, inputs: { files: run.paths }, options: { days },
+    findings, dataVersions: ds.versions, rules: run.meta,
+  }));
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Validate commands
+
+/** Resolve engine root, clock and core rules, then the input path. */
+function prepareValidate(opts, key, what, kind) {
+  const root = resolveRoot(opts);
+  const now = resolveNow(opts);
+  const cwd = resolveCwd(opts);
+  const rules = loadCoreRules(root);
+  const abs = requireAbsolute(opts[key], key);
+  requirePath(abs, opts.label ?? abs, what, kind);
+  return { root, now, cwd, rules, abs };
+}
+
+function validateReport({ kind, now, rules, abs, findings, plugins }) {
+  return result(buildReport({
+    kind, now, inputs: { files: [abs] }, options: {}, findings: findings.concat(plugins?.findings ?? []),
+    checks: plugins?.checks, errors: plugins?.errors, rulesToConfirm: plugins?.rulesToConfirm, rules,
+  }));
+}
+
+/**
+ * `re-engine intake validate`: schema blockers and TODO warnings for one intake file, then the plugins
+ * registered for `intake-validate` when the intake parsed and validated.
+ * @param {CommonOptions & { file: string, label?: string }} opts `label` names the file in errors
+ * @returns {Promise<ApiResult>}
+ */
+export async function intakeValidate(opts = {}) {
+  const run = prepareValidate(opts, 'file', 'file', 'file');
+  const { findings, add } = findingSink(run.rules, 'input');
+  const doc = loadSiteDoc(run.abs, 'intake', toPosixRel(run.cwd, run.abs), { allowSymlink: true });
+  if (doc.error) add('INTAKE-SCHEMA', { message: doc.error.message, location: { file: doc.file, line: doc.error.line, column: doc.error.column } });
+  reportIssues(add, 'INTAKE-SCHEMA', doc.file, doc.locate, doc.issues);
+  if (doc.raw !== undefined) reportTodoDrafts(add, doc);
+  // C12: plugins registered for intake-validate run when the intake parsed and validated.
+  const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw }) : null;
+  const extra = await runValidatePlugins({
+    engineRoot: run.root, now: run.now, command: 'intake-validate', inputs: { intake },
+    plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser,
+  });
+  return validateReport({ kind: 'intake-validate', ...run, findings, plugins: extra });
+}
+
+/**
+ * `re-engine brief validate`: schema blockers, BRIEF-UNAPPROVED and TODO warnings for one brief.
+ * @param {CommonOptions & { file: string, label?: string }} opts
+ * @returns {Promise<ApiResult>}
+ */
+export async function briefValidate(opts = {}) {
+  const run = prepareValidate(opts, 'file', 'file', 'file');
+  const { findings, add } = findingSink(run.rules, 'input');
+  const doc = loadSiteDoc(run.abs, 'brief', toPosixRel(run.cwd, run.abs), { allowSymlink: true });
+  if (doc.error) add('BRIEF-SCHEMA', { message: doc.error.message, location: { file: doc.file, line: doc.error.line, column: doc.error.column } });
+  reportIssues(add, 'BRIEF-SCHEMA', doc.file, doc.locate, doc.issues);
+  const raw = doc.raw;
+  if (raw && typeof raw === 'object' && !Array.isArray(raw) && raw.approved_by === undefined) {
+    add('BRIEF-UNAPPROVED', { message: 'The brief has no approved_by; it is a draft until the operator or the rubric reviewer approves it', location: { file: doc.file, line: 1 } });
+  }
+  if (raw !== undefined) reportTodoDrafts(add, doc);
+  return validateReport({ kind: 'brief-validate', ...run, findings });
+}
+
+/**
+ * `re-engine content validate`: schemas, layout, references, images and TODOs of a site directory, then
+ * the plugins registered for `content-validate`.
+ * @param {CommonOptions & { siteDir: string, label?: string }} opts
+ * @returns {Promise<ApiResult>}
+ */
+export async function contentValidate(opts = {}) {
+  const run = prepareValidate(opts, 'siteDir', 'site directory', 'directory');
+  const site = loadSite(run.abs, { rules: run.rules });
+  const { findings, add } = findingSink(run.rules, 'site');
+  for (const list of site.entries.values()) for (const e of list) if (e.raw !== undefined) reportTodoDrafts(add, e);
+  // C12: plugins registered for content-validate run with the loaded site model.
+  const extra = await runValidatePlugins({
+    engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site },
+    plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser,
+  });
+  return validateReport({ kind: 'content-validate', ...run, findings: site.issues.concat(findings), plugins: extra });
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// check
+
+/**
+ * `re-engine check`: run the check plugins over a built site, optionally with its site directory.
+ * @param {CommonOptions & { dist: string, site?: string|null, only?: string[], release?: boolean,
+ *   browser?: boolean, labels?: { dist?: string, site?: string } }} opts `labels` name the paths in errors
+ * @returns {Promise<ApiResult>}
+ */
+export async function check(opts = {}) {
+  const { release = false, browser = true } = opts;
+  const only = opts.only ?? [];
+  if (!Array.isArray(only)) throw new UsageError('only must be an array of plugin ids or tags');
+  if (release && !opts.site) throw new UsageError('--release requires --site');
+  // J1-1: a release run is the full gate; selecting plugins would skip release gates silently.
+  if (release && only.length > 0) throw new UsageError('--release and --only cannot be combined: a release check runs every check plugin');
+  const dist = requireAbsolute(opts.dist, 'dist');
+  const site = opts.site ? requireAbsolute(opts.site, 'site') : null;
+  const labels = opts.labels ?? {};
+  if (!fs.existsSync(dist) || !fs.statSync(dist).isDirectory()) throw new EngineError(`dist directory not found: ${labels.dist ?? dist}`);
+  if (site && (!fs.existsSync(site) || !fs.statSync(site).isDirectory())) {
+    throw new EngineError(`site directory not found: ${labels.site ?? site}`);
+  }
+  const now = resolveNow(opts);
+  const report = await runChecks({
+    engineRoot: resolveRoot(opts), now, dist, site, only, release, browser,
+  }, { plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser });
+  return result(report);
+}

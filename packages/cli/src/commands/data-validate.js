@@ -1,15 +1,11 @@
-// `re-engine data validate [paths...]` (plan 6.1).
-import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
-import { prepareDataRun, loadForRun } from './data-shared.js';
-import { buildReport } from '../model/report.js';
-import { emitReport } from '../reporters/emit.js';
-import { defaultPlugins } from '../checks/index.js';
+// `re-engine data validate [paths...]` (plan 6.1); the work is `api.dataValidate`.
+import path from 'node:path';
+import { REPORT_OPTIONS, REPORT_OPTION_HELP, apiOptions, writeReport } from './common.js';
+import { checkFormat } from '../reporters/emit.js';
+import { dataValidate } from '../api.js';
 
-/** Validate data and knowledge files; returns { findings, dataVersions, files }. */
-export function validateData(run, { cwd, plugins = defaultPlugins } = {}) {
-  const ds = loadForRun(run, { cwd, plugins: plugins.map((p) => ({ id: p.id, rules: p.rules })) });
-  return { findings: ds.issues, dataVersions: ds.versions, dataSet: ds };
-}
+/** Display name of the data paths in the Markdown header. */
+export const dataDisplay = (positionals) => (positionals.length === 0 ? 'data, knowledge (engine defaults)' : positionals.join(', '));
 
 export const dataValidateCommand = {
   name: 'data validate',
@@ -19,19 +15,12 @@ export const dataValidateCommand = {
   options: { ...REPORT_OPTIONS },
   optionHelp: [...REPORT_OPTION_HELP],
   positionals: { min: 0, max: null, names: ['paths'] },
-  async run({ positionals, values, io, env, cwd, plugins = defaultPlugins }) {
-    const run = prepareDataRun({ positionals, values, env, cwd });
-    const { findings, dataVersions } = validateData(run, { cwd, plugins });
-    const report = buildReport({
-      kind: 'data-validate',
-      now: run.now,
-      inputs: { files: run.paths },
-      options: {},
-      findings,
-      dataVersions,
-      rules: run.meta,
+  async run(ctx) {
+    const { positionals, values, io, cwd } = ctx;
+    checkFormat(values.format);
+    const res = await dataValidate({
+      ...apiOptions(ctx), paths: positionals.map((p) => path.resolve(cwd, p)), labels: positionals,
     });
-    io.stdout(emitReport(report, { format: values.format, outDir: values['out-dir'], cwd, display: { target: run.display } }));
-    return report.result.exit_code;
+    return writeReport(res, { values, io, cwd, display: { target: dataDisplay(positionals) } });
   },
 };

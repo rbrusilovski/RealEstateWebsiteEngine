@@ -40,3 +40,40 @@ Environment variables:
 Rule ids emitted by the Phase 1 CLI are all defined in `data/engine/core-rules.yaml`; their meaning is in
 `docs/contracts/data-files.md`, `findings-and-reports.md`, `suppressions-and-acks.md` and
 `check-plugins.md`.
+
+## Programmatic API
+
+`packages/cli/src/api.js`, exported as `@website-engine/cli/api` (`packages/cli/package.json` `exports`),
+is the one implementation behind every report-producing command (Phase 2, A8). Each CLI command parses
+argv, checks `--format`, calls the matching function and renders the returned report (stdout, `--out-dir`);
+the MCP server (`packages/mcp`, `docs/contracts/mcp.md` from Phase 2 Step 1.4) calls the same functions.
+The API prints nothing and writes no files.
+
+| Function | Command | Own options |
+|---|---|---|
+| `dataValidate(opts)` | `data validate` | `paths?: string[]` (absent or empty: the engine `data/` and `knowledge/`, with the producer cross-check) |
+| `dataStale(opts)` | `data stale` | `paths?: string[]`, `days?: number` (whole number ≥ 0, default `DEFAULT_STALE_DAYS` = 90) |
+| `intakeValidate(opts)` | `intake validate` | `file: string` |
+| `briefValidate(opts)` | `brief validate` | `file: string` |
+| `contentValidate(opts)` | `content validate` | `siteDir: string` |
+| `check(opts)` | `check` | `dist: string`, `site?: string \| null`, `only?: string[]`, `release?: boolean`, `browser?: boolean` (default `true`; `false` is `--no-browser`) |
+
+Options every function takes: `engineRoot?` (absolute; validated like `RE_ENGINE_ROOT`; default from
+`env`), `now?` (a `Date`; default `RE_ENGINE_NOW` from `env`, else the current time), `env?` (default
+`process.env`), `cwd?` (absolute; finding file paths of inputs are shown relative to it; default
+`process.cwd()`), and test hooks `plugins?` and `getBrowser?`. Optional `label` (single-path functions),
+`labels: string[]` (data functions) or `labels: { dist, site }` (`check`) name the inputs in error messages
+in place of the absolute path; the CLI passes the paths as the user typed them.
+
+Every function is `async` and resolves to `{ report, exitCode }`: `report` is the object the JSON reporter
+prints with `--format json` (`docs/contracts/findings-and-reports.md`, `report_version: 1`) and `exitCode`
+equals `report.result.exit_code` (0 or 1; 2 when the report carries `errors`, such as a crashed check).
+
+Errors are thrown, never returned as a report, with the classes the API re-exports:
+
+- `UsageError`: a path that is not absolute or is empty, a non-array `paths` or `only`, a bad `days` or
+  `now`, `check` with `release` and no `site`, or `release` with a non-empty `only`. The CLI turns it into
+  exit 2 with the message and usage on stderr.
+- `EngineError`: an input that does not exist or is of the wrong kind (same messages as the CLI), an
+  explicit data path with no data or knowledge files, a bad engine root or `RE_ENGINE_NOW`, an `only` that
+  matches no plugin, unloadable engine data. The CLI turns it into exit 2 with one line on stderr.

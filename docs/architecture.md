@@ -17,7 +17,8 @@ website-engine/
   packages/
     schema/                       @website-engine/schema: Zod factories for content, intake, brief,
                                   suppressions and data files; json/ holds exported JSON Schemas
-    cli/                          @website-engine/cli: bin/re-engine.js, src/{commands,checks,data,dist,
+    cli/                          @website-engine/cli: bin/re-engine.js, src/api.js (programmatic API,
+                                  @website-engine/cli/api), src/{commands,checks,data,dist,
                                   site,suppressions,acknowledgments,reporters,model,rules,io,util},
                                   schema/report.schema.json
     mcp/                          @website-engine/mcp: bin/re-engine-mcp.js, src/server.js (stdio MCP
@@ -80,7 +81,8 @@ fields and the `TODO:` convention, `docs/contracts/intake-and-brief.md` for inta
 
 Phase 1 commands: `data validate`, `data stale`, `intake validate`, `brief validate`,
 `content validate`, `check`, `help`. Flags, exit codes and environment variables are in
-`docs/contracts/cli.md`; findings and reports in `docs/contracts/findings-and-reports.md`; the plugin
+`docs/contracts/cli.md`, which also documents the programmatic API (`@website-engine/cli/api`) that the
+commands and the MCP server share; findings and reports in `docs/contracts/findings-and-reports.md`; the plugin
 interface in `docs/contracts/check-plugins.md`. Later: `check --broker-checklist` *(Phase 2)*, browser
 checks, `screenshots`, `review validate` *(Phase 3)*, `new` *(Phase 4)*, `export-skills` *(Phase 7)*.
 
