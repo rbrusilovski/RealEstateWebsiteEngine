@@ -35,6 +35,13 @@ export function staleItems(dataSet, knowledge, { now, days = DEFAULT_STALE_DAYS 
 export function engineStale(dataSet, { now, days = DEFAULT_STALE_DAYS }) {
   const files = dataSet.files.filter((f) => f.meta.domain === 'compliance');
   const items = staleItems({ files }, [], { now, days });
-  const dates = files.map((f) => f.meta.last_verified).sort();
-  return { days, oldest: dates[0] ?? null, stale: items.length > 0, items };
+  // J3-3: the oldest date over every file's meta and each of its rules' effective date
+  // (`last_verified ?? meta.last_verified`), so a rule older than its file is named.
+  let oldest = null;
+  const consider = (d) => { if (typeof d === 'string' && (oldest === null || d < oldest)) oldest = d; };
+  for (const f of files) {
+    consider(f.meta.last_verified);
+    for (const r of f.body?.rules ?? []) consider(r && typeof r.last_verified === 'string' ? r.last_verified : f.meta.last_verified);
+  }
+  return { days, oldest, stale: items.length > 0, items };
 }

@@ -84,6 +84,32 @@ test('J1-2: a stale compliance-domain file -> RELEASE-DATA-STALE (release only)'
   } finally { removeEngineRoot(root); }
 });
 
+test('J3-3: RELEASE-DATA-STALE names the oldest effective date, a rule older than its file included', async () => {
+  const fs = await import('node:fs');
+  const { makeEngineRoot, removeEngineRoot } = await import('../../../test/helpers/engine-root.js');
+  const { defaultPlugins } = await import('../src/checks/index.js');
+  const { loadEngineData } = await import('../src/data/load-data.js');
+  const { engineStale } = await import('../src/data/stale.js');
+  // Meta and two rules re-verified 2027-05-20; FX-PRIMARY-BLOCKER (the first rule) still 2026-12-01.
+  let text = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8').replaceAll('last_verified: 2026-12-01', 'last_verified: 2027-05-20');
+  const first = text.indexOf('last_verified: 2027-05-20', text.indexOf('- id: FX-PRIMARY-BLOCKER'));
+  text = `${text.slice(0, first)}last_verified: 2026-12-01${text.slice(first + 'last_verified: 2027-05-20'.length)}`;
+  const root = makeEngineRoot({ 'good-compliance-rules.yaml': text });
+  const now = new Date('2027-06-01T12:00:00Z');
+  const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
+  try {
+    const st = engineStale(loadEngineData(root, { now }), { now });
+    assert.equal(st.oldest, '2026-12-01');
+    assert.equal(st.items.length, 1);
+    const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--release', '--format', 'json'], { env: { RE_ENGINE_NOW: now.toISOString(), RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
+    const f = JSON.parse(res.stdout).findings.find((x) => x.rule === 'RELEASE-DATA-STALE');
+    assert.ok(f, res.stdout);
+    assert.equal(f.evidence.oldest, '2026-12-01');
+    assert.match(f.message, /oldest last verified 2026-12-01/);
+    assert.equal(f.location.field, '/rules/0/last_verified');
+  } finally { removeEngineRoot(root); }
+});
+
 test('J2-2: a stale quality-domain file never makes a release stale; data stale still reports it', async () => {
   const fs = await import('node:fs');
   const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');

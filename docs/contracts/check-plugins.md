@@ -30,7 +30,7 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | `intake` | `{ file, data, raw }` (intake-validate plugins) or null |
 | `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` |
 | `data` | the DataSet, deep-frozen (C2): `{ files: [{ path, root, meta, body }], byId(metaId), byKind(kind), rules, issues }`. Plugins read data only through it; any mutation throws |
-| `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }` |
+| `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }`; `oldest` is the earliest date over every compliance file's `meta.last_verified` and each of its rules' effective `last_verified` (J3-3) |
 | `browser` | a browser handle for `needsBrowser` plugins when one is available (Phase 3) |
 | `report(ruleId, { message, location?, fix?, evidence?, key? })` | records a finding built from the rule's metadata; severity always comes from the rule (K6) |
 
