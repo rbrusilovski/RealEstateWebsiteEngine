@@ -236,3 +236,29 @@ test('J1-21: a target.finding suppression of a parse error still matches after a
     assert.equal(byRule(r.report, 'SUPPRESSION-UNUSED').length, 0);
   } finally { fs.rmSync(dist, { recursive: true, force: true }); }
 });
+
+test('J1-29 / SEC-9(a): a confirm finding is never suppressed; the suppression is SUPPRESSION-UNUSED', async () => {
+  const { defaultPlugins } = await import('../src/checks/index.js');
+  const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');
+  const root = makeEngineRoot({ 'fake.yaml': fakeRulesYaml([{ id: 'FAKE-CONFIRM', check: 'fake.confirm', severity: 'confirm' }]) });
+  const confirm = {
+    id: 'fake.confirm', title: 'Confirm', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-CONFIRM'],
+    run(ctx) { ctx.report('FAKE-CONFIRM', { message: 'Needs a human', location: { file: 'index.html', page: '/', line: 1 } }); },
+  };
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    fs.writeFileSync(path.join(site, 'suppressions.yaml'), 'schema_version: 1\nsuppressions:\n  - rule: FAKE-CONFIRM\n    target:\n      page: "/"\n    justification: Brief signature move, the operator decided this confirm finding does not apply here.\n    brief_ref: signature_move\n    added_by: Fixture Operator\n    date: 2026-12-15\n');
+    const r = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json', '--only', 'fake.confirm'], {
+      env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, confirm],
+    });
+    const rep = JSON.parse(r.stdout);
+    const [f] = byRule(rep, 'FAKE-CONFIRM');
+    assert.equal(f.severity, 'confirm');
+    assert.equal(f.non_suppressible ?? false, false, 'the rule itself is suppressible; only the confirm guard applies');
+    assert.equal(f.status, 'open');
+    assert.equal(f.suppression ?? null, null);
+    assert.equal(byRule(rep, 'SUPPRESSION-UNUSED').length, 1);
+    assert.equal(byRule(rep, 'SUPPRESSION-NOT-ALLOWED').length, 0);
+    assert.equal(r.exitCode, 1, 'an unacknowledged confirm fails the check');
+  } finally { removeCopy(site); removeEngineRoot(root); }
+});
