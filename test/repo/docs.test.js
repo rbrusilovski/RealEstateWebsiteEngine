@@ -38,7 +38,7 @@ test('architecture.md has sections 1.1-1.6', () => {
 
 test('every contracts doc exists', () => {
   for (const f of ['content-model.md', 'intake-and-brief.md', 'data-files.md', 'findings-and-reports.md',
-    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md']) {
+    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md', 'mcp.md']) {
     assert.ok(exists('docs', 'contracts', f), `docs/contracts/${f} missing`);
   }
 });

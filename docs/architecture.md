@@ -8,6 +8,8 @@ Phase 1. Items marked *(Phase N)* do not exist yet; nothing later is stubbed in 
 ```
 website-engine/
   .claude-plugin/plugin.json      plugin manifest (validated by `claude plugin validate .`)
+  .mcp.json                       declares the engine's MCP server (`website-engine`, stdio, started
+                                  with `node ${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js`)
   data/
     engine/core-rules.yaml        metadata for every rule the CLI emits
     schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
@@ -22,7 +24,8 @@ website-engine/
                                   site,suppressions,acknowledgments,reporters,model,rules,io,util},
                                   schema/report.schema.json
     mcp/                          @website-engine/mcp: bin/re-engine-mcp.js, src/server.js (stdio MCP
-                                  server, zero dependencies, ADR-0005)
+                                  server, zero dependencies, ADR-0005), src/tools/ (tool registry, one
+                                  tool per CLI command over @website-engine/cli/api; cli-only.js)
     lead-handler/                 (Phase 6)
   scripts/
     export-json-schemas.js        `npm run schemas:export` / `schemas:check`
@@ -51,7 +54,9 @@ site layout that `re-engine new` *(Phase 4)* will write.
 ## 1.2 Plugin manifest
 
 `.claude-plugin/plugin.json` holds `name`, `version`, `description`, `author` and `keywords`; it passes
-`claude plugin validate .` and `test/repo/plugin-manifest.test.js`. Skills (`skills/<name>/SKILL.md`,
+`claude plugin validate .` and `test/repo/plugin-manifest.test.js`. `.mcp.json` at the plugin root
+declares the engine's MCP server; the manifest gains no key for it, and the validator checks the file
+and lists the server it provides (`docs/contracts/mcp.md`). Skills (`skills/<name>/SKILL.md`,
 `re-` prefix) arrive with their phases.
 
 ## 1.3 How the parts connect
@@ -64,11 +69,18 @@ site content (YAML/Markdown) ──> re-engine content validate     [+ content-v
 dist/ ──> re-engine check dist --site <site>
            data/** loaded once (frozen DataSet) ─> rule registry ─> check plugins (core.*, Phase 2+ areas)
            ─> acknowledgments ─> suppressions ─> report.md / report.json (report.schema.json)
+
+re-engine commands ─┐
+                    ├─> packages/cli/src/api.js (@website-engine/cli/api) ─> the same reports
+MCP tools ──────────┘   (agent ─ .mcp.json ─> packages/mcp server, stdio JSON-RPC ─> tools/call)
 ```
 
 - One rule id appears in the rule data, the finding and (later) the knowledge text.
 - The CLI's own rules live in `data/engine/core-rules.yaml`; plugins may only report rules whose
   `check` names them.
+- The MCP server (`packages/mcp`, declared in `.mcp.json`) holds no rules: each tool maps its arguments,
+  calls the API and returns the CLI's JSON report. Every CLI command has a tool or a CLI-only reason
+  (`test/repo/mcp-registry.test.js`); see `docs/contracts/mcp.md`.
 - The compliance markup contract (`docs/contracts/compliance-markup.md`) is *(Phase 2)*.
 
 ## 1.4 Content model

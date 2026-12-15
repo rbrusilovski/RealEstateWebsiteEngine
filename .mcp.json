@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "website-engine": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]
+    }
+  }
+}

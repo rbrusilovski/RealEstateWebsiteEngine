@@ -52,6 +52,7 @@ unacknowledged confirms), 2 usage or runtime error. Details: `docs/contracts/cli
 | Path | Contents |
 |---|---|
 | `.claude-plugin/` | plugin manifest |
+| `.mcp.json` | declares the engine's MCP server for Claude Code (`docs/contracts/mcp.md`) |
 | `packages/schema/` | `@website-engine/schema`: Zod schemas shared by the CLI and Astro sites |
 | `packages/cli/` | `@website-engine/cli`: the `re-engine` CLI |
 | `packages/mcp/` | `@website-engine/mcp`: the engine's MCP server (stdio; ADR-0005) |

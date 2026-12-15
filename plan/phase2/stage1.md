@@ -221,13 +221,48 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
     the servers it provides, so the spawn test above is what proves the declaration starts).
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Cross-check proven to bite: the test file includes a case that feeds a fake command list with an
+  - [x] Test passes (pass signal observed)
+  - [x] Cross-check proven to bite: the test file includes a case that feeds a fake command list with an
         unmapped command and asserts the check reports it
-  - [ ] `docs/contracts/mcp.md` and `docs/architecture.md` updated; docs test passes
-  - [ ] No regressions: regression gate passes, `test/repo/plugin-manifest.test.js` still passes (no
+  - [x] `docs/contracts/mcp.md` and `docs/architecture.md` updated; docs test passes
+  - [x] No regressions: regression gate passes, `test/repo/plugin-manifest.test.js` still passes (no
         `plugin.json` key added)
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - `npm ci` exit 0. Action `node --test --import ./test/setup/no-network.js test/repo/mcp-registry.test.js
+    test/repo/mcp-plugin.test.js && claude plugin validate .`: exit 0; tests `# tests 9 # pass 9 # fail 0`;
+    validator: `Provides: > mcpServers: website-engine stdio node
+    ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]`, no `mcpServers` error, `√ Validation passed`
+    (see Notes on the `Validating mcp:` line).
+  - Cross-check bites: `mcp-registry.test.js` runs a pure `crossCheck()` on the real registries (no problem)
+    and on fake lists: an added command `review validate` with no tool gives exactly `command "review
+    validate" has no MCP tool and no CLI-only reason`; also a command mapped twice, a reason under 20
+    characters, a CLI-only entry naming no command, a non-snake_case name, a duplicate name, an unknown and a
+    non-string `cliCommand`, and a schema Ajv 2020-12 strict refuses (`notAKeyword`); `cliCommand: null`
+    tools are accepted. `mcp-plugin.test.js` spawns `node` + the substituted arg from an unrelated temp cwd
+    with `CLAUDE_PLUGIN_ROOT` set, `initialize` → `website-engine` 2025-11-25, `tools/list` has the six
+    tools, `data_validate {}` → kind `data-validate`, exit_code 0, not `isError`; server exits 0; stdout
+    only JSON-RPC. Bite check by hand: pointing `.mcp.json` at `packages/mcpx/bin` → `# pass 0 # fail 2`
+    (file restored).
+  - Regression gate: `npm test` exit 0 (`# tests 471 # pass 470 # fail 0 # skipped 1`, the pre-existing
+    root-only J1-19 skip; `plugin-manifest.test.js` passes, no `plugin.json` key added; `docs.test.js`
+    passes with `mcp.md` listed); `npm run schemas:check` exit 0 ("JSON Schemas up to date (16 files)");
+    `re-engine data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`, 0
+    FAIL; `claude plugin validate .` exit 0. No `packages/*/src` change (coverage not required; the
+    acceptance run's coverage line reads all files 99.61 / 96.84 / 98.68). No dependency added;
+    `npm audit --omit=dev`: found 0 vulnerabilities.
+  - Files: `.mcp.json`, `test/repo/mcp-registry.test.js`, `test/repo/mcp-plugin.test.js`,
+    `docs/contracts/mcp.md`, `docs/architecture.md` (§1.1 `.mcp.json` and `packages/mcp/src/tools/`; §1.2
+    `.mcp.json` sentence; §1.3 diagram of CLI and MCP over the API, plus a bullet), `test/repo/docs.test.js`
+    (lists `mcp.md`); Conventions "docs in sync": `README.md` (layout row for `.mcp.json`).
 - **Notes:**
+  - Validator output differs from this step's Expected text: Claude Code 2.1.347 `claude plugin validate .`
+    on the valid `.mcp.json` prints no `Validating mcp:` line; it lists the server under `Provides:`
+    (`mcpServers: website-engine stdio node [...]`; `--json` gives `provides.mcpServers[0]` with name, type
+    `stdio`, target `node`, args). The `Validating mcp: <dir>/.mcp.json` header appears only when the file
+    has problems: on a temp copy with `{"mcpServers":{"x":{"args":5}}}` it printed `Validating mcp:
+    /tmp/.../.mcp.json`, two `mcpServers.x.*` errors ("The plugin loader drops this server at load") and
+    `× Validation failed`. So the validator does check `.mcp.json`; the pass signal (exit 0) is unaffected.
+    The plan review note (4b) and the execution prompt §6 comment expecting `Validating mcp:` on a passing
+    run are inaccurate; left for the boss to revise. No failed attempts.
