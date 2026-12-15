@@ -1,0 +1,98 @@
+# Contract: check plugins and the runner
+
+Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `browser-provider.js`,
+`core/*.js`). Typedefs: `packages/cli/src/types.js`.
+
+## Plugin interface
+
+```js
+/** @typedef {Object} CheckPlugin
+ * @property {string} id            area.name, unique, e.g. "core.html-basics", "compliance.identity"
+ * @property {string} title
+ * @property {string[]} tags        used by --only, e.g. ["core","html"]
+ * @property {Array<'dist'|'site'|'intake'>} inputs   required inputs; a missing one skips the plugin
+ * @property {string[]} rules       every rule id it may report; each must exist in data with check === id
+ * @property {Array<'check'|'intake-validate'|'content-validate'>} [commands]   default ['check'] (C12)
+ * @property {boolean} [needsBrowser=false]
+ * @property {boolean} [releaseOnly=false]   runs only with --release
+ * @property {Record<string, (z) => ZodType>} [paramsSchemas]   per rule id; validates rule.params at load
+ * @property {(ctx: CheckContext) => (void|Promise<void>)} run
+ */
+```
+
+`CheckContext` (frozen):
+
+| Key | Value |
+|---|---|
+| `options` | `{ release, only, now, command }` |
+| `dist` | `{ root, pages: Page[], files: DistFile[] }` or null. `Page = { file, urlPath, size, html, utf8, tree(), parseErrors() }` (parse5 tree with source locations, memoised). `DistFile = { file, ext, size, readText() }` for every regular file (C3) |
+| `site` | `SiteModel` or null: `{ root, config, entries: Map<collection, Entry[]>, intake, intakeDoc, brief, briefDoc, suppressionsFile, issues }`; `Entry = { id, collection, file, abs, raw, data, valid, body, bodyStartLine, locate(path) }` |
+| `intake` | `{ file, data, raw }` (intake-validate plugins) or null |
+| `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` |
+| `data` | the DataSet, deep-frozen (C2): `{ files: [{ path, root, meta, body }], byId(metaId), byKind(kind), rules, issues }`. Plugins read data only through it; any mutation throws |
+| `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }` |
+| `browser` | a browser handle for `needsBrowser` plugins when one is available (Phase 3) |
+| `report(ruleId, { message, location?, fix?, evidence?, key? })` | records a finding built from the rule's metadata; severity always comes from the rule (K6) |
+
+`location.root` defaults to `dist` for plugins with a `dist` input, else `site`. A plugin that can report
+one rule more than once for the same (file, page, selector, field) passes a deterministic `key` such as
+an element index or `code:line:col` (C23), so ids differ and stay stable across runs.
+
+## Registration
+
+`checks/index.js` exports `defaultPlugins = [htmlBasics, siteGates]`. A later phase adds one import and
+one spread per area:
+
+```js
+import compliance from './compliance/index.js';   // exports an array
+export const defaultPlugins = Object.freeze([htmlBasics, siteGates, ...compliance]);
+```
+
+`CheckRegistry.register(plugin)` rejects (EngineError, exit 2): a bad or duplicate id (`engine.*` is
+reserved), a missing `run`, unknown `inputs` or `commands`, an empty `rules` list, a rule missing from
+the data, a rule whose `check` is not this plugin, `paramsSchemas` keys outside `rules`, and rule
+`params` that fail their schema. `runChecks(opts, { plugins, getBrowser })` and `main(argv, { plugins,
+getBrowser })` accept injected plugins and browser providers for tests.
+
+## Runner (`check`)
+
+1. Load all engine data (`data/**`); invalid data is exit 2. Compute staleness.
+2. Load dist: `DIST-EMPTY` (blocker) without `.html` files; `DIST-SKIPPED-FILE` (warn) for symbolic links
+   (never followed) and text files over 5 MB. Binary assets are listed, never skipped.
+3. With `--site`: load the site (content, `intake.yaml`, `brief.yaml`); content, intake and brief
+   problems become findings of the run. Load `suppressions.yaml` (file-level problems: exit 2).
+4. Select plugins: `commands` includes `check`; `--only` (ids or tags; matching nothing is exit 2);
+   `releaseOnly` plugins only with `--release`.
+5. For each plugin, in order: a missing input → status `skipped` with a reason plus one `CHECK-SKIPPED`
+   (info); `needsBrowser` with `--no-browser` → skipped plus `BROWSER-SKIPPED` (blocker); `needsBrowser`
+   without a runtime → skipped plus `BROWSER-UNAVAILABLE` (blocker) and an `errors[]` entry (exit 2);
+   otherwise run. A thrown error or a report of an undeclared rule → status `crashed`, `CHECK-CRASHED`
+   (blocker) and an `errors[]` entry (exit 2).
+6. Apply acknowledgments, then suppressions (`docs/contracts/suppressions-and-acks.md`).
+7. Build the report; `rules_to_confirm` lists the `unverified`/`secondary` rules of plugins that ran.
+
+## Plugins in validate commands (C12)
+
+`intake validate` and `content validate` run, through `runValidatePlugins`, every registered plugin whose
+`commands` include `intake-validate` or `content-validate` and whose inputs are satisfied (`intake` is the
+validated intake; `site` is the loaded site model). No suppressions or acknowledgments apply there.
+Phase 1 ships no such plugin; engine data is loaded only when one is registered. Phase 2 uses this for
+intake compliance checks (team names, state support).
+
+## Core plugins (Phase 1)
+
+- `core.html-basics` (inputs `dist`; tags core, html, seo, a11y): per page `HTML-PARSE` (not UTF-8,
+  empty, or quirks/limited-quirks mode), `HTML-PARSE-ERROR` (other parse5 errors; doctype errors are not
+  repeated for a quirks page), `HTML-LANG`, `HTML-ONE-H1`.
+- `core.site-gates` (inputs `site`; tags core, release): `CONTENT-TODO` and `BRIEF-UNAPPROVED-CHECK`
+  always; with `--release` also `FIXTURE-CONTENT`, `BRIEF-NOT-HUMAN-APPROVED`, `RELEASE-DATA-STALE`.
+
+## Severity by state (A14)
+
+A finding's severity never varies. Where a requirement is a blocker in one state and a warning elsewhere
+(e.g. altered images: blocker in CA), Phase 2 defines two rule ids with `applies_to.states`.
+
+## Browser provider
+
+`browser-provider.js` answers `{ available: false, reason }` in Phase 1. Phase 3 implements ADR-0001's
+order: `RE_ENGINE_CHROMIUM`, a Playwright-managed Chromium, `@sparticuz/chromium`.

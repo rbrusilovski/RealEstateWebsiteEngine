@@ -1,0 +1,82 @@
+# Contract: content model and site layout
+
+Source of truth: `packages/schema/src/` (Zod). Generated JSON Schemas (input shape only, without
+cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1`.
+
+## Site directory layout (`SITE_LAYOUT`, `packages/schema/src/layout.js`)
+
+```
+<site>/
+  intake.yaml               intake schema (docs/contracts/intake-and-brief.md)
+  brief.yaml                direction brief schema (same doc)
+  suppressions.yaml         optional (docs/contracts/suppressions-and-acks.md)
+  content/
+    site/site.yaml          collection "site": exactly one entry, id "site"
+    people/<id>.md          frontmatter = person; body = bio (optional)
+    listings/<id>.md        frontmatter = listing; body = description in the client's words (optional)
+    claims/<id>.yaml        claim
+    reviews/<id>.yaml       review
+    neighborhoods/<id>.md   frontmatter = neighborhood; body = the client's take (optional)
+    posts/<id>.md           frontmatter = post; body required
+    market-reports/<id>.md  frontmatter = market report; body required
+  media/                    images, referenced relative to the content file (Astro image() convention),
+                            e.g. ../../media/people/maren-okafor.png
+```
+
+- Entry id = file name without extension; it must be lower-case words joined by hyphens.
+- Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
+  file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).
+- Unknown files or directories under `content/`, nested directories inside a collection, wrong
+  extensions, symbolic links and invalid ids are `CONTENT-LAYOUT` (warn; the file is not loaded).
+- Astro reads the same layout with `glob()` loaders (ADR-0004).
+
+## Collections (required fields marked *)
+
+| Collection | Fields | Cross-field rules (enforced by Zod and the CLI) |
+|---|---|---|
+| site | schema_version*, fixture, locale, site_url*, segment* (7 values), display_name*, identity* (brokerage, team, license_states, primary_people), is_realtor_member*, mls*, listing_mode*, texts_leads*, ccpa*, nap*, contact*, markets*, profiles (default []), brokerage_constraints, analytics*, compliance.acknowledged | team segment needs identity.team; idx_vendor needs MLS names and vendor; no duplicate license states; analytics `ad_pixels` may only be `false` and unknown analytics keys (such as a pixel id) are rejected (N46); web-vitals needs an endpoint |
+| people | schema_version*, fixture, full_name*, display_name, role_title, is_licensed*, licenses, headshot* (or TODO), contact, languages, designations, interview, order | licensed person needs a license; headshot needs credit and real-photo provenance |
+| listings | schema_version*, fixture, address*, display_address, status*, status_date, client_role* (`listing`, `buyer`, `both`), prior_firm_name, agent* (person id), neighborhood (neighborhood id), seller_authorization*, photo_rights*, rights_note, source, price, facts*, images, mls_number | closed/sold need status_date; active/pending must be the agent's own listing, need seller_authorization true, a price and an image, and may not set prior_firm_name; photo_rights mls needs rights_note |
+| claims | schema_version*, fixture, kind*, label*, value*, unit, source* (name, as_of, url), method_note, person | statistics need a source with as_of (N08) |
+| reviews | schema_version*, fixture, text*, verbatim*, reviewer_display_name*, platform*, platform_name, date*, url*, rating, person | platform other needs platform_name (N10) |
+| neighborhoods | schema_version*, fixture, name*, kind*, client_notes*, photos* (min 1, owned or licensed), places, facts, schools | client_notes at least 40 characters in the client's words; facts carry a source with as_of; schools are links (https) to official sources; no demographic or rating fields exist (N13, N27) |
+| posts | schema_version*, fixture, title*, date*, updated, author* (person id), summary, sources, images, draft | body required |
+| market-reports | schema_version*, fixture, title*, date*, period*, data_as_of*, sources* (min 1), author*, area | period.end not before period.start; body required |
+
+Images (`createImageSchemas`): `src`, `alt` (required, non-empty, or TODO), `rights`, `credit`,
+`provenance`, `altered` (default false), `original_url` (required when altered, N48), `alteration_note`,
+`focal_point`. Variants: headshot (credit required; no stock, illustration or AI provenance), listing,
+place (owned or licensed rights).
+
+References checked by `content validate` and `check --site` (`CONTENT-REF`): listing `agent` and
+`neighborhood`, post and market-report `author`, claim and review `person`, site
+`identity.primary_people[]` and `identity.team.members[]`.
+
+Local paths (`src`, and `original_url` when it is not a URL) are checked in this order (C9): lexical
+containment in the site root (`CONTENT-PATH-ESCAPE`), existence (`CONTENT-IMAGE-MISSING`), then real-path
+containment so a symbolic link cannot point outside the site (`CONTENT-PATH-ESCAPE`).
+
+## TODO convention (N57, D04)
+
+Unknown facts are written as strings starting `TODO:` followed by what is missing. Fields marked as
+"T" fields in the schema accept a TODO in place of their value (`orTodo`); enums and booleans in site
+content must be decided (intake booleans may be TODO). TODO detection scans every string value of every
+entry, of `intake.yaml` and `brief.yaml`, and every line of Markdown bodies (C7):
+
+- `content validate`, `intake validate`, `brief validate`: `CONTENT-TODO-DRAFT` (warn, exit 0);
+- `check --site`: `CONTENT-TODO` (blocker).
+
+## Markdown bodies
+
+Bodies are Markdown written in the client's words. They may contain no raw HTML that the template renders:
+Phase 4 must disable or sanitise raw HTML when rendering bodies (C22).
+
+## Fixture data (R11)
+
+`fixture: true` marks test data on documents and licenses. `check --release` reports every document that
+carries one as `FIXTURE-CONTENT` (blocker).
+
+## schema_version policy
+
+See `packages/schema/MIGRATIONS.md`: adding an optional field or an enum value does not bump
+`schema_version`; removing, renaming or making a field required does, with a migration note.

@@ -1,0 +1,90 @@
+# Architecture
+
+This adapts sections 1.1 to 1.6 of `docs/research/roadmap.md` to the layout that exists at the end of
+Phase 1. Items marked *(Phase N)* do not exist yet; nothing later is stubbed in code.
+
+## 1.1 Repo layout
+
+```
+website-engine/
+  .claude-plugin/plugin.json      plugin manifest (validated by `claude plugin validate .`)
+  data/
+    engine/core-rules.yaml        metadata for every rule the CLI emits (40 rules)
+    schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
+    compliance/  quality/         (Phase 2) rule data
+  knowledge/                      README only; knowledge files arrive in Phase 2
+  packages/
+    schema/                       @website-engine/schema: Zod factories for content, intake, brief,
+                                  suppressions and data files; json/ holds exported JSON Schemas
+    cli/                          @website-engine/cli: bin/re-engine.js, src/{commands,checks,data,dist,
+                                  site,suppressions,acknowledgments,reporters,model,rules,io,util},
+                                  schema/report.schema.json
+    lead-handler/                 (Phase 5)
+  scripts/
+    export-json-schemas.js        `npm run schemas:export` / `schemas:check`
+    acceptance/phase-1.sh         Phase 1 acceptance commands
+  test/
+    setup/no-network.js           blocks non-loopback network in every test run
+    helpers/                      CLI runner, fixture copy, temporary engine roots, Ajv
+    fixtures/                     clients/ (minimal, harbor-solo-tx), content-invalid/, data/, html/,
+                                  knowledge/, suppressions/, tools/
+    repo/                         repo-level tests (manifest, schemas, hygiene, dependencies, docs)
+  docs/                           architecture.md, contracts/, decisions/ (ADR-0001..0004), research/
+  skills/  template/  examples/   (Phases 3-7)
+  DEPENDENCIES.md  CHANGELOG.md  README.md  package.json (npm workspaces)
+```
+
+Client sites live outside the engine repo; the harbor fixture under `test/fixtures/clients/` mirrors the
+site layout that `re-engine new` *(Phase 4)* will write.
+
+## 1.2 Plugin manifest
+
+`.claude-plugin/plugin.json` holds `name`, `version`, `description`, `author` and `keywords`; it passes
+`claude plugin validate .` and `test/repo/plugin-manifest.test.js`. Skills (`skills/<name>/SKILL.md`,
+`re-` prefix) arrive with their phases.
+
+## 1.3 How the parts connect
+
+```
+intake.yaml ──(packages/schema)──> re-engine intake validate   [+ intake-validate plugins, Phase 2]
+brief.yaml  ──(packages/schema)──> re-engine brief validate
+site content (YAML/Markdown) ──> re-engine content validate     [+ content-validate plugins]
+             └──> Astro content collections use the same Zod factories (ADR-0004; Phase 4 template)
+dist/ ──> re-engine check dist --site <site>
+           data/** loaded once (frozen DataSet) ─> rule registry ─> check plugins (core.*, Phase 2+ areas)
+           ─> acknowledgments ─> suppressions ─> report.md / report.json (report.schema.json)
+```
+
+- One rule id appears in the rule data, the finding and (later) the knowledge text.
+- The CLI's own rules live in `data/engine/core-rules.yaml`; plugins may only report rules whose
+  `check` names them.
+- The compliance markup contract (`docs/contracts/compliance-markup.md`) is *(Phase 2)*.
+
+## 1.4 Content model
+
+Implemented in `packages/schema` (Phase 1). See `docs/contracts/content-model.md` for collections,
+fields and the `TODO:` convention, `docs/contracts/intake-and-brief.md` for intake and brief, and
+`docs/contracts/suppressions-and-acks.md` for suppressions and acknowledgments.
+
+## 1.5 CLI shape
+
+Phase 1 commands: `data validate`, `data stale`, `intake validate`, `brief validate`,
+`content validate`, `check`, `help`. Flags, exit codes and environment variables are in
+`docs/contracts/cli.md`; findings and reports in `docs/contracts/findings-and-reports.md`; the plugin
+interface in `docs/contracts/check-plugins.md`. Later: `check --broker-checklist` *(Phase 2)*, browser
+checks, `screenshots`, `review validate` *(Phase 3)*, `new` *(Phase 4)*, `export-skills` *(Phase 7)*.
+
+## 1.6 End-to-end workflow
+
+| Step | Phase 1 support |
+|---|---|
+| 1 Intake | `intake.yaml` schema and `intake validate`; team-name and state checks *(Phase 2)* |
+| 2 Raw material | content collections with rights, sources and `TODO:` values |
+| 3 Direction | `brief.yaml` schema and `brief validate`; approval recorded in the brief (ADR-0002) |
+| 4 Scaffold | *(Phase 4)* `re-engine new` |
+| 5 Content | `content validate` (schema, references, images, TODOs) |
+| 6 Build | *(Phase 4)* template build; spike evidence in ADR-0004 |
+| 7 Gates | `check` with core HTML checks, suppressions and acknowledgments |
+| 8 Review | *(Phase 3)* screenshots and rubric review |
+| 9 Release | `check --release`: fixture content, TODOs, human brief approval, stale data; broker checklist *(Phase 2)* |
+| 10 Handoff | *(Phase 7)* |

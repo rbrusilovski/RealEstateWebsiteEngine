@@ -1,0 +1,92 @@
+# Contract: data files, rules and knowledge
+
+Schemas: `packages/schema/src/data/*.js`. JSON Schemas: `data/schema/*.schema.json`. Loader:
+`packages/cli/src/data/load-data.js`.
+
+## Data file envelope
+
+Every `data/**/*.yaml` except `data/schema/` is a data file:
+
+```yaml
+meta:
+  id: core-rules            # kebab-case, unique across the loaded data
+  title: Engine core rules
+  kind: rules               # key of the kinds map (packages/schema/src/data/kinds.js)
+  domain: engine            # engine | compliance | quality
+  version: 1                # integer; bump on any rule change
+  last_verified: 2026-12-15
+  confidence: engine        # primary | secondary | unverified | engine
+  sources: [ ... ]          # min 1
+  verify_note: "..."        # at least 10 characters: how to re-verify this file
+  fixture: true             # optional, test data only
+rules: [ ... ]              # optional list of rules
+```
+
+Kinds are a static, frozen map (`DATA_KINDS`, C2). Phase 1 has one kind, `rules`, which allows only
+`meta` and `rules`. Later phases add a kind by editing `kinds.js`. An unknown kind or an extra top-level
+key is `DATA-SCHEMA`. The rule registry collects `rules` from every loaded file regardless of kind.
+
+## Source
+
+`{ title, url?, ref?, evidence_label: P|S|E, retrieved?, locator? }`: a source needs a `url` or a `ref`;
+a `url` needs `retrieved`. `ref` is a relative POSIX path inside the engine with no `..` segment and an
+optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks that its file exists
+(`DATA-UNKNOWN-REF`). Evidence labels: P primary, S secondary, E engine reasoning.
+
+## Rule
+
+| Field | Notes |
+|---|---|
+| `id` | `UPPER-KEBAB`, unique across all loaded data |
+| `title` | optional |
+| `description` | at least 10 characters |
+| `category` | compliance, quality, seo, a11y, content, data, engine |
+| `check` | the check plugin id (e.g. `core.html-basics`) or an engine producer (`engine.dist`, `engine.runner`, `engine.content`, `engine.intake`, `engine.brief`, `engine.data`, `engine.suppressions`, `engine.acknowledgments`) |
+| `applies_to` | optional `{ segments?, states? (codes or "*"), pages? }`; absent = everywhere |
+| `params` | optional object, validated by the plugin's `paramsSchemas[ruleId]` |
+| `severity` | blocker, confirm, warn, info (findings always copy it, K6) |
+| `confidence`, `sources`, `last_verified`, `verify_note` | required on compliance rules; elsewhere inherited from `meta` when absent |
+| `non_suppressible` | default false; compliance rules must be true |
+| `fix` | default fix hint for findings |
+| `knowledge` | optional list of engine-relative paths that must exist |
+
+## Provenance and confidence policy (`packages/schema/src/data/policy.js`)
+
+1. Compliance rules carry their own `sources`, `last_verified`, `verify_note` and `confidence` (no
+   inheritance); confidence is not `engine`; no `E` sources; every source has `url` and `retrieved`;
+   `non_suppressible: true`.
+2. Compliance severity: `blocker` needs confidence `primary` and a `P` source; `secondary` allows
+   confirm, warn or info; `unverified` allows info only.
+3. Confidence `primary` (any domain) needs a `P` source.
+4. Engine and quality rules may use confidence `engine` and may block.
+5. `last_verified` is not in the future.
+
+One root cause gives one finding (C10): a missing or invalid `sources`, `last_verified`, `verify_note` or
+`confidence` maps to `DATA-SOURCES-MISSING`, `DATA-LAST-VERIFIED-MISSING`, `DATA-VERIFY-NOTE-MISSING` or
+`DATA-CONFIDENCE-INVALID` (also for policy item 1), and checks depending on that field are skipped for
+that rule. Other violations are `DATA-SEVERITY-POLICY`; YAML problems (syntax, duplicate keys, unknown
+tags, multiple documents, alias bombs) are `DATA-YAML-PARSE` (first error only); duplicates of a rule id
+or `meta.id` are `DATA-DUPLICATE-ID`; everything else is `DATA-SCHEMA`.
+
+With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
+registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).
+
+## Knowledge files
+
+Every `knowledge/**/*.md` except `README.md`: Markdown with YAML frontmatter `title`, `summary?`,
+`sources` (min 1), `last_checked`, `confidence`, `verify_note`, `rule_ids?` (must exist in the loaded
+rules), `fixture?`. A file without frontmatter is `KNOWLEDGE-FRONTMATTER`; missing fields map to the
+`DATA-*-MISSING` ids above (`last_checked` maps to `DATA-LAST-VERIFIED-MISSING`).
+
+## Staleness
+
+`re-engine data stale [--days N]` (default 90) reports `DATA-STALE` (warn) for each file, rule (own
+`last_verified`) and knowledge note older than N days. `check --release` blocks with
+`RELEASE-DATA-STALE` when engine data is older than 90 days.
+
+## Engine core rules
+
+`data/engine/core-rules.yaml` defines every rule the Phase 1 CLI emits (domain engine,
+`last_verified: 2026-12-15`, `E` refs to `docs/research/*.md`, plus `P` sources for HTML-LANG (WCAG 2.2
+SC 3.1.1) and HTML-PARSE (WHATWG doctype and quirks mode)). Invalid core rules make every command that
+needs them exit 2.

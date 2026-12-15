@@ -8,3 +8,6 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.
+
+Later phases add `compliance/` and `quality/` (Phase 2). Each new rule must name the check plugin that
+reports it (`check`), and `re-engine data validate` cross-checks producers against registered plugins.
