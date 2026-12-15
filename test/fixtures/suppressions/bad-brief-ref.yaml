@@ -1,0 +1,10 @@
+schema_version: 1
+fixture: true
+suppressions:
+  - rule: HTML-ONE-H1
+    target:
+      page: "/"
+    justification: Brief signature move, the tide-table schedule repeats the street name as a heading.
+    brief_ref: palette.secret
+    added_by: Fixture Operator
+    date: 2026-12-15

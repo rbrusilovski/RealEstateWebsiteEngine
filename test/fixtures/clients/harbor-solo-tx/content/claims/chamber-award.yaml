@@ -1,0 +1,10 @@
+schema_version: 1
+fixture: true
+kind: award
+label: Port Alder Chamber small business of the year
+value: 2025 Small Business of the Year
+source:
+  name: Port Alder Chamber awards page
+  url: https://port-alder-chamber.test/awards/2025
+  as_of: 2026-02-10
+person: maren-okafor

@@ -1,0 +1,45 @@
+# Defect: two rules with the same id.
+meta:
+  id: fixture-duplicate-id
+  title: Fixture compliance rules (fictional test data)
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: primary
+  sources:
+    - title: Texas Real Estate Commission rules
+      url: https://www.trec.texas.gov/
+      evidence_label: P
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+rules:
+  - id: FX-DUPLICATE
+    description: Fixture compliance rule FX-DUPLICATE used by data validate tests.
+    category: compliance
+    check: compliance.fixture
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: Texas Real Estate Commission rules
+        url: https://www.trec.texas.gov/
+        evidence_label: P
+        retrieved: 2026-12-01
+    last_verified: 2026-12-01
+    verify_note: Re-read the cited page and confirm the requirement still applies.
+    non_suppressible: true
+  - id: FX-DUPLICATE
+    description: Fixture compliance rule FX-DUPLICATE used by data validate tests.
+    category: compliance
+    check: compliance.fixture
+    severity: confirm
+    confidence: secondary
+    sources:
+      - title: Trade press summary (fixture)
+        url: https://www.nar.realtor/
+        evidence_label: S
+        retrieved: 2026-12-01
+    last_verified: 2026-12-01
+    verify_note: Re-read the cited page and confirm the requirement still applies.
+    non_suppressible: true

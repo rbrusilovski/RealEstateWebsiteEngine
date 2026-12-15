@@ -1,0 +1,30 @@
+# Defect: compliance rule without verify_note.
+meta:
+  id: fixture-missing-verify-note
+  title: Fixture compliance rules (fictional test data)
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: primary
+  sources:
+    - title: Texas Real Estate Commission rules
+      url: https://www.trec.texas.gov/
+      evidence_label: P
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+rules:
+  - id: FX-NO-VERIFY-NOTE
+    description: Fixture compliance rule FX-NO-VERIFY-NOTE used by data validate tests.
+    category: compliance
+    check: compliance.fixture
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: Texas Real Estate Commission rules
+        url: https://www.trec.texas.gov/
+        evidence_label: P
+        retrieved: 2026-12-01
+    last_verified: 2026-12-01
+    non_suppressible: true

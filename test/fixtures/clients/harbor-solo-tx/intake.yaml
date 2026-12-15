@@ -1,0 +1,59 @@
+# Fictional fixture client (R11): Maren Okafor, solo agent in fictional Port Alder, TX.
+schema_version: 1
+fixture: true
+segment: solo_agent
+display_name: Maren Okafor, Port Alder Homes
+brokerage:
+  licensed_name: Tidewater Lane Realty LLC
+  license_number: "0999100"
+  phone: (409) 555-0100
+  address:
+    street: 15 Front Street
+    city: Port Alder
+    state: TX
+    postal_code: "77999"
+people:
+  - id: maren-okafor
+    full_name: Maren Okafor
+    is_licensed: true
+    role_title: REALTOR®, sales agent
+    licenses:
+      - state: TX
+        type: sales_agent
+        number: "0999142"
+        fixture: true
+    contact:
+      phone: (409) 555-0142
+      email: maren@okafor-homes.test
+license_states: [TX]
+is_realtor_member: true
+mls:
+  names: [Gulf Shore MLS (fictional)]
+  display_rules_received: true
+listing_mode: manual
+texts_leads: true
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+markets:
+  - name: Port Alder
+    kind: city
+    state: TX
+  - name: Salt Cedar Flats
+    kind: neighborhood
+    state: TX
+contact:
+  phone: (409) 555-0142
+  email: maren@okafor-homes.test
+site_url: https://okafor-homes.test
+raw_material:
+  interview: collected
+  headshots: collected
+  reviews: collected
+  closed_deals: collected
+  statistics: collected
+  neighborhoods: collected
+  photos: collected
+operator:
+  name: Fixture Operator
+notes: Fictional test client. Every name, number and address is invented.

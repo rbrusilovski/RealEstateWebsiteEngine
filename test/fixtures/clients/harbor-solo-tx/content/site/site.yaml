@@ -1,0 +1,52 @@
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://okafor-homes.test
+segment: solo_agent
+display_name: Maren Okafor, Port Alder Homes
+identity:
+  brokerage:
+    licensed_name: Tidewater Lane Realty LLC
+    license_number: "0999100"
+    phone: (409) 555-0100
+    address:
+      street: 15 Front Street
+      city: Port Alder
+      state: TX
+      postal_code: "77999"
+  license_states: [TX]
+  primary_people: [maren-okafor]
+is_realtor_member: true
+mls:
+  names: [Gulf Shore MLS (fictional)]
+listing_mode: manual
+texts_leads: true
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: Maren Okafor, Tidewater Lane Realty
+  address:
+    city: Port Alder
+    state: TX
+    postal_code: "77999"
+    hide_street: true
+  phone: (409) 555-0142
+contact:
+  phone: (409) 555-0142
+  sms: (409) 555-0143
+  email: maren@okafor-homes.test
+markets:
+  - name: Port Alder
+    kind: city
+    state: TX
+  - name: Salt Cedar Flats
+    kind: neighborhood
+    state: TX
+profiles:
+  - platform: google_business
+    url: https://maps.example-listing.test/okafor-homes
+analytics:
+  provider: none
+compliance:
+  acknowledged: []

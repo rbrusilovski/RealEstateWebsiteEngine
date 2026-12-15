@@ -1,0 +1,11 @@
+schema_version: 1
+fixture: true
+kind: statistic
+label: Homes closed in 2025
+value: 31
+unit: homes
+source:
+  name: Client's closed-sales spreadsheet
+  as_of: 2026-01-05
+method_note: Counts both buyer and listing sides; each closing counted once.
+person: maren-okafor
