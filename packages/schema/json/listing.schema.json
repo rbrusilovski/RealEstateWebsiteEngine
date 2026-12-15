@@ -379,6 +379,7 @@
     "schema_version",
     "address",
     "status",
+    "status_date",
     "client_role",
     "agent",
     "seller_authorization",

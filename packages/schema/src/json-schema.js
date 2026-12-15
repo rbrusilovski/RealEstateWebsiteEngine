@@ -15,8 +15,28 @@ export const REFINEMENT_NOTE = 'Generated from the Zod schemas in @website-engin
  * @param {string} name file stem, e.g. "listing"
  * @param {{ z?: typeof defaultZ, title?: string }} [opts]
  */
+/**
+ * True when a key holding `field` must be present in the input. A key is optional only when Zod both
+ * lets it be absent (`optin`) and accepts `undefined` for it. Zod's own emitter reads `optin` alone,
+ * which marks a union with a preprocess branch (`orTodo(isoDate)`) optional although parsing rejects the
+ * absent key (J1-5).
+ * @param {import('zod').ZodType} field
+ */
+export function isRequiredKey(field) {
+  return field._zod.optin === undefined || !field.safeParse(undefined).success;
+}
+
+/** toJSONSchema override: `required` of every object lists exactly the keys Zod requires. */
+function requiredOverride({ zodSchema, jsonSchema }) {
+  const def = zodSchema?._zod?.def;
+  if (!def || def.type !== 'object' || !jsonSchema || jsonSchema.type !== 'object') return;
+  const required = Object.keys(def.shape).filter((k) => isRequiredKey(def.shape[k]));
+  if (required.length > 0) jsonSchema.required = required;
+  else delete jsonSchema.required;
+}
+
 export function toJsonSchema(schema, name, { z = defaultZ, title } = {}) {
-  const js = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any', target: 'draft-2020-12' });
+  const js = z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any', target: 'draft-2020-12', override: requiredOverride });
   const { $schema, ...rest } = js;
   return {
     $schema,

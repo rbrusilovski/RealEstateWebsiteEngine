@@ -88,3 +88,77 @@ test('a listing with status_date: 12 fails JSON Schema validation (C5)', () => {
   assert.ok(!v({ ...data, status_date: 12 }));
   assert.ok(v.errors.some((e) => e.instancePath === '/status_date'));
 });
+
+// J1-5: every exported object schema's `required` equals the keys Zod itself requires.
+function zodSchemasByFile() {
+  return import('@website-engine/schema').then(async (S) => {
+    const { reportSchema } = await import('../../packages/cli/src/model/report.js');
+    const c = S.createContentSchemas();
+    const d = S.createDataSchemas();
+    return {
+      'packages/schema/json/site.schema.json': c.site,
+      'packages/schema/json/person.schema.json': c.person,
+      'packages/schema/json/listing.schema.json': c.listing,
+      'packages/schema/json/claim.schema.json': c.claim,
+      'packages/schema/json/review.schema.json': c.review,
+      'packages/schema/json/neighborhood.schema.json': c.neighborhood,
+      'packages/schema/json/post.schema.json': c.post,
+      'packages/schema/json/market-report.schema.json': c.marketReport,
+      'packages/schema/json/intake.schema.json': S.createIntakeSchema(),
+      'packages/schema/json/brief.schema.json': S.createBriefSchema(),
+      'packages/schema/json/suppressions.schema.json': S.createSuppressionsSchema().file,
+      'data/schema/data-file.schema.json': d.dataFile,
+      'data/schema/rule.schema.json': d.rule,
+      'data/schema/source.schema.json': d.source,
+      'data/schema/knowledge-frontmatter.schema.json': d.knowledgeFrontmatter,
+      'packages/cli/schema/report.schema.json': reportSchema,
+      z: S.z,
+    };
+  });
+}
+
+/** Keys Zod reports as missing when an object is parsed from `{}` (behaviour, not the emitter). */
+function zodRequiredKeys(obj) {
+  const r = obj.safeParse({});
+  if (r.success) return [];
+  const missing = new Set(r.error.issues.filter((i) => i.path.length === 1).map((i) => String(i.path[0])));
+  return Object.keys(obj._zod.def.shape).filter((k) => missing.has(k));
+}
+
+test('J1-5: every exported object schema has required = the Zod object\'s non-optional keys', async () => {
+  const { z, ...byFile } = await zodSchemasByFile();
+  let objects = 0;
+  for (const [rel, schema] of Object.entries(byFile)) {
+    const found = [];
+    z.toJSONSchema(schema, {
+      io: 'input', unrepresentable: 'any', target: 'draft-2020-12',
+      override: ({ zodSchema, path: p }) => { if (zodSchema._zod.def.type === 'object') found.push([p, zodSchema]); },
+    });
+    const json = load(rel);
+    for (const [p, obj] of found) {
+      let node = p.reduce((n, k) => n?.[k], json);
+      // A nullable object is emitted as anyOf [object, null] at the same path.
+      if (node && node.type !== 'object' && Array.isArray(node.anyOf)) node = node.anyOf.find((alt) => alt.type === 'object');
+      assert.ok(node && node.type === 'object', `${rel} #/${p.join('/')}: no object node`);
+      assert.deepEqual([...(node.required ?? [])].sort(), zodRequiredKeys(obj).sort(), `${rel} #/${p.join('/')}`);
+      objects += 1;
+    }
+  }
+  assert.ok(objects > 30, `only ${objects} object schemas checked`);
+});
+
+test('J1-5: Ajv rejects a closed listing without status_date and a claim source without as_of', () => {
+  const ajv = makeAjv();
+  const listing = ajv.compile(load('packages/schema/json/listing.schema.json'));
+  const data = readEntry(fixture('clients/harbor-solo-tx/content/listings/412-heron-way.md'));
+  assert.ok(listing(data));
+  const { status_date: _sd, ...noDate } = { ...data, status: 'closed' };
+  assert.ok(!listing(noDate));
+  assert.ok(listing.errors.some((e) => e.keyword === 'required' && e.params.missingProperty === 'status_date'));
+  const claim = ajv.compile(load('packages/schema/json/claim.schema.json'));
+  const c = readEntry(fixture('clients/harbor-solo-tx/content/claims/homes-closed-2025.yaml'));
+  assert.ok(claim(c), JSON.stringify(claim.errors));
+  const { as_of: _a, ...source } = c.source;
+  assert.ok(!claim({ ...c, source }));
+  assert.ok(claim.errors.some((e) => e.keyword === 'required' && e.params.missingProperty === 'as_of'));
+});

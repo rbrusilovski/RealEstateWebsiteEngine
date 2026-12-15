@@ -203,7 +203,8 @@
               }
             },
             "required": [
-              "name"
+              "name",
+              "as_of"
             ],
             "additionalProperties": false
           }
