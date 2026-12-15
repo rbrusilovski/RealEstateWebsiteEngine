@@ -36,8 +36,10 @@ test('spawned server: initialize, ping, tools/list, -32601, -32700 and only JSON
     assert.deepEqual(init.result.capabilities, { tools: { listChanged: false } });
     c.notify('notifications/initialized');
 
+    // Step 1.3 registers the validate and check tools (packages/mcp/test/tools.test.js covers them).
     const list = await c.request('tools/list');
-    assert.deepEqual(list.result, { tools: [] });
+    assert.deepEqual(list.result.tools.map((t) => t.name),
+      ['data_validate', 'data_stale', 'intake_validate', 'brief_validate', 'content_validate', 'check']);
 
     const ping = await c.request('ping');
     assert.deepEqual(ping.result, {});

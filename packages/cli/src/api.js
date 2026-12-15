@@ -1,6 +1,7 @@
 // Programmatic API (Phase 2 A8): one function per report-producing command, returning the report object
 // and exit code. The CLI commands (`src/commands/*.js`) parse argv, call these and render; the MCP server
-// (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints or writes files.
+// (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints, and only
+// `writeReportFiles` writes files, into the directory its caller names (roadmap §1.8 write rule).
 import fs from 'node:fs';
 import path from 'node:path';
 import { engineRoot as findEngineRoot, toPosixRel } from './util/paths.js';
@@ -15,6 +16,7 @@ import { documentTodos } from './site/todo.js';
 import { toPointer } from './util/pointer.js';
 import { runChecks, runValidatePlugins } from './checks/runner.js';
 import { defaultPlugins } from './checks/index.js';
+import { emitReport } from './reporters/emit.js';
 
 export { UsageError, EngineError } from './util/errors.js';
 export { DEFAULT_STALE_DAYS } from './data/stale.js';
@@ -279,4 +281,21 @@ export async function check(opts = {}) {
     engineRoot: resolveRoot(opts), now, dist, site, only, release, browser,
   }, { plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser });
   return result(report);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Report files
+
+/**
+ * Write `report.md` and `report.json` into `outDir` (created if missing), exactly as the CLI's
+ * `--out-dir` does. A directory or file that cannot be written is an EngineError (exit 2).
+ * @param {any} report a report returned by one of the functions above
+ * @param {string} outDir absolute directory
+ * @param {{ display?: { target?: string, site?: string|null } }} [opts] names shown in report.md's header
+ * @returns {string[]} the absolute paths written
+ */
+export function writeReportFiles(report, outDir, { display } = {}) {
+  requireAbsolute(outDir, 'outDir');
+  emitReport(report, { format: 'json', outDir, cwd: outDir, display });
+  return [path.join(outDir, 'report.md'), path.join(outDir, 'report.json')];
 }

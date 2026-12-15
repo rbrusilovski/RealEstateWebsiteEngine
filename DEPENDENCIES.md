@@ -11,7 +11,9 @@ Every dependency of the engine, pinned exactly (`save-exact`), lockfile committe
 | `ajv-formats` | 3.0.1 | root | dev | Tests only: `date`, `uri`, `email` formats for Ajv strict mode. | Official Ajv formats plugin. | MIT |
 
 Workspace links (not registry packages): `@website-engine/schema` is used by `packages/cli` through
-`file:../schema`; `@website-engine/cli` is used by `packages/mcp` through `file:../cli`.
+`file:../schema`; `@website-engine/cli` is used by `packages/mcp` through `file:../cli`: since Step 1.3 the MCP tools
+(`packages/mcp/src/tools/`) import `@website-engine/cli/api` lazily, inside each tool call, so the server
+still starts and lists its tools before `npm ci` has run (risk R3).
 
 The MCP server (`packages/mcp`) adds no registry package: it is a zero-dependency stdio JSON-RPC
 implementation using only node built-ins (ADR-0005), so it starts even before `npm ci` has run.

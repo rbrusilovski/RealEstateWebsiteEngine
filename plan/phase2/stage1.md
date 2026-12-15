@@ -164,13 +164,37 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
     problem.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Tools contain no rule logic (each handler only maps arguments, calls the API and wraps the result)
-  - [ ] No regressions: regression gate passes, coverage thresholds met
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Tools contain no rule logic (each handler only maps arguments, calls the API and wraps the result)
+  - [x] No regressions: regression gate passes, coverage thresholds met
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - `npm ci` exit 0. Action `node --test --import ./test/setup/no-network.js packages/mcp/test/tools.test.js`
+    (no `RE_ENGINE_NOW` in the shell; the test pins it for the spawned server and the CLI): exit 0,
+    `# tests 12 # pass 12 # fail 0`. Covers: `tools/list` lists the six tools; each tool over stdio on the
+    harbor fixture returns its `kind` and a report deep-equal (minus `checks[].duration_ms`) to the CLI's
+    `--format json` stdout with the same exit code, `check` on `html/minimal` + harbor included; a relative
+    path and missing `dist`/site directories give `isError: true` naming the problem; `check` writes nothing
+    without `out_dir` (empty temp cwd) and only `report.md`/`report.json` into `out_dir`; R3 copy without
+    `node_modules` lists the tools and a call answers the `npm ci` text; a static test asserts the tool
+    files import only `node:path`, each other and (lazily) `@website-engine/cli/api`.
+  - Regression gate: `npm test` exit 0 (`# tests 462 # pass 461 # fail 0`, 1 pre-existing root skip);
+    `npm run schemas:check` exit 0; `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS);
+    `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`; `npm run test:coverage` exit 0, all files
+    lines 99.61 / branches 96.84 / functions 98.68, `packages/mcp/src/tools/*.js` 100/100/100;
+    `claude plugin validate .` exit 0, `√ Validation passed`; `npm audit --omit=dev`: found 0 vulnerabilities.
+    Tool input schemas also compiled in Ajv 2020-12 strict mode (manual check ahead of Step 1.4).
+  - Files: `packages/mcp/src/tools/{index,validate,check,cli-only}.js`, `packages/mcp/bin/re-engine-mcp.js`
+    (registers `TOOLS`), `packages/mcp/test/tools.test.js`, `DEPENDENCIES.md` (workspace-link note);
+    outside the list: `packages/cli/src/api.js` (adds `writeReportFiles`, the CLI's `--out-dir` writer, so
+    the tool's `out_dir` reuses it instead of re-implementing rendering), `docs/contracts/cli.md` (documents
+    it; Conventions "docs in sync"), `packages/mcp/test/server.test.js` (Step 1.1 spawned test expected
+    `tools/list` = `{ tools: [] }`; now asserts the six names, as its plan line allowed "or the tools present").
+- **Notes:** Shared argument and result helpers live in `validate.js` (no extra module). Tools: inputs
+  `data_validate {paths?}`, `data_stale {paths?, days?}`, `intake_validate {file}`, `brief_validate {file}`,
+  `content_validate {site_dir}`, `check {dist, site?, only?, release?, browser?, out_dir?}`; unknown
+  arguments are refused. `help` is the only CLI-only command.
 
 ## Step 1.4: Plugin `.mcp.json`, CLI/MCP registry cross-check, MCP contract
 - **Goal:** the plugin declares the server, Claude Code's validator accepts it, and a repo test fails

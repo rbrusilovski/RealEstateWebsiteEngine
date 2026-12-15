@@ -47,7 +47,7 @@ Rule ids emitted by the Phase 1 CLI are all defined in `data/engine/core-rules.y
 is the one implementation behind every report-producing command (Phase 2, A8). Each CLI command parses
 argv, checks `--format`, calls the matching function and renders the returned report (stdout, `--out-dir`);
 the MCP server (`packages/mcp`, `docs/contracts/mcp.md` from Phase 2 Step 1.4) calls the same functions.
-The API prints nothing and writes no files.
+The API prints nothing; only `writeReportFiles` writes files, and only into the directory its caller names.
 
 | Function | Command | Own options |
 |---|---|---|
@@ -68,6 +68,12 @@ in place of the absolute path; the CLI passes the paths as the user typed them.
 Every function is `async` and resolves to `{ report, exitCode }`: `report` is the object the JSON reporter
 prints with `--format json` (`docs/contracts/findings-and-reports.md`, `report_version: 1`) and `exitCode`
 equals `report.result.exit_code` (0 or 1; 2 when the report carries `errors`, such as a crashed check).
+
+`writeReportFiles(report, outDir, { display? })` writes `report.md` and `report.json` into the absolute
+directory `outDir` (created if missing), exactly as `--out-dir` does, and returns the two absolute paths;
+`display` (`{ target?, site? }`) names the inputs in `report.md`'s header. A relative `outDir` is a
+`UsageError`; a directory or file that cannot be written is an `EngineError`. The MCP `check` tool uses it
+for its `out_dir` argument (Phase 2 Step 1.3).
 
 Errors are thrown, never returned as a report, with the classes the API re-exports:
 
