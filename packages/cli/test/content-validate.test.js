@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/main.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
-import { copyFixture, removeCopy, editYaml, setBody } from '../../../test/helpers/fixture-copy.js';
+import { copyFixture, removeCopy, editYaml, setBody, freshenHarborDates } from '../../../test/helpers/fixture-copy.js';
 import { findTodos, findBodyTodos } from '../src/site/todo.js';
 import { imagePaths } from '../src/site/images.js';
 import { resolvePattern } from '../src/site/refs.js';
@@ -21,10 +21,20 @@ const run = async (dir, cwd = REPO_ROOT) => {
   return { ...r, report: r.stdout ? JSON.parse(r.stdout) : null };
 };
 const rules = (rep) => [...new Set(rep.findings.map((f) => f.rule))].sort();
+/**
+ * A harbor copy with its listing and statistic dated today (Phase 2 Step 5.4): the real fixture's stale listing and
+ * statistic give two compliance.staleness warns at the pinned clock (asserted below and in
+ * compliance-staleness.test.js); the variant tests here are about the content loader and keep exact expectations.
+ */
+const harborCopy = () => {
+  const site = copyFixture(HARBOR);
+  freshenHarborDates(site);
+  return site;
+};
 
 /** Run `edit(siteCopy)` on a fresh harbor copy, then content validate it. */
 async function variant(edit) {
-  const site = copyFixture(HARBOR);
+  const site = harborCopy();
   try {
     await edit(site);
     return await run(site);
@@ -36,8 +46,16 @@ test('harbor validates clean (exit 0)', async () => {
   assert.equal(r.exitCode, 0, r.stdout);
   assert.match(r.stdout, /^# re-engine content validate report\nTarget: test\/fixtures\/clients\/harbor-solo-tx ·/);
   const j = await run('test/fixtures/clients/harbor-solo-tx');
-  assert.deepEqual(j.report.findings, []);
+  // Phase 2 Step 5.4: at the pinned clock harbor's active listing (status_date 2026-11-20) and statistic (as_of
+  // 2026-01-05) are stale: two warns, still exit 0. With both dated today the site has no finding at all.
+  assert.deepEqual(j.report.findings.map((f) => [f.rule, f.severity, f.location.file]), [
+    ['STAT-STALE', 'warn', 'content/claims/homes-closed-2025.yaml'],
+    ['TX-LISTING-STATUS-STALE', 'warn', 'content/listings/412-heron-way.md'],
+  ]);
   assert.equal(j.report.kind, 'content-validate');
+  const fresh = await variant(() => {});
+  assert.equal(fresh.exitCode, 0);
+  assert.deepEqual(fresh.report.findings, []);
 });
 
 test('TODO draft: exit 0 with CONTENT-TODO-DRAFT for a T field, any string and a body line (C7)', async () => {
@@ -183,7 +201,7 @@ test('helpers: findTodos, findBodyTodos, imagePaths, resolvePattern', () => {
 // J1-12: site files and directories are never read through a symbolic link or from outside the site.
 const MARKER = 'OUTSIDE-MARKER-7f3c9a';
 async function escapeCase(setup) {
-  const site = copyFixture(HARBOR);
+  const site = harborCopy();
   const outside = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-outside-'));
   try {
     setup(site, outside);

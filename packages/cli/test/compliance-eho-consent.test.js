@@ -122,7 +122,8 @@ test('a page without the EHO statement gives an EHO-STATEMENT warn and exit 0, w
     assert.equal(r.exit, 0, JSON.stringify(r.findings));
     assert.deepEqual(r.findings.map((f) => [f.rule, f.severity, f.status, f.location.page]), [[EHO_RULE, 'warn', 'open', '/contact/']]);
     assert.match(r.findings[0].message, /Equal Housing Opportunity statement/);
-    assert.equal(r.report.summary.warn, 1);
+    // Step 5.4: with --site, harbor's stale listing and statistic add two compliance.staleness warns.
+    assert.equal(r.report.summary.warn, withSite ? 3 : 1);
   }
   // An empty marked element is reported with the mark's location; a marked logo image passes.
   const empty = await checkContact({ edit: (s) => s.replace('<p data-re-eho>Equal Housing Opportunity.</p>', '<p data-re-eho></p>') });

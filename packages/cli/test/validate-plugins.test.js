@@ -40,7 +40,12 @@ test('content validate runs plugins registered for content-validate', async () =
     const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, intakePlugin, contentPlugin] });
     assert.equal(r.exitCode, 1);
     const rep = JSON.parse(r.stdout);
-    assert.deepEqual(rep.findings.map((f) => [f.rule, f.message, f.location.root]), [['FAKE-CONTENT', '2 listings', 'site']]);
+    // Step 5.4: compliance.staleness (content-validate) also reports harbor's stale listing and statistic (warns).
+    assert.deepEqual(rep.findings.map((f) => [f.rule, f.message, f.location.root]), [
+      ['FAKE-CONTENT', '2 listings', 'site'],
+      ['STAT-STALE', 'Statistic homes-closed-2025 (source.as_of 2026-01-05) is 344 days old, more than 90 days; refresh it or take it off the site.', 'site'],
+      ['TX-LISTING-STATUS-STALE', 'Listing 412-heron-way is active with status_date 2026-11-20, 25 days ago (10 or more days) (Texas, 22 TAC §535.155(d)(14)); confirm its status is still current.', 'site'],
+    ]);
   });
 });
 
@@ -56,6 +61,6 @@ test('no plugin registered for a validate command -> no checks section, engine d
   const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT, plugins: checkOnly });
   assert.deepEqual(JSON.parse(r.stdout).checks, []);
   const withDefaults = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });
-  // Step 4.1: compliance.fair-housing also runs in content validate.
-  assert.deepEqual(JSON.parse(withDefaults.stdout).checks.map((c) => c.id), ['compliance.team-name', 'compliance.fair-housing']);
+  // Step 4.1: compliance.fair-housing also runs in content validate; Step 5.4: compliance.staleness too.
+  assert.deepEqual(JSON.parse(withDefaults.stdout).checks.map((c) => c.id), ['compliance.team-name', 'compliance.fair-housing', 'compliance.staleness']);
 });

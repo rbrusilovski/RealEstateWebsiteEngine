@@ -23,7 +23,8 @@ test('harbor --release -> exit 1, open blockers exactly [FIXTURE-CONTENT], warn 
   const r = await run(H, ['--release']);
   assert.equal(r.exitCode, 1);
   assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
-  assert.deepEqual(open(r.report, 'warn'), ['BRIEF-NOT-HUMAN-APPROVED']);
+  // Phase 2 Step 5.4: harbor's stale listing and statistic warn in draft and release mode alike.
+  assert.deepEqual(open(r.report, 'warn'), ['BRIEF-NOT-HUMAN-APPROVED', 'STAT-STALE', 'TX-LISTING-STATUS-STALE']);
   assert.deepEqual(open(r.report, 'confirm'), []);
   assert.equal(r.report.options.release, true);
   const files = r.report.findings.filter((f) => f.rule === 'FIXTURE-CONTENT').map((f) => f.location.file);
@@ -34,7 +35,7 @@ test('harbor --release -> exit 1, open blockers exactly [FIXTURE-CONTENT], warn 
 
 test('operator-approved brief -> no BRIEF-NOT-HUMAN-APPROVED', async () => {
   const r = await variant((s) => editYaml(path.join(s, 'brief.yaml'), (d) => d.setIn(['approved_by'], { type: 'operator', name: 'Fixture Operator', date: '2026-12-15' })), ['--release']);
-  assert.deepEqual(open(r.report, 'warn'), []);
+  assert.deepEqual(open(r.report, 'warn'), ['STAT-STALE', 'TX-LISTING-STATUS-STALE'], 'Step 5.4: only the staleness warns remain');
   assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
 });
 

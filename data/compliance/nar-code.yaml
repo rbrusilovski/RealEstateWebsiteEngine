@@ -5,12 +5,14 @@
 # "free to buyers" copy a problem for every brokerage); Step 5.2 adds 12-7 with the listing rules
 # LISTING-SOLD-ROLE, LISTING-STATUS-LABEL and LISTING-MLS-PHOTO-RIGHTS, which compliance.listings checks on every
 # site with --site (niche §2.4 and §3.1-3.2 state them as engine requirements for every client, not only members).
+# Step 5.4 adds LISTING-STATUS-STALE (outside Texas; states/TX.yaml holds TX-LISTING-STATUS-STALE) and STAT-STALE,
+# which compliance.staleness checks on every site's content (SoP 12-8: keep websites current; niche §2.4, §3.2).
 meta:
   id: nar-code
   title: NAR Code of Ethics, Article 12
   kind: rules
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -26,7 +28,7 @@ meta:
       url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
       evidence_label: P
       retrieved: 2026-12-15
-  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements), §4.7 (NAR settlement), §2.4 and §3.1-3.2 (sold claims, listing status and photo rights) and NAR's Article 12 page; confirm every rule below."
+  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements), §4.7 (NAR settlement), §2.4 and §3.1-3.2 (sold claims, listing status, photo rights and staleness) and NAR's Article 12 page; confirm every rule below."
 rules:
   - id: NAR-12-1
     title: Services are not called free
@@ -243,7 +245,7 @@ rules:
         retrieved: 2026-12-15
         locator: "SoP 12-8"
     last_verified: 2026-12-15
-    verify_note: "Niche report §3.2: \"the checker MUST block publishing a closed listing with no status label\"; §3.1 [P]: in TX, \"advertising a property 10+ days after closing without its current status is misleading\" (22 TAC §535.155(d)(14)); §4.3: \"12-8: keep websites current\". Pending listings are held to the same label (fail closed). The 10-day staleness warning is Step 5.4's LISTING-STATUS-STALE. Re-read §535.155(d)(14) and SoP 12-8."
+    verify_note: "Niche report §3.2: \"the checker MUST block publishing a closed listing with no status label\"; §3.1 [P]: in TX, \"advertising a property 10+ days after closing without its current status is misleading\" (22 TAC §535.155(d)(14)); §4.3: \"12-8: keep websites current\". Pending listings are held to the same label (fail closed). The 10-day staleness warning is Step 5.4's LISTING-STATUS-STALE (TX-LISTING-STATUS-STALE for a Texas site). Re-read §535.155(d)(14) and SoP 12-8."
     non_suppressible: true
     fix: "Show the listing's status next to it: \"Sold\" or \"Closed\" for a closed listing, \"Pending\" or \"Under contract\" for a pending one."
   - id: LISTING-MLS-PHOTO-RIGHTS
@@ -267,3 +269,45 @@ rules:
     verify_note: "Niche report §3.1: \"Using MLS photos or remarks on a no-feed site is a copyright/MLS-licence question; most MLS rules claim the compilation copyright [UNVERIFIED per MLS]. Safest default: use the client's own photos and own copy\"; §3.2: \"MUST NOT copy MLS photos/remarks into manual listings unless the client asserts they have rights\" (the listing schema already requires rights_note with photo_rights mls). The per-MLS copyright claim is unverified, so the rule is info (plan A3): one finding per listing for the broker to confirm. Re-read the client's MLS rules on photo use."
     non_suppressible: true
     fix: "Have the broker confirm, under the client's MLS rules, that the listing's MLS photos may be used on this site (rights_note records the client's statement), or replace them with photos the client owns or has licensed."
+  - id: LISTING-STATUS-STALE
+    title: Listing status kept current
+    description: "An active or pending listing whose status has not been updated 10 or more days after its status date may be shown with a status that is no longer current; website information must be kept current (NAR Code of Ethics, Standard of Practice 12-8)."
+    category: compliance
+    check: compliance.staleness
+    applies_to:
+      exclude_states: [TX]
+    params:
+      # Calendar days (UTC) from status_date to the run's date at which the warning starts.
+      days: 10
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.2: the checker \"SHOULD warn 10 days after status_date changes\"; §2.4: \"NAR SoP 12-8: ... use reasonable efforts to keep it current and fix outdated content promptly\" and the staleness checker flags \"listing status any time a sold/expired date passes\". Applies to active and pending listings (closed and off-market are final statuses). A Texas site gets TX-LISTING-STATUS-STALE (states/TX.yaml, 22 TAC §535.155(d)(14)) instead (exclude_states: [TX]). Re-read SoP 12-8."
+    non_suppressible: true
+    fix: "Confirm the listing's current status with the client; if it changed (pending, closed, off the market), update status and status_date in the listing file, otherwise set status_date to the day you confirmed it."
+  - id: STAT-STALE
+    title: Statistics and market reports kept current
+    description: "A statistic claim (kind: statistic, source.as_of) or a market report (data_as_of) whose data is more than 90 days old is outdated content on the site; website information must be kept current (NAR Code of Ethics, Standard of Practice 12-8)."
+    category: compliance
+    check: compliance.staleness
+    params:
+      # Age in calendar days (UTC) the data may reach; older data warns (default 90 days for market data).
+      days: 90
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §2.4: \"MUST include a staleness checker: flag listings, stats or posts past a configurable age (default 90 days for market data ...)\" and \"NAR SoP 12-8: ... keep it current and fix outdated content promptly\" [P]; CA DRE RE 27 says the same of advertising that is no longer accurate. The 90-day age is the report's engine default, not a legal limit. Re-read SoP 12-8."
+    non_suppressible: true
+    fix: "Refresh the statistic or market report with current data and update its as-of date (source.as_of for a claim, data_as_of for a market report), or take it off the site."

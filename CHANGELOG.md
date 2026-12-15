@@ -105,6 +105,13 @@
   and asks for an adjacent "Virtually staged" / "Digitally altered" label (`data-re-altered-label`) and a link to
   the unaltered original that opens (`data-re-original-link`); the three marks are read as implemented. New
   fixtures `altered-ca-no-original` (exit 1) and `altered-tx-no-original` (exit 0, warn).
+- Staleness (Step 5.4): `states/TX.yaml` version 5 gains `TX-LISTING-STATUS-STALE` (warn, 22 TAC §535.155(d)(14));
+  `nar-code.yaml` version 4 gains `LISTING-STATUS-STALE` (warn, SoP 12-8, every state but Texas; decision D-012)
+  and `STAT-STALE` (warn, SoP 12-8, 90 days). The new plugin `compliance.staleness` (`check --site` and
+  `content validate`) warns on an active or pending listing 10 or more days after its `status_date` and on a
+  statistic claim or market report more than 90 days old (UTC calendar days, run clock). Harbor's active listing
+  and 2025 statistic are stale at the pinned test clock: harbor now gives those two warns (exit 0), recorded in the
+  `warn` lists of `tx-good`, `altered-tx-no-original` and `sold-without-role`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

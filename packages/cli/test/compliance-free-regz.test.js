@@ -53,8 +53,8 @@ const byPhrase = (findings) => findings.map((f) => [f.evidence.phrase, f.evidenc
 
 // ---- data ---------------------------------------------------------------------------------------------
 
-test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2) and REGZ-TRIGGER (reg-z-triggers.yaml) carry their producer, severity and primary source', () => {
-  assert.equal(NAR.meta.version, 3, 'Step 4.3 made it 2; Step 5.2 adds 12-7 and the listing rules');
+test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and REGZ-TRIGGER (reg-z-triggers.yaml) carry their producer, severity and primary source', () => {
+  assert.equal(NAR.meta.version, 4, 'Step 4.3 made it 2; Step 5.2 adds 12-7 and the listing rules; Step 5.4 the staleness rules');
   assert.deepEqual([FREE.check, FREE.severity, FREE.confidence, FREE.non_suppressible], [FREE_CLAIMS_PLUGIN_ID, 'confirm', 'primary', true], 'a copy linter flags (plan A5)');
   assert.equal(FREE.sources[0].url, 'https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12');
   assert.equal(FREE.sources[0].evidence_label, 'P');

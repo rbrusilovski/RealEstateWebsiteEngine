@@ -352,6 +352,18 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   keyed `img<n>` (its place among the page's altered images); `evidence: { problems, src, image (markup or
   content), content_file, content_field, original_url, labels_marked, marked_labels_without_phrase, links_marked,
   page_kind }`. `imageProblems(image, labels, links)` is the pure checker.
+- `compliance.staleness` (`staleness.js`, Step 5.4; input `site`, commands `check` and `content-validate`; tags
+  compliance, staleness; rules `TX-LISTING-STATUS-STALE` (warn, `states/TX.yaml`), `LISTING-STATUS-STALE` (warn,
+  `nar-code.yaml`, `exclude_states: [TX]`; decision D-012) and `STAT-STALE` (warn, `nar-code.yaml`)). It reads the
+  site's valid content entries (`datedItems(site)`), not the built pages. Listing rule: `TX-LISTING-STATUS-STALE`
+  when it is in scope (a site licensed in Texas), else `LISTING-STATUS-STALE`; one finding per listing whose
+  `status` is `active` or `pending` (`closed` and `off_market` are final) and whose `status_date` is `params.days`
+  (10) or more UTC calendar days before the run's clock (`ctx.options.now`). `STAT-STALE`: one finding per claim of
+  `kind: statistic` (`source.as_of`) and per market report (`data_as_of`) more than `params.days` (90) days old.
+  A `TODO` date or a future date gives nothing. Findings are located at the date field (`root: site`, file, line,
+  `field`), keyed `<item>|<id>`, `evidence: { item (listing, statistic or market-report), id, date, age_days,
+  limit_days, status (listings) }`. `daysSince(date, now)`, `listingStale(status, age, limit)` and
+  `statStale(age, limit)` are pure.
 
 ## Producers
 

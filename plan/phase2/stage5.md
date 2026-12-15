@@ -281,13 +281,53 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Split-line note: if moved to Phase 3 under A13, recorded in the decisions log and marked `[!]` with
-        the reason
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Split-line note: if moved to Phase 3 under A13, recorded in the decisions log and marked `[!]` with
+        the reason (not moved: built in Phase 2, nothing to record)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-staleness.test.js
+    && bash scripts/acceptance/phase-1.sh` → combined exit 0 (`# tests 17`, `# pass 17`, `# fail 0`; acceptance
+    A1-A10 all PASS, ends `ALL PASS`). `compliance-staleness.test.js` (17 tests, clock pinned 2026-12-15T12:00:00Z,
+    temporary harbor copies): an active and a pending listing give nothing at 9 days and one warn at 10 and 11 days,
+    `TX-LISTING-STATUS-STALE` for the TX client and `LISTING-STATUS-STALE` for the same client licensed in WA (D-012);
+    closed and off_market listings give nothing at 11 and 400 days; a statistic claim and a market report give
+    nothing at 89 and 90 days and `STAT-STALE` at 91 (an award claim never); all warns, exit 0 for `content validate`
+    and `check`; a TX+CA site gets only the TX id; a TODO or future `status_date` gives nothing; without `--site`
+    the plugin is skipped. Harbor as committed: `check` (tx-good pages) and `content validate` each give exactly one
+    `TX-LISTING-STATUS-STALE` (412-heron-way, `/status_date`, 25 days) and one `STAT-STALE` (homes-closed-2025,
+    `/source/as_of`, 344 days) and exit 0.
+  - Regression gate: `npm test` exit 0 (`# tests 719`, `# pass 718`, `# fail 0`, `# skipped 1`; was 702);
+    `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node packages/cli/bin/re-engine.js
+    data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0
+    (all files 99.71 lines / 94.14 branches / 98.93 functions; `staleness.js` 100 / 97.83 / 100). No
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change (acceptance A2 `claude plugin validate .` still passes);
+    no dependency added.
+  - Files: `data/compliance/states/TX.yaml` (version 4 → 5: `TX-LISTING-STATUS-STALE` warn, primary,
+    §535.155(d)(14) [P], `states: [TX]`, `params.days: 10`), `data/compliance/nar-code.yaml` (version 3 → 4:
+    `LISTING-STATUS-STALE` warn, primary, SoP 12-8 [P], `exclude_states: [TX]`, `params.days: 10`; `STAT-STALE`
+    warn, primary, SoP 12-8 [P], `params.days: 90`, compliance domain; LISTING-STATUS-LABEL's verify note names the TX
+    id), new `packages/cli/src/checks/compliance/staleness.js` (plugin `compliance.staleness`, registered in
+    `compliance/index.js`), new `packages/cli/test/compliance-staleness.test.js`. Fixtures: the `warn` lists of
+    `tx-good`, `altered-tx-no-original` and `sold-without-role` (all checked against harbor) gain `STAT-STALE` and
+    `TX-LISTING-STATUS-STALE`, with a comment saying why; no other `expect.yaml` changes (only harbor has dated
+    content, and the other fixtures give no `warn` list); harbor itself is not edited. Docs: `check-plugins.md`,
+    `data-files.md`, `docs/architecture.md`, `data/README.md`, `CHANGELOG.md` (`compliance-markup.md` unchanged: no
+    mark). Goldens: the two Markdown goldens (`packages/cli/test/golden/`) are built from synthetic reports, not
+    harbor, so none changed; the harbor warns are recorded in the fixture `warn` lists and the tests below.
+  - Existing tests updated (only because the plugin and rules were added; none weakened or deleted):
+    `check-plugins.test.js`, `validate-plugins.test.js`, `data-validate.test.js` (plugin lists gain
+    `compliance.staleness`; the content-validate run on harbor now lists its two warns beside the fake finding),
+    `check-exit-codes.test.js` (minimal without `--site` gains the `compliance.staleness` CHECK-SKIPPED),
+    `check-release.test.js` (harbor's open warns gain `STAT-STALE` and `TX-LISTING-STATUS-STALE`),
+    `compliance-eho-consent.test.js` (warn count 3 with `--site`), `compliance-free-regz.test.js` and
+    `compliance-listings.test.js` (nar-code version 4), `content-validate.test.js` ("harbor validates clean" now
+    asserts exactly the two staleness warns, exit 0, and no finding once both are dated today; the loader variant
+    tests and the J1-12/J2-6 escape cases run on a harbor copy with the listing and statistic dated today, so their
+    exact rule lists are unchanged), `intake-validate.test.js` (the Step 3.3 acknowledgment case uses that dated
+    copy too). New test helper `freshenHarborDates` in `test/helpers/fixture-copy.js` does the dating.
 - **Notes:** 2026-12-15 builder stopped before writing code (dispatch rule: a plan instruction that
   contradicts the code). The Rules deliverable puts `LISTING-STATUS-STALE` in `states/TX.yaml` (TX
   §535.155(d)(14) [P]) and a general warn for other states with `exclude_states: [TX]`; read as one rule id in
@@ -317,3 +357,11 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
   harbor line in this step as: a TX site (harbor, `tx-good`) gives `TX-LISTING-STATUS-STALE`; the 9/10/11-day
   test cases assert the general id for a non-TX client and the TX id for a TX client (cover both). Status
   reset to [ ] for rebuild.
+  2026-12-15 build (D-012): choices: `STAT-STALE` is a compliance-domain rule in `nar-code.yaml` (SoP 12-8 [P]; the
+  90 days is niche §2.4's engine default, said so in its verify note) beside the listing rules. One listing rule per
+  run (Step 5.3's pattern): the TX id when in scope, else the general one. "10 or more days" warns at age >= 10;
+  "more than 90 days" at age > 90; ages are whole UTC calendar days from the date to the run clock's date. Listing
+  dates come from `status_date`, statistics from `source.as_of` (claims of `kind: statistic` only), market reports
+  from `data_as_of` (their `sources[].as_of` are not read). Entries that fail their schema are left to
+  CONTENT-SCHEMA. No failed attempts beyond one test edit: the J1-15 unknown-key case edits the raw claim text by
+  line, so it keeps the undated harbor copy (its edits make the claim invalid, so no staleness finding appears).

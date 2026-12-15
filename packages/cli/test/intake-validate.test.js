@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { main } from '../src/main.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
-import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
+import { copyFixture, removeCopy, editYaml, freshenHarborDates } from '../../../test/helpers/fixture-copy.js';
 import { parse } from 'yaml';
 import { runCli } from '../../../test/helpers/run-cli.js';
 import { makeEngineRoot, removeEngineRoot, fakeRulesYaml } from '../../../test/helpers/engine-root.js';
@@ -207,6 +207,8 @@ test('Step 3.3: fake plugin -> intake acknowledgments match by finding id and by
 test('Step 3.3: a confirm finding fails content validate until site.yaml acknowledges it (no ACK-UNUSED there)', async () => {
   await withFakeRoot(async (env) => {
     const dir = copyFixture(fixture('clients/harbor-solo-tx'));
+    // Step 5.4: date harbor's listing and statistic today, so compliance.staleness adds no warn to the exact lists.
+    freshenHarborDates(dir);
     try {
       const plugins = [...defaultPlugins, intakeConfirm, contentConfirm];
       const go = async () => main(['content', 'validate', dir, '--format', 'json'], { env, cwd: REPO_ROOT, plugins });

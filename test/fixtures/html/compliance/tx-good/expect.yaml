@@ -3,7 +3,10 @@
 # separate, unchecked, texts-only SMS box with its disclosure) and the Privacy Policy and SMS Terms pages it links.
 # Step 5.2 adds sold/index.html: harbor's closed listing 88 Pelican Court with its status ("Sold") and the
 # client's role (data-re-sold-role, "represented the buyer"; client_role buyer).
+# Step 5.4: harbor-solo-tx's active listing 412-heron-way (status_date 2026-11-20, 25 days at the pinned clock)
+# and its statistic homes-closed-2025 (source.as_of 2026-01-05) are stale, so the run gives the warns
+# TX-LISTING-STATUS-STALE and STAT-STALE (exit stays 0); the client data is not edited to hide them.
 site: harbor-solo-tx
 exit: 0
 rules: []
-warn: []
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]

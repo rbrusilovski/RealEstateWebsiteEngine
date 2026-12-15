@@ -84,7 +84,10 @@ bill page, B&P §10140.8 [P]; `applies_to.states: [CA]`, `pages: [all]`; params 
 staged", "digitally altered": the label next to an altered image) and `original_link_words` ("original",
 "unaltered": the words that make an unmarked link the link to the original)) and the checklist-only
 `CA-AB723-EFFECTIVE-DATE` (`engine.checklist`, `unverified`, `info`; the effective date comes from a secondary
-source, plan A4).
+source, plan A4). Step 5.4 adds to `TX.yaml` (version 5) `TX-LISTING-STATUS-STALE` (`check: compliance.staleness`,
+warn, primary: 22 TAC §535.155(d)(14) [P]; `applies_to.states: [TX]`; `params.days: 10`, the calendar days after
+a listing's `status_date` at which an active or pending listing warns). Rule ids are global, so the rule for every
+other state is `LISTING-STATUS-STALE` in `nar-code.yaml` (decision D-012).
 `test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
 
 ### Kind `mls-profile`
@@ -240,6 +243,16 @@ site; `applies_to.pages: [all]` except the photo rule, which concerns content; s
 | `LISTING-SOLD-ROLE` | blocker | `role_phrases`: `listing`, `buyer`, `both` phrase lists stating the client's role |
 | `LISTING-STATUS-LABEL` | blocker | `status_labels`: `closed` ("sold", "closed") and `pending` ("pending", "under contract" ...) |
 | `LISTING-MLS-PHOTO-RIGHTS` | info (unverified: the per-MLS copyright claim is [UNVERIFIED]) | none |
+
+Step 5.4 adds two staleness rules to `nar-code.yaml` (version 4; check `compliance.staleness`, which reads site
+content, so no `applies_to.pages`; source: the Article 12 page [P], SoP 12-8 "keep websites current"; niche §2.4
+and §3.2 give the engine defaults). `TX-LISTING-STATUS-STALE` in `states/TX.yaml` is the Texas form of the listing
+rule (D-012).
+
+| Rule | Severity | Params |
+|---|---|---|
+| `LISTING-STATUS-STALE` | warn (`applies_to.exclude_states: [TX]`) | `days` (10): an active or pending listing whose `status_date` is this many calendar days old or older warns |
+| `STAT-STALE` | warn | `days` (90): a statistic claim (`source.as_of`) or market report (`data_as_of`) older than this many calendar days warns |
 
 ### Regulation Z trigger terms
 

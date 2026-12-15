@@ -14,8 +14,9 @@ import { consent } from './consent.js';
 import { idx } from './idx.js';
 import { listingsPlugin } from './listings.js';
 import { alteredImagesPlugin } from './altered-images.js';
+import { stalenessPlugin } from './staleness.js';
 
 /** @type {import('../../types.js').CheckPlugin[]} */
-const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ, eho, consent, idx, listingsPlugin, alteredImagesPlugin];
+const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ, eho, consent, idx, listingsPlugin, alteredImagesPlugin, stalenessPlugin];
 
 export default compliance;

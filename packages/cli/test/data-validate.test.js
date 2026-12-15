@@ -221,6 +221,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.listings', rules: ['LISTING-MLS-PHOTO-RIGHTS', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL', 'NAR-12-7'] },
       // Step 5.3: the altered-image rules (states/CA.yaml and federal.yaml).
       { id: 'compliance.altered-images', rules: ['ALTERED-IMAGE', 'CA-ALTERED-IMAGE'] },
+      // Step 5.4: the staleness rules (states/TX.yaml and nar-code.yaml; D-012).
+      { id: 'compliance.staleness', rules: ['LISTING-STATUS-STALE', 'STAT-STALE', 'TX-LISTING-STATUS-STALE'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
