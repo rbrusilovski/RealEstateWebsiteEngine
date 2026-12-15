@@ -121,3 +121,10 @@ test('J2-4: rule counts in architecture.md and the Phase 1 CHANGELOG entry match
   assert.ok(inChangelog.length > 0, 'CHANGELOG Phase 1 entry states no rule count');
   for (const c of [...inChangelog, ...counts(read('docs', 'architecture.md'))]) assert.equal(c, n);
 });
+
+test('J2-10: suppressions-and-acks.md explains duplicate-id suffixes', () => {
+  const doc = read('docs', 'contracts', 'suppressions-and-acks.md').replace(/\s+/g, ' ');
+  assert.ok(doc.includes('`RULE#h` matches only the first duplicate and `RULE#h-2` only the second'));
+  assert.ok(doc.includes('Suffixes follow report sort order, so they are not line-independent'));
+  assert.ok(doc.includes('To cover every duplicate, use a `file` or `page` target instead of a finding id'));
+});

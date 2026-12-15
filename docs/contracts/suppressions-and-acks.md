@@ -37,6 +37,12 @@ suppressions:
   other character literal; at most 256 characters) over `location.page` and `location.file`; `selector`
   is exact. All given keys must match.
 - `confirm` findings are never suppressed; they are acknowledged.
+- Duplicate ids (J2-10): when one rule reports the same location twice without a distinguishing `key`,
+  the findings share a base id and later ones get suffixes (`findings-and-reports.md`). A `finding`
+  target (here, or an acknowledgment `target`) of `RULE#h` matches only the first duplicate and
+  `RULE#h-2` only the second. Suffixes follow report sort order, so they are not line-independent: an
+  edit that reorders the duplicates moves the suffix to a different finding. To cover every duplicate,
+  use a `file` or `page` target instead of a finding id.
 - Every `SUPPRESSION-*` finding points at `suppressions.yaml` with a line (`location.root: site`).
 
 Which rules can be suppressed: only rules with `non_suppressible: false`. Every compliance rule is
