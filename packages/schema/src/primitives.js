@@ -172,7 +172,8 @@ export function longestList(value) {
  * Bounded `safeParse` of `value` by `schema` (J4-3). zod 4 spreads the issues of one array element into a
  * function call, so a document with too many errors under one element overflows V8's stack. That one
  * case, a `RangeError` whose message is V8's stack-overflow text, becomes a failure with exactly one
- * issue at the document root naming the longest list; it is never a success. Every other error, any
+ * issue at the document root naming the longest list as a lead, not as the cause (J5-1: another list with
+ * very many invalid items may be the one that overflowed); it is never a success. Every other error, any
  * other `RangeError` included, is rethrown unchanged and stays an engine error.
  */
 export function safeParseBounded(schema, value) {
@@ -181,7 +182,7 @@ export function safeParseBounded(schema, value) {
   } catch (e) {
     if (!(e instanceof RangeError && STACK_OVERFLOW_RE.test(e.message))) throw e;
     const where = longestList(value);
-    const hint = where ? `; the longest list is ${where.path || '(root)'} with ${where.length} items. Fix that list first` : '';
+    const hint = where ? `; the longest list is ${where.path || '(root)'} with ${where.length} items (a list with very many invalid items causes this; it may be another list)` : '';
     return { success: false, error: { issues: [{ code: 'custom', path: [], message: `Too many schema errors to list; validation stopped${hint}` }] } };
   }
 }

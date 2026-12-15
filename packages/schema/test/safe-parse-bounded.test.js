@@ -14,14 +14,14 @@ test('J4-3 (e): a real stack overflow inside safeParse gives success: false with
   assert.equal(r.error.issues.length, 1);
   assert.deepEqual(r.error.issues[0].path, []);
   assert.equal(r.error.issues[0].code, 'custom');
-  assert.equal(r.error.issues[0].message, 'Too many schema errors to list; validation stopped; the longest list is b.c with 5 items. Fix that list first');
+  assert.equal(r.error.issues[0].message, 'Too many schema errors to list; validation stopped; the longest list is b.c with 5 items (a list with very many invalid items causes this; it may be another list)');
 });
 
 test('J4-3 (e): a stack-overflow RangeError by message alone is caught; a root list is named (root); no list omits the hint', () => {
   const thrower = stub(() => { throw new RangeError('Maximum call stack size exceeded'); });
   const r = safeParseBounded(thrower, [0, 0, 0]);
   assert.equal(r.success, false);
-  assert.deepEqual(r.error.issues, [{ code: 'custom', path: [], message: 'Too many schema errors to list; validation stopped; the longest list is (root) with 3 items. Fix that list first' }]);
+  assert.deepEqual(r.error.issues, [{ code: 'custom', path: [], message: 'Too many schema errors to list; validation stopped; the longest list is (root) with 3 items (a list with very many invalid items causes this; it may be another list)' }]);
   const none = safeParseBounded(thrower, { a: 1 });
   assert.equal(none.success, false);
   assert.deepEqual(none.error.issues, [{ code: 'custom', path: [], message: 'Too many schema errors to list; validation stopped' }]);
