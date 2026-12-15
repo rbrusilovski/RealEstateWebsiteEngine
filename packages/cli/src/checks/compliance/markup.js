@@ -22,9 +22,24 @@ export const BLOCK_ELEMENTS = Object.freeze(new Set([
   'hgroup', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'search', 'section', 'summary', 'table', 'tbody', 'td',
   'tfoot', 'th', 'thead', 'tr', 'ul',
 ]));
-/** Blocks too wide to make two things adjacent (contract § Adjacency). */
+/** Tags that are page-wide whatever they hold (contract § Adjacency); `isPageWide` adds the structural cases. */
 export const PAGE_WIDE_BLOCKS = Object.freeze(new Set(['html', 'body', 'main']));
-const PAGE_WIDE = PAGE_WIDE_BLOCKS;
+/**
+ * Sectioning and grouping blocks: the nearest one that is not page-wide bounds a Reg Z ad scope and a listing
+ * block (contract § Adjacency and block scope).
+ */
+export const GROUPING_BLOCKS = Object.freeze(new Set([
+  'article', 'aside', 'dd', 'details', 'dialog', 'fieldset', 'figure', 'form', 'li', 'section', 'table',
+]));
+/** Blocks that hold a line or a part of a list or table, never a whole ad: skipped when no grouping block bounds a scope. */
+const LINE_BLOCKS = new Set([
+  'address', 'blockquote', 'caption', 'dl', 'dt', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hgroup', 'ol',
+  'p', 'pre', 'summary', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+]);
+/** Page landmarks: a header, footer or nav (or the ARIA role) outside every sectioning element and other landmark. */
+const LANDMARK_TAGS = new Set(['header', 'footer', 'nav']);
+const LANDMARK_ROLES = new Set(['banner', 'contentinfo', 'navigation']);
+const LANDMARK_BOUNDS = new Set(['article', 'aside', 'main', 'nav', 'section', 'header', 'footer']);
 
 // URL-path heuristics, first match wins (contract § Page kinds). The path is lower-cased first.
 const END = '(?:/(?:index\\.html?)?|\\.html?)?$';
@@ -342,8 +357,92 @@ export function nearestCommonBlock(a, b) {
   return null;
 }
 
-/** Two nodes are adjacent when their nearest common block is narrower than the page (not html, body or main). */
+const roleOf = (el) => lower(attr(el, 'role'));
+const isMainEl = (el) => el.tagName === 'main' || roleOf(el) === 'main';
+
+function isPageLandmark(el) {
+  if (!LANDMARK_TAGS.has(el.tagName) && !LANDMARK_ROLES.has(roleOf(el))) return false;
+  for (let n = el.parentNode; n && n.tagName; n = n.parentNode) {
+    if (LANDMARK_BOUNDS.has(n.tagName) || roleOf(n) === 'main' || LANDMARK_ROLES.has(roleOf(n))) return false;
+  }
+  return true;
+}
+
+/** Whether a node shows anything: visible non-blank text or `alt` text, outside hidden and never-text elements. */
+function hasVisibleContent(node) {
+  if (node.nodeName === '#text') return /\S/.test(node.value);
+  if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return false;
+  if (altOf(node).trim()) return true;
+  return (node.childNodes ?? []).some(hasVisibleContent);
+}
+
+/** Page-wide elements of one parsed document, computed once per tree. */
+const pageWideByRoot = new WeakMap();
+function pageWideSet(root) {
+  let set = pageWideByRoot.get(root);
+  if (set) return set;
+  set = new Set();
+  const above = (el, self) => { for (let n = self ? el : el.parentNode; n && n.tagName; n = n.parentNode) set.add(n); };
+  let body = null;
+  for (const el of elements(root)) {
+    if (el.tagName === 'body' && !body) body = el;
+    if (isMainEl(el)) above(el, true);
+    else if (isPageLandmark(el)) above(el, false);
+  }
+  // A wrapper that holds the whole body content (`<div id="app">`, `<div class="page">` ...), however deep.
+  for (let n = body; n;) {
+    const shown = (n.childNodes ?? []).filter(hasVisibleContent);
+    if (shown.length !== 1 || !shown[0].tagName) break;
+    [n] = shown;
+    set.add(n);
+  }
+  pageWideByRoot.set(root, set);
+  return set;
+}
+
+/**
+ * Whether an element is page-wide, too wide to make two things in it adjacent (contract § Adjacency and block
+ * scope): `html`, `body`, `main` or an element with `role="main"`; any element containing one of those or a page
+ * landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`, outside every
+ * `article`, `aside`, `main`, `nav`, `section` and other landmark); and any element that holds the whole visible
+ * content of `<body>`. Decided by structure, not by tag name alone, so a framework's root wrapper is page-wide.
+ */
+export function isPageWide(el) {
+  if (!el?.tagName) return false;
+  if (PAGE_WIDE_BLOCKS.has(el.tagName) || roleOf(el) === 'main') return true;
+  let root = el;
+  while (root.parentNode) root = root.parentNode;
+  return pageWideSet(root).has(el);
+}
+
+/** Block-level elements at or above a node that are narrower than the page, nearest first. */
+export function blocksBelowPage(node) {
+  const out = [];
+  for (let n = node; n && n.tagName; n = n.parentNode) {
+    if (!BLOCK_ELEMENTS.has(n.tagName)) continue;
+    if (isPageWide(n)) break;
+    out.push(n);
+  }
+  return out;
+}
+
+/** The nearest grouping block (`GROUPING_BLOCKS`) at or above a node that is narrower than the page, or null. */
+export function nearestGroupingBlock(node) {
+  return blocksBelowPage(node).find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? null;
+}
+
+/**
+ * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page; with none,
+ * the nearest block narrower than the page that is not a line, list or table part (a `div`, a landmark ...);
+ * with none, the nearest block narrower than the page; null when the node sits directly in a page-wide block.
+ */
+export function scopeBlock(node) {
+  const chain = blocksBelowPage(node);
+  return chain.find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? chain.find((b) => !LINE_BLOCKS.has(b.tagName)) ?? chain[0] ?? null;
+}
+
+/** Two nodes are adjacent when their nearest common block is narrower than the page (not page-wide, `isPageWide`). */
 export function adjacent(a, b) {
   const block = nearestCommonBlock(a, b);
-  return !!block && !PAGE_WIDE.has(block.tagName);
+  return !!block && !isPageWide(block);
 }

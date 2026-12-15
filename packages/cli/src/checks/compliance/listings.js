@@ -10,13 +10,13 @@
 //
 // Where it looks (docs/contracts/compliance-markup.md § Listing, IDX and image marks): every visible
 // `data-re-listing="<id>"` element is one listing block; outside them, each place a page's visible text names a
-// content listing's street address is one, grown to the widest block around it that is narrower than the page and
-// names no other listing (fail closed: a mention always counts). A `listing` page with no listing mark that names
+// content listing's street address is one, grown while it stays narrower than the page (structural `isPageWide`)
+// and names no other listing, up to the nearest grouping block (fail closed: a mention always counts). A `listing` page with no listing mark that names
 // exactly one listing is that listing's block as a whole. The role is read from `data-re-sold-role` elements in
 // the block, else from the block's text. Text matching is whole words, case and accents ignored (`phrasesIn`).
 import { DEFAULT_MLS_PROFILE } from '../../site/mls-profile.js';
 import { toPointer } from '../../util/pointer.js';
-import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, PAGE_WIDE_BLOCKS } from './markup.js';
+import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide, GROUPING_BLOCKS } from './markup.js';
 import { fold, phrasePattern } from './fair-housing.js';
 import { idxBlocks, phrasesIn } from './idx.js';
 
@@ -138,10 +138,12 @@ export function listingBlocks(page, listings) {
     const seen = new Set();
     for (const el of innermost) {
       let unit = blockOf(el);
-      if (!unit || PAGE_WIDE_BLOCKS.has(unit.tagName)) unit = el;
+      if (!unit || isPageWide(unit)) unit = el;
       for (;;) {
+        // Growth stops at the nearest grouping block (a card's li, article, section ...) and below the page.
+        if (GROUPING_BLOCKS.has(unit.tagName)) break;
         const parent = unit.parentNode?.tagName ? blockOf(unit.parentNode) : null;
-        if (!parent || PAGE_WIDE_BLOCKS.has(parent.tagName)) break;
+        if (!parent || isPageWide(parent)) break;
         if (others.some((l) => mentions(parent, l) > 0) || markedEls.some((m) => contains(parent, m))) break;
         unit = parent;
       }

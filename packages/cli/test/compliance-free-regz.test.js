@@ -155,7 +155,7 @@ test('lintRegZ: prices, rents, HOA dues, market moves and years of experience ar
   ]) assert.deepEqual(lintRegZ(t, TRIGGER.params).triggers, [], t);
 });
 
-test('textRuns and adScope: runs break at blocks; the scope is the widest block narrower than the page', () => {
+test('textRuns and adScope: runs break at blocks; the scope is the nearest grouping block narrower than the page', () => {
   const page = pageFromHtml('<html><body><main>Lead text <section><h2>A</h2><p>One <b>two</b><br>three<img alt="pic"></p><p style="display:none">hidden</p></section>tail</main></body></html>');
   const runs = textRuns(page);
   assert.deepEqual(runs.map((r) => [r.block.tagName, r.text]), [['main', 'Lead text'], ['h2', 'A'], ['p', 'One two three pic'], ['main', 'tail']]);

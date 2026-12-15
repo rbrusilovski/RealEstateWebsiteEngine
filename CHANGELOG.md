@@ -178,6 +178,13 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   then phase-2.sh; `test/repo/acceptance-script.test.js` covers both scripts and the criterion comments.
   `README.md` and `docs/architecture.md` describe the Phase 2 layout, the compliance and MCP flow and
   `--broker-checklist`.
+- Review round 1, C6: page-wideness is structural (`isPageWide` in `markup.js`): besides `html`, `body` and
+  `main`, any ancestor of `main` (or `role="main"`) or of a page landmark (`header`, `footer`, `nav` outside
+  sectioning elements) and any wrapper holding the whole body content is page-wide, so a root `<div>` no longer
+  makes the whole page one block for `adjacent` (identity, altered images), SMS consent disclosures, the Reg Z ad
+  scope and listing blocks. The Reg Z ad scope is the nearest grouping block (`GROUPING_BLOCKS`: `section`,
+  `article`, `aside`, `figure`, `li`, `table` ...) narrower than the page, not the widest block, and listing blocks
+  grow no further than it. New test `packages/cli/test/compliance-page-wide.test.js`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

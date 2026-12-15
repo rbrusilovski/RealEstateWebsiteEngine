@@ -8,7 +8,7 @@
 // heuristics: docs/contracts/compliance-markup.md § Consent, EHO and REALTOR® marks. Scripts are not run: the
 // markup as served is what a visitor sees first.
 import path from 'node:path';
-import { blockOf, elements, isHidden, lineText, locationOf, pageKind, PAGE_WIDE_BLOCKS, rulePagesInclude } from './markup.js';
+import { blockOf, elements, isHidden, isPageWide, lineText, locationOf, pageKind, rulePagesInclude } from './markup.js';
 import { fold, phrasePattern } from './fair-housing.js';
 import { identityFacts } from './identity.js';
 import { targetProblem } from './required-links.js';
@@ -148,7 +148,7 @@ function disclosureElements(box, form, index) {
     if (el && !isHidden(el) && !out.includes(el)) out.push(el);
   }
   const block = blockOf(box.parentNode ?? box);
-  if (block && block !== form && !PAGE_WIDE_BLOCKS.has(block.tagName) && !out.includes(block)) out.push(block);
+  if (block && block !== form && !isPageWide(block) && !out.includes(block)) out.push(block);
   return out;
 }
 

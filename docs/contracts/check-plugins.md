@@ -286,8 +286,10 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   text (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden
   elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
   `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
-  checked in its **ad scope** (`adScope(block)`: the widest block around it narrower than the page, so
-  exactly the text `adjacent()` reaches; a run directly in `body` or `main` is its own scope). The scope's
+  checked in its **ad scope** (`adScope(block)`: the nearest grouping block around it narrower than the page,
+  else the nearest container block, else its own block, with page-wideness decided by structure so a root
+  wrapper is never the scope; a run directly in a page-wide block is its own scope; compliance-markup.md
+  § Adjacency and block scope). The scope's
   visible text must state the down payment (a `down_payment` template), the terms of repayment (a `term`
   and a `payment` template), the APR (`params.disclosures.apr`, "6.875% APR", "annual percentage rate of
   ...") and whether it may increase (`params.disclosures.rate_change`). One finding per scope with a missing

@@ -3,10 +3,10 @@
 // the trigger phrase templates (down payment, term, payment, finance charge) and the disclosure templates
 // (APR, whether it may increase). `check` reads the visible text of built pages: each run of text inside one
 // block that states a trigger term must have, in the same block (docs/contracts/compliance-markup.md
-// § Adjacency and block scope: the widest block around it that is narrower than the page), the down payment,
+// § Adjacency and block scope: the nearest grouping block around it that is narrower than the page), the down payment,
 // the terms of repayment (a term and a payment amount), the APR and whether it may increase. A trigger with a
 // missing disclosure is a blocker. `lintRegZ(text, params)` is the pure matcher.
-import { BLOCK_ELEMENTS, PAGE_WIDE_BLOCKS, isHidden, locationOf, pageKind, rulePagesInclude, visibleText, elements } from './markup.js';
+import { BLOCK_ELEMENTS, isHidden, locationOf, pageKind, rulePagesInclude, scopeBlock, visibleText, elements } from './markup.js';
 import { excerptAround, fold, spans } from './fair-housing.js';
 
 export const REGZ_PLUGIN_ID = 'compliance.reg-z';
@@ -120,13 +120,14 @@ export function textRuns(page) {
   return runs;
 }
 
-/** The widest block around a node that is narrower than the page, or null when it sits directly in one. */
+/**
+ * The ad scope of a run's block (contract § Adjacency and block scope): the nearest grouping block (`section`,
+ * `article`, `aside`, `figure`, `li`, `table` ...) narrower than the page; with none, the nearest container block
+ * (`div` ...) narrower than the page; with none, the run's own block; null when the run sits directly in a
+ * page-wide block. Page-wideness is structural (`isPageWide`), so a root wrapper never becomes the scope.
+ */
 export function adScope(block) {
-  let top = null;
-  for (let n = block; n && n.tagName; n = n.parentNode) {
-    if (BLOCK_ELEMENTS.has(n.tagName) && !PAGE_WIDE_BLOCKS.has(n.tagName)) top = n;
-  }
-  return top;
+  return scopeBlock(block);
 }
 
 const listOf = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);

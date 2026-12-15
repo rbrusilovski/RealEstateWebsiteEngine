@@ -142,7 +142,7 @@ test('unmarked pages: "Sold" text is tied to a listing by its street address (ab
   assert.deepEqual(ok.findings, []);
   const bad = await checkListings({ files: { 'sold/index.html': unmarked('<p>Sold by Maren Okafor.</p>') } });
   assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.block, f.location.line]), [['LISTING-SOLD-ROLE', 'address', 15]]);
-  // The block grows to the widest one naming no other listing: here the article, not the section.
+  // The block grows until it would name another listing, and no further than the nearest grouping block: here the article.
   const page = pageFromHtml(unmarked('<p>Sold.</p>'), { urlPath: '/sold/' });
   const { listings } = siteListings({ entries: new Map([['listings', [
     { id: '88-pelican-ct', data: { status: 'closed', client_role: 'buyer', address: { street: '88 Pelican Court' } } },

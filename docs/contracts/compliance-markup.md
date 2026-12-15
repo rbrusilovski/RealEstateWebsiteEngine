@@ -197,9 +197,10 @@ nearest common block.
   id is the content listing's file name, `content/listings/<id>.md`), plus, outside those elements, one block for
   each place the page's visible text names a content listing's street address (`address.street`, its usual
   street-type spelling also counts: "Court"/"Ct", "Street"/"St" ...; whole words, case ignored; never for a
-  listing with `display_address: false`). Such a block is the innermost element naming the address, grown to the
-  widest block around it that is narrower than the page (not `html`, `body` or `main`), names no other listing
-  and holds no marked listing (fail closed: every mention counts, marked page or not). A `listing` page with no
+  listing with `display_address: false`). Such a block is the innermost element naming the address, grown block
+  by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
+  other listing and holds no marked listing, and no further than the nearest grouping block (`GROUPING_BLOCKS`: a
+  card's `li`, `article`, `section` ...) (fail closed: every mention counts, marked page or not). A `listing` page with no
   `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
   names no listing ("has sold homes here since 2014") is not a listing claim.
 - **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
@@ -320,18 +321,44 @@ Block-level elements: `address`, `article`, `aside`, `blockquote`, `caption`, `d
 `li`, `main`, `nav`, `ol`, `p`, `pre`, `search`, `section`, `summary`, `table` and its row and cell
 elements, `ul`, plus `body` and `html`.
 
+**Page-wide blocks** (`isPageWide(el)`) are decided by structure, not by tag name alone (review round 1,
+C6), so that a framework's root wrapper (`<div id="app">`, `<div id="__next">`, `<div class="page">`) never
+makes the whole page one block. An element is page-wide when it is:
+
+- `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
+- an ancestor of a `main` element or of an element with `role="main"`;
+- an ancestor of a **page landmark**: a `header`, `footer` or `nav` (or an element with the ARIA role
+  `banner`, `contentinfo` or `navigation`) that sits inside no `article`, `aside`, `main`, `nav`, `section`,
+  `header`, `footer` or `role="main"` element. The landmark itself is not page-wide (a page footer stays one
+  block), and a `nav` inside the page header or footer is part of that landmark, not a landmark of its own;
+- an element that holds the whole visible content of `<body>`: every other node beside it, and beside each of
+  its ancestors up to `<body>`, shows nothing (blank text, hidden elements, `script`, `style` ...).
+
+A page with no `main` and no `role="main"` has no main boundary: the content around the main text is narrower
+than the page unless it holds a landmark or the whole body content. Templates mark the main content with
+`<main>` (Phase 4).
+
 `nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common
-ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page: not
-`html`, `body` or `main`. Identity "next to each contact point" and "same block" requirements (a Reg Z
-trigger and its disclosures, an altered image and its label) use this test; computed-distance and
-prominence measures are Phase 3's.
+ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page (not
+page-wide). Identity "next to each contact point" and "same block" requirements (a Reg Z trigger and its
+disclosures, an altered image and its label and original link) use this test; computed-distance and
+prominence measures are Phase 3's. An SMS consent box's nearest block counts towards its disclosure only when
+it is not page-wide (§ SMS consent).
+
+**Grouping blocks** (`GROUPING_BLOCKS`): `article`, `aside`, `dd`, `details`, `dialog`, `fieldset`, `figure`,
+`form`, `li`, `section`, `table`. `nearestGroupingBlock(node)` is the nearest one at or above a node that is
+narrower than the page, or null.
 
 **Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
-scope is the widest block around its text that is narrower than the page (`PAGE_WIDE_BLOCKS`: `html`,
-`body`, `main`), so everything adjacent to the trigger is in it and nothing else; every required disclosure
-must appear in that scope's visible text. A trigger in text directly inside `body` or `main` has only its
-own run of text. Hidden text never discloses. Put a payment or rate example and its disclosures in one
-`section`, `article`, `aside`, `figure` or `div`.
+scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
+text and stopping below the first page-wide block: the nearest grouping block; with none, the nearest block
+that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
+`blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
+section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a
+root wrapper) has only its own run of text. Every required disclosure must appear in the scope's visible text.
+Hidden text never discloses. Put a payment or rate example and its disclosures in one `section`, `article`,
+`aside`, `figure` or `table`, or in one `div` with no grouping block between; a list item (`li`, `dd`) is a scope
+of its own, so an example split over several list items is read item by item.
 
 ## Helper API
 
@@ -339,8 +366,9 @@ own run of text. Hidden text never discloses. Put a payment or rate example and 
 `pageFromHtml(html, { urlPath })` in tests): `pageKind`, `pageKindInfo`, `rulePagesInclude`,
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
 `data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
-`locationOf` (start-tag line and column for findings). Constants: `PAGE_KIND_VALUES`, `CONTACT_KINDS`,
-`IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`. No rule logic lives here; plugins hold the rules.
+`locationOf` (start-tag line and column for findings), `isPageWide`, `blocksBelowPage` (the blocks at or above
+a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`. Constants:
+`PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`. No rule logic lives here; plugins hold the rules.
 
 ## Which phase renders each mark
 
