@@ -55,14 +55,33 @@ test('unapproved or missing brief -> BRIEF-UNAPPROVED-CHECK', async () => {
   assert.deepEqual(open(m.report, 'blocker'), ['BRIEF-UNAPPROVED-CHECK']);
 });
 
-test('RE_ENGINE_NOW + 1 year -> RELEASE-DATA-STALE (release only)', async () => {
-  const r = await run(H, ['--release'], '2027-12-15');
-  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
-  const f = r.report.findings.find((x) => x.rule === 'RELEASE-DATA-STALE');
-  assert.equal(f.location.root, 'engine');
-  assert.equal(f.location.file, 'data/engine/core-rules.yaml');
-  const draft = await run(H, [], '2027-12-15');
-  assert.equal(draft.exitCode, 0);
+test('J1-2: engine-domain data never makes a release stale (2030 clock -> open blockers exactly [FIXTURE-CONTENT])', async () => {
+  const r = await run(H, ['--release'], '2030-01-01T12:00:00Z');
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
+});
+
+test('J1-2: a stale compliance-domain file -> RELEASE-DATA-STALE (release only)', async () => {
+  const fs = await import('node:fs');
+  const { makeEngineRoot, removeEngineRoot } = await import('../../../test/helpers/engine-root.js');
+  const { defaultPlugins } = await import('../src/checks/index.js');
+  // last_verified 2026-12-01; 2027-06-01 is 182 days later.
+  const root = makeEngineRoot({ 'good-compliance-rules.yaml': fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8') });
+  const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
+  try {
+    const go = async (args) => {
+      const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--format', 'json', ...args], { env: { RE_ENGINE_NOW: '2027-06-01T12:00:00Z', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
+      return JSON.parse(res.stdout);
+    };
+    const rel = await go(['--release']);
+    assert.deepEqual(open(rel, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
+    const f = rel.findings.find((x) => x.rule === 'RELEASE-DATA-STALE');
+    assert.equal(f.location.root, 'engine');
+    assert.equal(f.location.file, 'data/good-compliance-rules.yaml');
+    assert.equal(f.evidence.oldest, '2026-12-01');
+    const draft = await go([]);
+    assert.deepEqual(open(draft, 'blocker'), []);
+  } finally { removeEngineRoot(root); }
 });
 
 test('site content problems are findings of the check run', async () => {

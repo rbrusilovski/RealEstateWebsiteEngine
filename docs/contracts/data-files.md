@@ -81,8 +81,10 @@ rules), `fixture?`. A file without frontmatter is `KNOWLEDGE-FRONTMATTER`; missi
 ## Staleness
 
 `re-engine data stale [--days N]` (default 90) reports `DATA-STALE` (warn) for each file, rule (own
-`last_verified`) and knowledge note older than N days. `check --release` blocks with
-`RELEASE-DATA-STALE` when engine data is older than 90 days.
+`last_verified`) and knowledge note older than N days, in every domain. `check --release` blocks with
+`RELEASE-DATA-STALE` when engine data is older than 90 days; files of domain `engine` (and their rules)
+are left out of that gate, because they hold engine reasoning rather than facts that drift, so only
+domains such as `compliance` and `quality` can make a release stale.
 
 ## Engine core rules
 

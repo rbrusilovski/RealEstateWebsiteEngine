@@ -27,9 +27,14 @@ export function staleItems(dataSet, knowledge, { now, days = DEFAULT_STALE_DAYS 
   return out;
 }
 
-/** Engine staleness summary used by the check runner (`ctx.engine.stale`). */
+/**
+ * Engine staleness summary used by the check runner (`ctx.engine.stale`, RELEASE-DATA-STALE).
+ * Files of domain `engine` (and so their rules) are left out (J1-2): they hold engine reasoning, not
+ * facts that drift. `data stale` still lists them.
+ */
 export function engineStale(dataSet, { now, days = DEFAULT_STALE_DAYS }) {
-  const items = staleItems(dataSet, [], { now, days });
-  const dates = dataSet.files.map((f) => f.meta.last_verified).sort();
+  const files = dataSet.files.filter((f) => f.meta.domain !== 'engine');
+  const items = staleItems({ files }, [], { now, days });
+  const dates = files.map((f) => f.meta.last_verified).sort();
   return { days, oldest: dates[0] ?? null, stale: items.length > 0, items };
 }

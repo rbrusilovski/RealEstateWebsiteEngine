@@ -39,3 +39,10 @@ test('data stale: invalid files -> exit 1; bad --days and missing paths -> exit 
   const m = await run(['data', 'stale', 'missing-dir'], '2026-12-15');
   assert.equal(m.exitCode, 2);
 });
+
+test('J1-2: data stale still reports engine-domain data (core-rules.yaml) with a 2030 clock', async () => {
+  const r = await run(['data', 'stale', '--format', 'json'], '2030-01-01T12:00:00Z');
+  assert.equal(r.exitCode, 0);
+  const rep = JSON.parse(r.stdout);
+  assert.ok(rep.findings.some((f) => f.rule === 'DATA-STALE' && f.location.file === 'data/engine/core-rules.yaml' && f.location.field === '/meta/last_verified'));
+});

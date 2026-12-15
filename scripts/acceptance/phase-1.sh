@@ -4,6 +4,8 @@
 set -u
 cd "$(dirname "$0")/../.." || exit 2
 export PATH=/opt/node22/bin:$PATH
+# J1-2: pin the clock so the acceptance result does not depend on the day it runs.
+export RE_ENGINE_NOW=2026-12-15T12:00:00Z
 
 CLI="node packages/cli/bin/re-engine.js"
 TEST="node --test --import ./test/setup/no-network.js"
