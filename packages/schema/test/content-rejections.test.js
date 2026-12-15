@@ -27,6 +27,7 @@ const CASES = [
   ['claim-no-source.yaml', ['source'], 'statistic without source or as_of'],
   ['claim-no-as-of.yaml', ['source.as_of'], 'statistic without source or as_of'],
   ['listing-image-no-alt.md', ['images.0.alt'], 'image without alt'],
+  ['listing-image-stock.md', ['images.0.provenance'], 'stock photo used as the client\'s listing (N58)'],
   ['person-headshot-no-alt.md', ['headshot.alt'], 'image without alt'],
   ['listing-closed-no-status-date.md', ['status_date'], 'closed listing without status_date or client_role'],
   ['listing-closed-no-client-role.md', ['client_role'], 'closed listing without status_date or client_role'],
@@ -82,4 +83,14 @@ test('removing the defect makes a fixture valid (one defect per file)', () => {
   const person = load('person-headshot-no-alt.md');
   person.headshot.alt = 'Maren Okafor on her porch';
   assert.equal(schemas.person.safeParse(person).success, true);
+});
+
+test('J1-8: listing-image-stock.md is rejected at images.0.provenance with the N58 message', () => {
+  const result = schemas.listing.safeParse(load('listing-image-stock.md'));
+  assert.equal(result.success, false);
+  const issues = flattenIssues(result.error.issues);
+  assert.deepEqual(issues.map(issuePath), ['images.0.provenance']);
+  assert.match(issues[0].message, /not stock/);
+  assert.match(issues[0].message, /N58/);
+  assert.match(issues[0].message, /niche §7\.2/);
 });

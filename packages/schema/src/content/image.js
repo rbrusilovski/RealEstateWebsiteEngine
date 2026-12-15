@@ -41,8 +41,8 @@ export function createImageSchemas({ z, image }) {
   })).superRefine(alteredNeedsOriginal);
 
   const listing = z.strictObject(shape({
-    provenance: z.enum(['client', 'photographer', 'agent', 'mls', 'stock'], {
-      error: 'Listing photos may not be ai_generated or illustrations (D37)',
+    provenance: z.enum(['client', 'photographer', 'agent', 'mls'], {
+      error: 'Listing photos must be real photos of the listed property: not stock, illustration or ai_generated (N58, niche §7.2, D37)',
     }),
   })).superRefine(alteredNeedsOriginal);
 

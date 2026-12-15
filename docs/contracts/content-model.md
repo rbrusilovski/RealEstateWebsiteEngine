@@ -48,8 +48,9 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
 
 Images (`createImageSchemas`): `src`, `alt` (required, non-empty, or TODO), `rights`, `credit`,
 `provenance`, `altered` (default false), `original_url` (required when altered, N48), `alteration_note`,
-`focal_point`. Variants: headshot (credit required; no stock, illustration or AI provenance), listing,
-place (owned or licensed rights).
+`focal_point`. Variants: headshot (credit required; no stock, illustration or AI provenance), listing
+(no stock, illustration or AI provenance: a stock photo is not the client's listing, N58, niche §7.2),
+place (owned or licensed rights; no stock, illustration or AI provenance).
 
 References checked by `content validate` and `check --site` (`CONTENT-REF`): listing `agent` and
 `neighborhood`, post and market-report `author`, claim and review `person`, site

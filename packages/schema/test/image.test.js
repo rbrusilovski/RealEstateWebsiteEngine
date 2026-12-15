@@ -43,10 +43,11 @@ test('headshot variant: credit required, no stock/illustration/ai', () => {
   ok(S.image, noCredit);
 });
 
-test('listing variant rejects ai_generated and illustration', () => {
+test('listing variant rejects ai_generated, illustration and stock (J1-8)', () => {
   assert.deepEqual(paths(S.listingImage, img({ provenance: 'ai_generated' })), ['provenance']);
   assert.deepEqual(paths(S.listingImage, img({ provenance: 'illustration' })), ['provenance']);
-  ok(S.listingImage, img({ provenance: 'stock' }));
+  assert.deepEqual(paths(S.listingImage, img({ provenance: 'stock' })), ['provenance']);
+  ok(S.listingImage, img({ provenance: 'mls' }));
 });
 
 test('place variant: owned or licensed rights, real local photos', () => {
