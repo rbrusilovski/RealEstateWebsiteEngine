@@ -1,5 +1,5 @@
 // Check plugin registry (plan 6.4, C12): validates plugins against the rule registry.
-import { CHECK_ID_RE } from '@website-engine/schema';
+import { CHECK_ID_RE, safeParseBounded } from '@website-engine/schema';
 import { z } from '@website-engine/schema';
 import { EngineError } from '../util/errors.js';
 
@@ -27,7 +27,7 @@ export function validatePlugin(plugin, rules) {
     if (!plugin.rules.includes(id)) fail(`paramsSchemas has ${id}, which is not in its rules`);
     if (typeof make !== 'function') fail(`paramsSchemas.${id} must be a function (z) => schema`);
     const params = rules.get(id).params;
-    const r = make(z).safeParse(params ?? {});
+    const r = safeParseBounded(make(z), params ?? {});
     if (!r.success) fail(`params of rule ${id} are invalid: ${r.error.issues.map((i) => `${i.path.join('.') || '(root)'} ${i.message}`).join('; ')}`);
   }
 }

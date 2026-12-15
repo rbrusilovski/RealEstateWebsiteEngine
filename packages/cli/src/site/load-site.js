@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
   createContentSchemas, createIntakeSchema, createBriefSchema, SITE_LAYOUT, SITE_FILES, SITE_ENTRY_ID, SLUG_RE,
-  flattenIssues,
+  flattenIssues, safeParseBounded,
 } from '@website-engine/schema';
 import { parseYamlText, SITE_YAML } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
@@ -112,7 +112,7 @@ export function loadSiteDoc(abs, kind, relFile, { allowSymlink = false, realRoot
   const doc = parseDocumentFile(abs, { allowSymlink, realRoot });
   const out = { file: relFile, abs, raw: doc.raw, data: null, locate: doc.locate, issues: [], error: doc.error, escape: Boolean(doc.escape) };
   if (!doc.ok) return out;
-  const r = schema.safeParse(doc.raw);
+  const r = safeParseBounded(schema, doc.raw);
   if (r.success) out.data = r.data;
   else out.issues = r.error.issues;
   return out;
@@ -223,7 +223,7 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
         add(ruleId, { message: doc.error.message, location: { file: e.file, line: doc.error.line, column: doc.error.column } });
         continue;
       }
-      const r = schema.safeParse(doc.raw);
+      const r = safeParseBounded(schema, doc.raw);
       if (r.success) {
         e.data = r.data;
         e.valid = true;

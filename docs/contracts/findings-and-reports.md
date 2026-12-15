@@ -87,6 +87,9 @@ passing one.
 Only the `--format` written to stdout is rendered; both formats are rendered only with `--out-dir`. A
 report too large to render is an engine error (exit 2) "report too large to render (N findings)", never
 an internal error. A large number of findings never crashes the CLI.
+If a document has too many schema errors to list, validation stops and the file gets one schema blocker at
+its root naming its longest list (for `suppressions.yaml`, the usual malformed-file engine error naming the
+file).
 
 ## Report JSON (`report_version: 1`)
 

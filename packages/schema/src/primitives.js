@@ -131,3 +131,57 @@ export function flattenIssues(issues) {
 export function issuePath(issue) {
   return issue.path.map(String).join('.');
 }
+
+/** V8's message for a call stack overflow (the engine runs only on Node). */
+const STACK_OVERFLOW_RE = /Maximum call stack size exceeded/;
+/** Node budget for `longestList`: it only builds a hint, so it gives up rather than run long. */
+const LONGEST_LIST_NODE_LIMIT = 5_000_000;
+
+/**
+ * The longest array in a plain (YAML or JSON) value, found by an iterative walk that visits at most
+ * 5 000 000 nodes and each object once, so it ends on shared or cyclic references. It never throws.
+ * @returns {{ path: string, length: number } | null} `path` is dotted (`people.0.licenses`), '' for the root.
+ */
+export function longestList(value) {
+  let best = null;
+  try {
+    const seen = new Set();
+    const stack = [[value, '']];
+    let nodes = 0;
+    while (stack.length > 0 && nodes < LONGEST_LIST_NODE_LIMIT) {
+      const [v, p] = stack.pop();
+      nodes += 1;
+      if (v === null || typeof v !== 'object' || seen.has(v)) continue;
+      seen.add(v);
+      const child = (k) => (p === '' ? String(k) : `${p}.${k}`);
+      if (Array.isArray(v)) {
+        if (best === null || v.length > best.length) best = { path: p, length: v.length };
+        for (let i = v.length - 1; i >= 0; i -= 1) stack.push([v[i], child(i)]);
+      } else {
+        const keys = Object.keys(v);
+        for (let i = keys.length - 1; i >= 0; i -= 1) stack.push([v[keys[i]], child(keys[i])]);
+      }
+    }
+  } catch {
+    // A hint only: keep what was found so far.
+  }
+  return best;
+}
+
+/**
+ * Bounded `safeParse` of `value` by `schema` (J4-3). zod 4 spreads the issues of one array element into a
+ * function call, so a document with too many errors under one element overflows V8's stack. That one
+ * case, a `RangeError` whose message is V8's stack-overflow text, becomes a failure with exactly one
+ * issue at the document root naming the longest list; it is never a success. Every other error, any
+ * other `RangeError` included, is rethrown unchanged and stays an engine error.
+ */
+export function safeParseBounded(schema, value) {
+  try {
+    return schema.safeParse(value);
+  } catch (e) {
+    if (!(e instanceof RangeError && STACK_OVERFLOW_RE.test(e.message))) throw e;
+    const where = longestList(value);
+    const hint = where ? `; the longest list is ${where.path || '(root)'} with ${where.length} items. Fix that list first` : '';
+    return { success: false, error: { issues: [{ code: 'custom', path: [], message: `Too many schema errors to list; validation stopped${hint}` }] } };
+  }
+}

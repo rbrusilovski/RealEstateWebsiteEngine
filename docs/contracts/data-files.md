@@ -90,7 +90,9 @@ are parse errors with their position (J1-27); in site files they are `CONTENT-SC
 `BRIEF-SCHEMA`); duplicates of a rule id
 or `meta.id` are `DATA-DUPLICATE-ID`; an unknown key, wherever it sits (even under `applies_to` or a
 source, and in knowledge frontmatter), is `DATA-SCHEMA`, never one of the provenance ids above (J2-8);
-everything else is `DATA-SCHEMA`.
+everything else is `DATA-SCHEMA`. If a document has too many schema errors to list, validation stops and the file gets one schema blocker at
+its root naming its longest list (for `suppressions.yaml`, the usual malformed-file engine error naming the
+file).
 
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
 registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).

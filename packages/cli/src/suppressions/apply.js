@@ -1,6 +1,6 @@
 // Suppressions (plan 6.5, C8): load suppressions.yaml, validate entries, mark matching findings.
 import fs from 'node:fs';
-import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues } from '@website-engine/schema';
+import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues, safeParseBounded } from '@website-engine/schema';
 import { parseYamlText, SITE_YAML } from '../io/yaml.js';
 import { readTextCapped, MAX_TEXT_BYTES } from '../io/walk.js';
 import { isWithin } from '../util/paths.js';
@@ -56,7 +56,7 @@ export function loadSuppressions(file, { realRoot } = {}) {
     const e = y.errors[0];
     throw new EngineError(`suppressions.yaml is not valid YAML (line ${e.line ?? '?'}): ${yamlMessage(e.message)}`);
   }
-  const r = schemas.file.safeParse(y.value);
+  const r = safeParseBounded(schemas.file, y.value);
   if (!r.success) {
     const iss = flattenIssues(r.error.issues)[0];
     throw new EngineError(`suppressions.yaml is malformed: ${iss.path.join('.') || '(root)'}: ${iss.message}`);
@@ -97,7 +97,7 @@ export function applySuppressions(findings, supp, { rules, brief, now, makeSiteF
       return { file: SUPPRESSIONS_FILE, line, column, field: toPointer(['suppressions', i, ...p]) };
     };
     const invalid = (message, p) => out.push(makeSiteFinding('SUPPRESSION-INVALID', { message: `Suppression ${i + 1}: ${message}; entry ignored`, location: at(p), key: `invalid:${i}` }));
-    const r = schemas.entry.safeParse(raw);
+    const r = safeParseBounded(schemas.entry, raw);
     if (!r.success) {
       const iss = flattenIssues(r.error.issues)[0];
       invalid(`${iss.path.join('.') || 'entry'}: ${iss.message}`, iss.path);

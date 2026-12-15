@@ -1,5 +1,5 @@
 // Data file envelope and per-kind file schemas (plan 5.8, C2).
-import { kebab, isoDate, nonEmpty } from '../primitives.js';
+import { kebab, isoDate, nonEmpty, safeParseBounded } from '../primitives.js';
 import { DATA_KINDS, DATA_KIND_NAMES } from './kinds.js';
 import { CONFIDENCES, DOMAINS } from './rule.js';
 
@@ -33,7 +33,7 @@ export function createDataFileSchemas(z, { source, rule }) {
   function parseDataFile(value) {
     const kind = value && typeof value === 'object' ? value.meta?.kind : undefined;
     const schema = Object.hasOwn(byKind, kind ?? '') ? byKind[kind] : dataFile;
-    return schema.safeParse(value);
+    return safeParseBounded(schema, value);
   }
   return { meta, byKind, dataFile, parseDataFile };
 }

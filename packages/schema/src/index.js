@@ -5,7 +5,7 @@ export { z };
 export { SCHEMA_VERSION, ENGINE_VERSION } from './version.js';
 export { SITE_LAYOUT, COLLECTIONS, SITE_FILES, SITE_ENTRY_ID } from './layout.js';
 export {
-  TODO_RE, isTodo, flattenIssues, issuePath, normalizePhone, STATE_CODES, SEGMENTS, PROFILE_PLATFORMS, SLUG_RE, CHECK_ID_RE, RULE_ID_RE,
+  TODO_RE, isTodo, flattenIssues, safeParseBounded, longestList, issuePath, normalizePhone, STATE_CODES, SEGMENTS, PROFILE_PLATFORMS, SLUG_RE, CHECK_ID_RE, RULE_ID_RE,
 } from './primitives.js';
 export { createContentSchemas } from './content/index.js';
 export { createIntakeSchema } from './intake.js';

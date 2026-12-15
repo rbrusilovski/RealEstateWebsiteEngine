@@ -138,3 +138,11 @@ test('J4-2: both contracts state how targets match a bucket overflow, the findin
   const fr = read('docs', 'contracts', 'findings-and-reports.md').replace(/\s+/g, ' ');
   assert.ok(fr.includes("a `finding` target (or an acknowledgment by id) matches an overflow only by naming the overflow's own id"));
 });
+
+test('J4-3: findings-and-reports.md and data-files.md state the too-many-schema-errors rule', () => {
+  const s = 'If a document has too many schema errors to list, validation stops and the file gets one schema blocker at its root naming its longest list (for `suppressions.yaml`, the usual malformed-file engine error naming the file).';
+  const fr = read('docs', 'contracts', 'findings-and-reports.md').replace(/\s+/g, ' ');
+  assert.ok(fr.includes(s));
+  assert.ok(fr.includes('A large number of findings never crashes the CLI.'));
+  assert.ok(read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ').includes(s));
+});

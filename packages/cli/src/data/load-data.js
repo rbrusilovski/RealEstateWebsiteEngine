@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  createDataSchemas, checkRulePolicy, checkMetaPolicy, checkKnowledgePolicy, ruleIdForIssuePath, refFile, flattenIssues, issuePath,
+  createDataSchemas, checkRulePolicy, checkMetaPolicy, checkKnowledgePolicy, ruleIdForIssuePath, refFile, flattenIssues, issuePath, safeParseBounded,
 } from '@website-engine/schema';
 import { parseYamlText } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
@@ -167,7 +167,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
         continue;
       }
       const value = fm.yaml.value;
-      const r = schemas.knowledgeFrontmatter.safeParse(value);
+      const r = safeParseBounded(schemas.knowledgeFrontmatter, value);
       if (!r.success) {
         const seen = new Set();
         for (const iss of flattenIssues(r.error.issues)) {
@@ -225,7 +225,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
       }
     });
 
-    const metaOk = schemas.meta.safeParse(rawMeta);
+    const metaOk = safeParseBounded(schemas.meta, rawMeta);
     if (metaOk.success) {
       const m = metaOk.data;
       const rel = where(abs);
@@ -233,7 +233,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
       files.push({ path: rel.file, root: rel.root, meta: m, body, abs, locate: y.locate });
       versions[m.id] = m.version;
       rawRules.forEach((rule, i) => {
-        const pr = schemas.rule.safeParse(rule);
+        const pr = safeParseBounded(schemas.rule, rule);
         if (pr.success) rules.push({ rule: effectiveRule(pr.data, m, rel.file), abs, locate: y.locate, index: i });
       });
     }
