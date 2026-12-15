@@ -28,8 +28,9 @@ test('intake validate runs plugins registered for intake-validate', async () => 
     const r = await main(['intake', 'validate', 'test/fixtures/clients/harbor-solo-tx/intake.yaml', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, intakePlugin, contentPlugin] });
     assert.equal(r.exitCode, 0);
     const rep = JSON.parse(r.stdout);
-    // Step 3.2: compliance.team-name (a default plugin) also runs in intake validate.
-    assert.deepEqual(rep.checks.map((c) => c.id), ['compliance.team-name', 'fake.intake']);
+    // Step 3.2: compliance.team-name (a default plugin) also runs in intake validate; Step 3.3 adds
+    // compliance.state-support (harbor is TX, a supported state, so it reports nothing).
+    assert.deepEqual(rep.checks.map((c) => c.id), ['compliance.team-name', 'compliance.state-support', 'fake.intake']);
     assert.deepEqual(rep.findings.map((f) => [f.rule, f.message]), [['FAKE-INTAKE', 'intake for Maren Okafor, Port Alder Homes']]);
   });
 });

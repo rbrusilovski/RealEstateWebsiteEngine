@@ -12,6 +12,14 @@
 - Fix lines of `CONTENT-SCHEMA`, `INTAKE-SCHEMA`, `BRIEF-SCHEMA`, `DATA-SCHEMA` and `KNOWLEDGE-FRONTMATTER`
   say what to do when validation stopped on too many schema errors ("if validation stopped, find the list
   with very many invalid items"); core-rules version 6.
+- Unsupported states and segments (Step 3.3): the plugin `compliance.state-support` reports
+  `INTAKE-STATE-UNSUPPORTED` (confirm) for a license state with no supported state profile, with
+  `STATE-MANUAL-REVIEW` (warn) quoting the federal-only profile's operator warning, and
+  `INTAKE-SEGMENT-UNSUPPORTED` (confirm) for the property_manager, investor, mortgage and
+  appraiser_inspector segments, in `intake validate` and `check --site` (new core rules; core-rules
+  version 7). `intake validate` applies `intake.yaml` `acknowledgments` to confirm findings (same matcher
+  and `ACK-UNUSED` as `check`); `content validate` applies `site.yaml` `compliance.acknowledged` (no
+  `ACK-UNUSED` there); `check --site` still applies only `site.yaml` acknowledgments.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
@@ -20,7 +28,7 @@
 - `@website-engine/schema`: Zod factories (injectable `z` and `image`) for site content (8
   collections), intake, brief, suppressions and rule data files; `TODO:` convention; schema version 1.
 - Rule data format with provenance (`meta`, `sources`, evidence refs) and `data/engine/core-rules.yaml`
-  (43 engine rules as of core-rules version 6: the 42 of this foundation, including `CONTENT-FILE-TOO-LARGE` from the round-1 fixes and `REPORT-TRUNCATED` from the round-3 fixes, plus `MLS-PROFILE-UNKNOWN` from Phase 2).
+  (46 engine rules as of core-rules version 7: the 42 of this foundation, including `CONTENT-FILE-TOO-LARGE` from the round-1 fixes and `REPORT-TRUNCATED` from the round-3 fixes, plus `MLS-PROFILE-UNKNOWN`, `INTAKE-STATE-UNSUPPORTED`, `INTAKE-SEGMENT-UNSUPPORTED` and `STATE-MANUAL-REVIEW` from Phase 2).
 - `re-engine` CLI: `data validate`, `data stale`, `intake validate`, `brief validate`,
   `content validate`, `check`, `help`; Markdown and JSON reports with stable finding ids.
 - Check runner with a plugin registry, core HTML checks (`core.html-basics`), site and release gates

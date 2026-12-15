@@ -10,7 +10,8 @@ import { now as clockNow } from './util/clock.js';
 import { loadCoreRules, loadData, loadEngineData, defaultDataPaths, discover } from './data/load-data.js';
 import { staleItems, DEFAULT_STALE_DAYS } from './data/stale.js';
 import { buildReport } from './model/report.js';
-import { makeFinding } from './model/finding.js';
+import { makeFinding, finalizeFindings } from './model/finding.js';
+import { applyAcknowledgments, INTAKE_ACK_PATH, SITE_ACK_PATH } from './acknowledgments/apply.js';
 import { findingSink, loadSite, loadSiteDoc, reportIssues } from './site/load-site.js';
 import { documentTodos } from './site/todo.js';
 import { docsNamingMlsProfile, reportUnknownMlsProfiles } from './site/mls-profile.js';
@@ -198,11 +199,31 @@ function prepareValidate(opts, key, what, kind) {
   return { root, now, cwd, rules, abs };
 }
 
+/** `findings` already include the plugins' findings (acknowledgments are applied to both). */
 function validateReport({ kind, now, rules, abs, findings, plugins }) {
   return result(buildReport({
-    kind, now, inputs: { files: [abs] }, options: {}, findings: findings.concat(plugins?.findings ?? []),
+    kind, now, inputs: { files: [abs] }, options: {}, findings,
     checks: plugins?.checks, errors: plugins?.errors, rulesToConfirm: plugins?.rulesToConfirm, rules,
   }));
+}
+
+/**
+ * Step 3.3: apply a validated document's acknowledgments to the run's confirm findings (final ids first,
+ * as in `check`, so `RULE#h-2` can be targeted). `rules` is the full registry the plugins ran with; when
+ * no plugin loaded engine data but the document acknowledges something, engine data is loaded here so an
+ * acknowledgment of a compliance rule is judged against the real rule.
+ * @returns {any[]} the findings, finalized, plus any ACK-UNUSED findings
+ */
+function acknowledge(findings, { doc, path: ackPath, root, run, rules, reportUnused }) {
+  const final = finalizeFindings(findings);
+  let acks = doc?.data;
+  for (const k of ackPath) acks = acks?.[k];
+  if (!Array.isArray(acks) || acks.length === 0) return final;
+  const registry = rules ?? loadEngineData(run.root, { now: run.now, cwd: run.cwd }).rules;
+  const makeSiteFinding = (ruleId, f) => makeFinding(run.rules.get(ruleId), { ...f, location: { root, ...f.location } });
+  const unused = applyAcknowledgments(final, { entry: doc, rules: registry, makeSiteFinding, path: ackPath, reportUnused });
+  for (const f of unused) final.push(f);
+  return final;
 }
 
 /**
@@ -220,12 +241,18 @@ export async function intakeValidate(opts = {}) {
   if (doc.raw !== undefined) reportTodoDrafts(add, doc);
   checkMlsProfiles(add, [doc], run);
   // C12: plugins registered for intake-validate run when the intake parsed and validated.
-  const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw }) : null;
+  // Step 3.3: `locate` lets a plugin point at a line of the intake.
+  const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw, locate: doc.locate }) : null;
   const extra = await runValidatePlugins({
     engineRoot: run.root, now: run.now, command: 'intake-validate', inputs: { intake },
     plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser,
   });
-  return validateReport({ kind: 'intake-validate', ...run, findings, plugins: extra });
+  // Step 3.3: intake.yaml `acknowledgments` mark matching confirm findings (same matcher and ACK-UNUSED as
+  // `check`); an intake that did not validate has no acknowledgments to apply.
+  const all = acknowledge(findings.concat(extra.findings), {
+    doc: doc.data ? doc : null, path: INTAKE_ACK_PATH, root: 'input', run, rules: extra.rules, reportUnused: true,
+  });
+  return validateReport({ kind: 'intake-validate', ...run, findings: all, plugins: extra });
 }
 
 /**
@@ -264,7 +291,12 @@ export async function contentValidate(opts = {}) {
     engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site },
     plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser,
   });
-  return validateReport({ kind: 'content-validate', ...run, findings: site.issues.concat(findings), plugins: extra });
+  // Step 3.3: site.yaml `compliance.acknowledged` marks matching confirm findings, so a flag the broker
+  // acknowledged stops failing `content validate`; ACK-UNUSED is left to `check`, which sees every finding.
+  const all = acknowledge(site.issues.concat(findings, extra.findings), {
+    doc: site.entries.get('site')?.[0] ?? null, path: SITE_ACK_PATH, root: 'site', run, rules: extra.rules, reportUnused: false,
+  });
+  return validateReport({ kind: 'content-validate', ...run, findings: all, plugins: extra });
 }
 
 // ---------------------------------------------------------------------------------------------------------

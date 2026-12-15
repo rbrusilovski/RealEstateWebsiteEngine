@@ -8,9 +8,9 @@ the workspace bin is linked). Node 22 (`>=22.23.4`). The command registry
 |---|---|---|
 | `data validate` | `re-engine data validate [paths...] [--format md\|json] [--out-dir DIR]` | 0 clean; 1 any blocker; 2 path missing or engine core rules unloadable |
 | `data stale` | `re-engine data stale [paths...] [--days N] [--format ...] [--out-dir ...]` | 0 (DATA-STALE is a warning); 1 when files are invalid; 2 path missing or bad `--days` |
-| `intake validate` | `re-engine intake validate <file> [--format ...] [--out-dir ...]` | 0 (TODOs warn); 1 INTAKE-SCHEMA or MLS-PROFILE-UNKNOWN; 2 file missing, or engine data invalid when `mls.profile` is set |
+| `intake validate` | `re-engine intake validate <file> [--format ...] [--out-dir ...]` | 0 (TODOs warn; acknowledged confirm findings pass); 1 INTAKE-SCHEMA, MLS-PROFILE-UNKNOWN, a compliance blocker (team name) or an unacknowledged confirm (INTAKE-STATE-UNSUPPORTED, INTAKE-SEGMENT-UNSUPPORTED; acknowledged in the intake's `acknowledgments`); 2 file missing, or engine data invalid |
 | `brief validate` | `re-engine brief validate <file> [--format ...] [--out-dir ...]` | 0 (unapproved and TODOs warn); 1 BRIEF-SCHEMA; 2 file missing |
-| `content validate` | `re-engine content validate <site-dir> [--format ...] [--out-dir ...]` | 0 (drafts with TODOs); 1 on blockers (schema, layout-site-missing, refs, images, path escape, unknown `mls.profile`); 2 directory missing, or engine data invalid when `mls.profile` is set |
+| `content validate` | `re-engine content validate <site-dir> [--format ...] [--out-dir ...]` | 0 (drafts with TODOs; confirm findings acknowledged in `site.yaml` pass); 1 on blockers (schema, layout-site-missing, refs, images, path escape, unknown `mls.profile`, compliance blockers) or an unacknowledged confirm; 2 directory missing, or engine data invalid |
 | `check` | `re-engine check <dist> [--site DIR] [--only LIST] [--release] [--no-browser] [--format md\|json] [--out-dir DIR]` | 0 pass; 1 open blocker or unacknowledged confirm; 2 usage/runtime error, crashed check, browser unavailable |
 | `help` | `re-engine help [command]`, `re-engine --help`, `re-engine <command> --help`, `re-engine --version` | 0; unknown command or flag: message and usage on stderr, 2 |
 

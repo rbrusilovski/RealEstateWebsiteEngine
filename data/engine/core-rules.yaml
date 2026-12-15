@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 6
+  version: 7
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -529,7 +529,7 @@ rules:
     non_suppressible: true
     fix: "Remove the suppression if it is no longer needed."
   - id: ACK-UNUSED
-    description: "An acknowledgment in site.yaml matched no confirm finding."
+    description: "An acknowledgment (site.yaml compliance.acknowledged in check, intake.yaml acknowledgments in intake validate) matched no confirm finding, or names a rule that is unknown or not a confirm rule."
     category: engine
     check: engine.acknowledgments
     severity: info
@@ -540,3 +540,42 @@ rules:
     last_verified: 2026-12-15
     non_suppressible: true
     fix: "Remove the acknowledgment or correct its rule and target."
+  - id: INTAKE-STATE-UNSUPPORTED
+    description: "A license state has no supported state compliance profile in data/compliance/states/ (only CA, TX, FL, NY and WA are supported), so the engine checks only federal and national rules for it; the build needs an explicit operator acknowledgment of a manual build and review."
+    category: engine
+    check: compliance.state-support
+    severity: confirm
+    sources:
+      - title: "Niche research: 4.2 engine requirements and 4.10 unsupported states"
+        ref: docs/research/niche.md
+        evidence_label: E
+      - title: "Roadmap: Phase 2 intake validate and section 4 deferred MUSTs"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "If the operator accepts a manual build and review for this state, acknowledge the rule in intake.yaml acknowledgments (intake validate) and in site.yaml compliance.acknowledged (check); otherwise do not build the site."
+  - id: INTAKE-SEGMENT-UNSUPPORTED
+    description: "The segment (property_manager, investor, mortgage or appraiser_inspector) is accepted by the schema but unsupported in v1: the engine has no page set or compliance rules for it, so the build needs an explicit operator acknowledgment of a manual build and review."
+    category: engine
+    check: compliance.state-support
+    severity: confirm
+    sources:
+      - title: "Roadmap: section 4 deferred MUSTs (N01 segments)"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "If the operator accepts a manual build and review for this segment, acknowledge the rule in intake.yaml acknowledgments (intake validate) and in site.yaml compliance.acknowledged (check); otherwise do not build the site."
+  - id: STATE-MANUAL-REVIEW
+    description: "A license state is unsupported, so the state's own advertising rules are not checked; the message quotes the operator warning of the federal-only profile (data/compliance/states/_unsupported.yaml). Reported on every run for such a state, also after INTAKE-STATE-UNSUPPORTED is acknowledged."
+    category: engine
+    check: compliance.state-support
+    severity: warn
+    sources:
+      - title: "Niche research: 4.2 engine requirements and 4.10 unsupported states"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Have the broker of record confirm the state's own advertising rules (license disclosures, team names, required notices) before launch."

@@ -201,16 +201,65 @@ deferred rules, `mls.profile`).
     confirm finding fails `content validate` (exit 1) until a copy's site.yaml acknowledges it (exit 0).
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Contracts updated (intake validate applies intake acknowledgments, content validate and check
+  - [x] Test passes (pass signal observed)
+  - [x] Contracts updated (intake validate applies intake acknowledgments, content validate and check
         apply site.yaml acknowledgments; `check-plugins.md` "Plugins in validate commands" no longer
         says none apply)
-  - [ ] FOLLOW-UPS item "intake validate applies intake.acknowledgments" marked done (step 3.3)
-  - [ ] No regressions: regression gate passes; Phase 1 A5c (harbor intake exits 0) still passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] FOLLOW-UPS item "intake validate applies intake.acknowledgments" marked done (step 3.3)
+  - [x] No regressions: regression gate passes; Phase 1 A5c (harbor intake exits 0) still passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/intake-validate.test.js`):
+    exit 0, `# tests 13 / # pass 13 / # fail 0` (4 Phase 1 cases + 9 new). Through `runCli`:
+    `willamette-solo-or/intake.yaml` exits 1 with one open `INTAKE-STATE-UNSUPPORTED` confirm at
+    `/license_states/0` (with line) and a `STATE-MANUAL-REVIEW` warn whose message is "OR: " + the
+    `_unsupported.yaml` operator warning; `intake-acknowledged.yaml` exits 0 with the confirm `acknowledged`
+    (acknowledgment by/role/date/note copied) and the warn still open; a harbor copy with segment `investor`
+    exits 1 with `INTAKE-SEGMENT-UNSUPPORTED` at `/segment`, 0 once acknowledged (property_manager, mortgage,
+    appraiser_inspector also held, brokerage not); acknowledgments for a rule that did not fire, a warn rule and
+    an unknown rule each give `ACK-UNUSED` (info) at `/acknowledgments/<n>` with a line. Fake plugins: an
+    intake-validate confirm plugin shows the matcher (finding-id target acknowledges one of two findings, a
+    `**/intake.yaml` glob both, a `**/brief.yaml` glob gives `ACK-UNUSED`); a content-validate confirm plugin
+    fails `content validate` (exit 1) until a copy's `site.yaml` acknowledges it (exit 0, no `ACK-UNUSED` for a
+    second, unmatched acknowledgment). `check html/minimal --site` on an OR copy exits 1 with the open confirm
+    even when its intake.yaml acknowledges it, and 0 once `site.yaml` `compliance.acknowledged` does (warn
+    stays). A schema-invalid intake gets no acknowledgment processing.
+  - Regression gate: `npm test` exit 0 (556 tests, 555 pass, 0 fail, 1 skipped: the pre-existing root-only
+    J1-19 skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data
+    validate` exit 0 (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS` (incl.
+    `PASS A5c:intake`, `PASS A6a:minimal`, `PASS A6e`); `npm run test:coverage` exit 0 (all files 99.68 lines /
+    96.21 branches / 98.82 functions; `state-support.js` 100 / 87.50 / 100). No `.claude-plugin/`, `.mcp.json`
+    or `packages/mcp` change, so `claude plugin validate .` was not required. No dependency added.
+  - Data: `data/engine/core-rules.yaml` version 6 -> 7, 43 -> 46 rules: `INTAKE-STATE-UNSUPPORTED`,
+    `INTAKE-SEGMENT-UNSUPPORTED` (confirm, category engine, check `compliance.state-support`, E refs to
+    niche §4.2/§4.10 and roadmap §4) and `STATE-MANUAL-REVIEW` (warn); `ACK-UNUSED`'s description now names
+    intake.yaml too.
+  - Files: `packages/cli/src/checks/compliance/{state-support.js,index.js}`,
+    `packages/cli/src/acknowledgments/apply.js` (ack list path and `reportUnused` options),
+    `packages/cli/src/api.js` (intake validate applies intake acknowledgments, content validate applies
+    site.yaml ones, both after final ids; intake passed to plugins gains `locate`),
+    `packages/cli/src/checks/runner.js` (`runValidatePlugins` returns the rule registry);
+    `test/fixtures/clients/willamette-solo-or/intake-acknowledged.yaml`; `packages/cli/test/intake-validate.test.js`.
+    Docs (Conventions): `docs/contracts/{intake-and-brief,suppressions-and-acks,check-plugins,cli}.md`
+    (`check-plugins.md` "Plugins in validate commands" now says acknowledgments apply), `CHANGELOG.md` (entry and
+    the J2-4 rule count, 46 rules as of version 7); `plan/FOLLOW-UPS.md`. `docs/architecture.md` states no rule
+    count, so nothing there changed (the count `test/repo/docs.test.js` J2-4 checks is in `CHANGELOG.md`).
+  - Existing tests updated only because the new plugin and rules now exist (none weakened):
+    `rules-registry.test.js` (plan rule table adds the three rules), `data-validate.test.js` (core-rules version
+    7 in the `--out-dir` case; the cross-check list names `compliance.state-support`), `check-plugins.test.js`
+    (default plugin list), `validate-plugins.test.js` (intake validate's checks list adds
+    `compliance.state-support`). No `expect.yaml` or golden changed; the Phase 1 docs test J1-4 is unchanged
+    (both contracts keep its sentence, now saying Step 3.3).
+- **Notes:** The plugin runs in `intake validate` and `check` (not `content validate`, as the deliverable
+  lists); with no required input it is `ran` with no findings in `check` without `--site`. Supported states
+  come from the loaded `state-profile` files (`supported: true`), not a hard-coded list; a root without the
+  `_unsupported` profile falls back to a fixed warning. When no plugin loaded engine data but a document has
+  acknowledgments, the API loads engine data so an acknowledgment of a compliance rule is judged against the
+  real rule. Two failed attempts: the first fake-plugin tests registered only one fake plugin while the temp
+  root held both fake rules (exit 2: rule without a producer), fixed by registering both; rewording the
+  intake-acknowledgments paragraph broke Phase 1 docs test J1-4, fixed by keeping its sentence in both
+  contracts rather than changing the test.
 
 ## Step 3.4: Identity and license-number checks
 - **Goal:** `check --site` verifies the brokerage identity on every page or homepage as the state

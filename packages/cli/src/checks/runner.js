@@ -290,16 +290,18 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
 }
 
 /**
- * Run plugins registered for a validate command (C12). No suppressions or acknowledgments.
- * @returns {Promise<{ findings: any[], checks: any[], errors: any[], rulesToConfirm: any[] }>}
+ * Run plugins registered for a validate command (C12). No suppressions; the caller applies acknowledgments
+ * (Phase 2 Step 3.3). `rules` is the full rule registry when engine data was loaded, else null.
+ * @returns {Promise<{ findings: any[], checks: any[], errors: any[], rulesToConfirm: any[], rules: any }>}
  */
 export async function runValidatePlugins({ engineRoot, now, command, inputs, plugins = defaultPlugins, getBrowser }) {
-  const empty = { findings: [], checks: [], errors: [], rulesToConfirm: [] };
+  const empty = { findings: [], checks: [], errors: [], rulesToConfirm: [], rules: null };
   // Engine data is only loaded when some plugin is registered for this command.
   if (!plugins.some((p) => (p.commands ?? ['check']).includes(command))) return empty;
   const { data, rules, registry, engine } = prepareEngine({ engineRoot, now, plugins });
   const selected = selectPlugins(registry.all(), { command, release: false })
     .filter((p) => p.inputs.every((i) => inputs[i]));
-  if (selected.length === 0) return empty;
-  return runPlugins({ plugins: selected, rules, data, engine, inputs, options: { release: false, only: [], now, browser: true, command }, getBrowser });
+  if (selected.length === 0) return { ...empty, rules };
+  const run = await runPlugins({ plugins: selected, rules, data, engine, inputs, options: { release: false, only: [], now, browser: true, command }, getBrowser });
+  return { ...run, rules };
 }

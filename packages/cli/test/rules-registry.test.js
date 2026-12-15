@@ -27,6 +27,9 @@ const PLAN_RULES = {
   'SUPPRESSION-UNUSED': ['info', false], 'ACK-UNUSED': ['info', false],
   'REPORT-TRUNCATED': ['warn', false], // J3-1
   'MLS-PROFILE-UNKNOWN': ['blocker', false], // Phase 2 Step 2.5
+  // Phase 2 Step 3.3 (A11): engine rules produced by compliance.state-support.
+  'INTAKE-STATE-UNSUPPORTED': ['confirm', false], 'INTAKE-SEGMENT-UNSUPPORTED': ['confirm', false],
+  'STATE-MANUAL-REVIEW': ['warn', false],
 };
 
 test('core-rules.yaml defines exactly the plan 6.6 rule ids with their severities', () => {

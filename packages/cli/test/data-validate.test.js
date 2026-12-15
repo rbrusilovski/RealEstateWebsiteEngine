@@ -142,7 +142,7 @@ test('--out-dir writes report.md and report.json', async () => {
     const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--out-dir', path.join(out, 'nested')]);
     assert.equal(r.exitCode, 0);
     assert.equal(fs.readFileSync(path.join(out, 'nested', 'report.md'), 'utf8'), r.stdout);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 6); // Phase 2 Steps 2.5 and 2.6 bumped core-rules to version 6
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 7); // Phase 2 Steps 2.5, 2.6 and 3.3 bumped core-rules to version 7
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -198,6 +198,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'core.site-gates', rules: ['CONTENT-TODO', 'NOPE-MISSING'] },
       // Step 3.2: the repo's compliance data needs its producer too.
       { id: 'compliance.team-name', rules: ['CA-TEAM-NAME', 'FL-TEAM-NAME', 'NY-TEAM-NAME', 'TX-TEAM-NAME', 'WA-TEAM-NAME'] },
+      // Step 3.3: the engine rules it produces live in core-rules.yaml.
+      { id: 'compliance.state-support', rules: ['INTAKE-STATE-UNSUPPORTED', 'INTAKE-SEGMENT-UNSUPPORTED', 'STATE-MANUAL-REVIEW'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);

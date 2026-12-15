@@ -27,7 +27,7 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | `options` | `{ release, only, now, command }` |
 | `dist` | `{ root, pages: Page[], files: DistFile[] }` or null. `Page = { file, urlPath, size, html, utf8, tree(), parseErrors() }` (parse5 tree with source locations, memoised). `DistFile = { file, ext, size, readText(), readBytes({ maxBytes }) }` for every regular file (C3). `readText()` is for text files (UTF-8) and has the loader's guarantees too: it throws an engine error naming the file when the file is no longer a regular file inside the dist root (for example a symbolic link swapped in after loading) or is larger than 5 MB (J2-13); binary files (images, fonts) are read with `readBytes()`, which returns a Buffer with the loader's guarantees (a regular file, never a symbolic link, real path inside the dist root) and throws an engine error naming the file when it is larger than `maxBytes` (default 50 MB) |
 | `site` | `SiteModel` or null: `{ root, config, entries: Map<collection, Entry[]>, intake, intakeDoc, brief, briefDoc, suppressionsFile, issues }`; `Entry = { id, collection, file, abs, raw, data, valid, body, bodyStartLine, locate(path) }` |
-| `intake` | `{ file, data, raw }` (intake-validate plugins) or null |
+| `intake` | `{ file, data, raw, locate(path) }` (intake-validate plugins; `locate` gives `{ line, column }` of a path in the intake, Step 3.3) or null |
 | `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` (honours `segments`, `states` and `exclude_states`) |
 | `data` | the DataSet, deep-frozen (C2): `{ files: [{ path, root, meta, body }], byId(metaId), byKind(kind), rules, issues }`. Plugins read data only through it; any mutation throws |
 | `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }`; `oldest` is the earliest date over every compliance file's `meta.last_verified` and each of its rules' effective `last_verified` (J3-3) |
@@ -98,7 +98,10 @@ getBrowser })` accept injected plugins and browser providers for tests.
 
 `intake validate` and `content validate` run, through `runValidatePlugins`, every registered plugin whose
 `commands` include `intake-validate` or `content-validate` and whose inputs are satisfied (`intake` is the
-validated intake; `site` is the loaded site model). No suppressions or acknowledgments apply there.
+validated intake; `site` is the loaded site model). No suppressions apply there. From Phase 2 Step 3.3
+acknowledgments do: `intake validate` applies the intake's `acknowledgments` to confirm findings (with
+`ACK-UNUSED`, as `check`), and `content validate` applies `site.yaml` `compliance.acknowledged` (without
+`ACK-UNUSED`, since only `check` sees every finding); see `docs/contracts/suppressions-and-acks.md`.
 Engine data is loaded only when such a plugin is registered: Phase 1 shipped none; from Phase 2 Step 3.2
 `compliance.team-name` is registered for both commands, so they always load engine data. Phase 2 uses this
 for intake compliance checks (team names, state support).
@@ -133,6 +136,20 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   commands, and its status is then `ran` with no findings) reports nothing. `checkTeamName({ state, name,
   surnames, rules })` returns the same verdict without a run (`ok` true, false, or null when the state
   has no team-name rule), for the Step 6.5 lookup tool.
+- `compliance.state-support` (`state-support.js`; inputs none, commands `intake-validate`, `check`; tags
+  compliance, state-support; rules `INTAKE-STATE-UNSUPPORTED` and `INTAKE-SEGMENT-UNSUPPORTED` (confirm)
+  and `STATE-MANUAL-REVIEW` (warn), engine rules in `data/engine/core-rules.yaml`, A11). It reads the
+  license states and segment of the intake (`intake validate`; `/license_states/<n>`, `/segment`, root
+  `input`) or of `site.yaml` (`check --site`; `/identity/license_states/<n>`, `/segment`, root `site`).
+  A state is supported when a loaded `state-profile` file has that `state.code` and `supported: true`
+  (CA, TX, FL, NY, WA); for every other state it reports `INTAKE-STATE-UNSUPPORTED` (`evidence: { state,
+  supported_states }`) and `STATE-MANUAL-REVIEW`, whose message quotes the `operator_warning` of the
+  `_unsupported` profile (`evidence: { state, profile }`). The warn is reported on every run for such a
+  state, also once the confirm is acknowledged (plugins run before acknowledgments are applied). A
+  segment in `UNSUPPORTED_SEGMENTS` (`property_manager`, `investor`, `mortgage`, `appraiser_inspector`;
+  roadmap §4) gives `INTAKE-SEGMENT-UNSUPPORTED` (`evidence: { segment, unsupported_segments }`).
+  `content validate` does not run it; `check` without `--site` reports nothing. `stateSupport(data)` and
+  `isStateSupported(state, data)` give the same answer without a run.
 
 ## Producers
 
