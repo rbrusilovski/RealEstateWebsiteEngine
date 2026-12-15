@@ -53,6 +53,10 @@ exit_code }`, `summary` (open findings per severity plus `suppressed` and `ackno
 `rules_to_confirm[]` (rules of plugins that ran whose confidence is `unverified` or `secondary`),
 `data_versions` (`meta.id` -> `version`), `errors[]` (`{ code, message }`, causes of exit 2).
 
+`report_version` policy: new optional keys and new `kind` values keep `report_version: 1`; removing or
+renaming keys (or changing the meaning or type of an existing key) bumps it, with a note in
+`CHANGELOG.md`. Consumers should ignore keys they do not know.
+
 ## Markdown
 
 ```

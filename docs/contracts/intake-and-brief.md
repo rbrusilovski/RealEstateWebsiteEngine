@@ -6,8 +6,8 @@ Schemas: `packages/schema/src/intake.js`, `packages/schema/src/brief.js`. JSON S
 ## intake.yaml
 
 Fields (* required): schema_version*, fixture, segment*, display_name*, brokerage* (licensed_name,
-license_number, phone, address, license), team (name, registered, registration_id; required for the team
-segment), people* (id, full_name, display_name, is_licensed, licenses, role_title, contact; unique ids;
+assumed_names, license_number, phone, address, website, supervising_broker), team (name, registered,
+registration_id; required for the team segment), people* (id, full_name, display_name, is_licensed, licenses, role_title, contact; unique ids;
 licensed people need a license), license_states*, is_realtor_member*, mls* (names, idx_vendor,
 display_rules_received), listing_mode*, texts_leads*, ccpa* (meets_thresholds,
 sells_or_shares_personal_info), markets*, contact*, site_url, raw_material* (interview, headshots,

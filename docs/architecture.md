@@ -11,7 +11,8 @@ website-engine/
   data/
     engine/core-rules.yaml        metadata for every rule the CLI emits (40 rules)
     schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
-    compliance/  quality/         (Phase 2) rule data
+    compliance/                   (Phase 2) compliance rule data
+    quality/                      (Phase 3) quality rule data
   knowledge/                      README only; knowledge files arrive in Phase 2
   packages/
     schema/                       @website-engine/schema: Zod factories for content, intake, brief,
@@ -19,18 +20,19 @@ website-engine/
     cli/                          @website-engine/cli: bin/re-engine.js, src/{commands,checks,data,dist,
                                   site,suppressions,acknowledgments,reporters,model,rules,io,util},
                                   schema/report.schema.json
-    lead-handler/                 (Phase 5)
+    lead-handler/                 (Phase 6)
   scripts/
     export-json-schemas.js        `npm run schemas:export` / `schemas:check`
     acceptance/phase-1.sh         Phase 1 acceptance commands
   test/
     setup/no-network.js           blocks non-loopback network in every test run
     helpers/                      CLI runner, fixture copy, temporary engine roots, Ajv
-    fixtures/                     clients/ (minimal, harbor-solo-tx), content-invalid/, data/, html/,
+    fixtures/                     clients/ (harbor-solo-tx), content-invalid/, data/, html/ (minimal, core/),
                                   knowledge/, suppressions/, tools/
     repo/                         repo-level tests (manifest, schemas, hygiene, dependencies, docs)
   docs/                           architecture.md, contracts/, decisions/ (ADR-0001..0004), research/
-  skills/  template/  examples/   (Phases 3-7)
+  template/                       (Phase 4)
+  skills/  examples/              (Phase 7)
   DEPENDENCIES.md  CHANGELOG.md  README.md  package.json (npm workspaces)
 ```
 

@@ -73,3 +73,26 @@ test('J1-4: contracts document producers, reserved fields and the authoritative 
     assert.ok(doc(f).includes('Phase 2 identity checks (team name, state identity elements) run on site content as well as on intake'), `${f}: identity check statement missing`);
   }
 });
+
+test('J1-9: architecture phases, fixture dirs, README --format sentence and report_version policy', () => {
+  const arch = read('docs', 'architecture.md');
+  assert.match(arch, /lead-handler\/\s+\(Phase 6\)/);
+  assert.match(arch, /quality\/\s+\(Phase 3\)/);
+  assert.match(arch, /compliance\/\s+\(Phase 2\)/);
+  assert.match(arch, /template\/\s+\(Phase 4\)/);
+  assert.match(arch, /skills\/\s+examples\/\s+\(Phase 7\)/);
+  assert.ok(!arch.includes('clients/ (minimal'), 'architecture.md lists a nonexistent clients/minimal');
+  assert.match(read('data', 'README.md'), /`quality\/` \(Phase 3\)/);
+  // README's --format sentence matches the commands that accept --format.
+  const readme = read('README.md');
+  const withFormat = COMMANDS.filter((c) => Object.hasOwn(c.options, 'format')).map((c) => c.name);
+  const without = COMMANDS.filter((c) => !Object.hasOwn(c.options, 'format')).map((c) => c.name);
+  assert.deepEqual(without, ['help']);
+  assert.ok(withFormat.length === COMMANDS.length - 1);
+  assert.ok(readme.includes('Every command except `help` takes `--format md|json` and `--out-dir DIR`.'));
+  assert.ok(!readme.includes('All commands take `--format'));
+  const intake = read('docs', 'contracts', 'intake-and-brief.md').replace(/\s+/g, ' ');
+  assert.ok(intake.includes('brokerage* (licensed_name, assumed_names, license_number, phone, address, website, supervising_broker)'));
+  const fr = read('docs', 'contracts', 'findings-and-reports.md').replace(/\s+/g, ' ');
+  assert.ok(fr.includes('`report_version` policy: new optional keys and new `kind` values keep `report_version: 1`; removing or renaming keys'));
+});

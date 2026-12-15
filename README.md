@@ -44,7 +44,7 @@ node packages/cli/bin/re-engine.js check test/fixtures/html/minimal --site test/
 | `re-engine check <dist> [--site DIR] [--only LIST] [--release] [--no-browser]` | Run checks on built HTML |
 | `re-engine help [command]` | Show help (`--help`, `--version` also work) |
 
-All commands take `--format md|json` and `--out-dir DIR`. Exit codes: 0 pass, 1 open blockers (or
+Every command except `help` takes `--format md|json` and `--out-dir DIR`. Exit codes: 0 pass, 1 open blockers (or
 unacknowledged confirms), 2 usage or runtime error. Details: `docs/contracts/cli.md`.
 
 ## Layout
