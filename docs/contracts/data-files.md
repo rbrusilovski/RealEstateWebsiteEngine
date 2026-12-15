@@ -11,7 +11,10 @@ engine's `data/schema/` is skipped, never another directory named `schema`. A sy
 walk (to a `.yaml`, `.yml` or `.md` file, or to a directory) is never read or followed: it is a `DATA-SCHEMA`
 blocker "Symbolic link; not read" located at the link, so a symlink in the engine's own data stops `check`
 (exit 2) instead of silently dropping its rules. An explicit file argument that is a link is still read (the
-operator's choice). An explicit path that yields no such file (a reported link counts as one) exits 2 with "no data or knowledge files under <path>", so a command never passes on nothing:
+operator's choice). A file that is not a regular file when it is read, or is larger than 5 MB, is a
+`DATA-SCHEMA` blocker too and is not parsed. These three file-level findings carry their own `fix` (replace
+the link with a regular file or pass the target explicitly; replace it with a regular file; split or shrink
+the file below 5 MB), not the rule's field-level fix (J3-2). An explicit path that yields no such file (a reported link counts as one) exits 2 with "no data or knowledge files under <path>", so a command never passes on nothing:
 
 ```yaml
 meta:

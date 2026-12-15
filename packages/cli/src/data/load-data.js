@@ -25,6 +25,13 @@ export function yamlMessage(message) {
 }
 const DATA_EXT = new Set(['.yaml', '.yml']);
 
+/** J3-2: specific fixes for the file-level DATA-SCHEMA findings (the rule's own fix names a field). */
+export const FILE_FIX = Object.freeze({
+  symlink: 'Replace the link with a regular file inside the directory, or pass the target as an explicit file argument',
+  'not-file': 'Replace it with a regular file',
+  oversize: 'Split the file or shrink it below 5 MB',
+});
+
 /**
  * Rule id of a (flattened) schema issue. An unknown key is always DATA-SCHEMA (J2-8): its path may
  * contain `sources`, `confidence` or the like (e.g. `applies_to.confidence`), which must not read as a
@@ -101,7 +108,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   const report = (ruleId, abs, message, extra = {}) => {
     const rule = meta.get(ruleId);
     if (!rule) throw new EngineError(`rule ${ruleId} is missing from the engine core rules`);
-    issues.push(makeFinding(rule, { message, location: { ...where(abs), ...extra.location }, evidence: extra.evidence, key: extra.key }));
+    issues.push(makeFinding(rule, { message, location: { ...where(abs), ...extra.location }, evidence: extra.evidence, key: extra.key, fix: extra.fix }));
   };
   const at = (locate, p) => {
     const { line, column } = locate(p);
@@ -129,14 +136,14 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   for (const { abs, symlink } of discover(paths, { engineRoot })) {
     // J2-5: a symbolic link found in a walked data or knowledge tree is a blocker, never read or followed.
     if (symlink) {
-      report('DATA-SCHEMA', abs, 'Symbolic link; not read (data and knowledge trees must hold regular files)', { location: { line: null }, key: 'read:symlink' });
+      report('DATA-SCHEMA', abs, 'Symbolic link; not read (data and knowledge trees must hold regular files)', { location: { line: null }, key: 'read:symlink', fix: FILE_FIX.symlink });
       continue;
     }
     // J1-13: every data and knowledge file is read through the 5 MB cap; an oversize file is not parsed.
     // An explicit file argument may be a symbolic link (followed: the operator's choice, J1-12).
     const read = readTextCapped(abs, { allowSymlink: true });
     if (!read.ok) {
-      report('DATA-SCHEMA', abs, read.reason === 'oversize' ? oversizeMessage(read.size) : 'Not a regular file; it was not read', { location: { line: null }, key: `read:${read.reason}` });
+      report('DATA-SCHEMA', abs, read.reason === 'oversize' ? oversizeMessage(read.size) : 'Not a regular file; it was not read', { location: { line: null }, key: `read:${read.reason}`, fix: FILE_FIX[read.reason] ?? FILE_FIX['not-file'] });
       continue;
     }
     const { text } = read;

@@ -105,7 +105,7 @@ test('--out-dir writes report.md and report.json', async () => {
     const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--out-dir', path.join(out, 'nested')]);
     assert.equal(r.exitCode, 0);
     assert.equal(fs.readFileSync(path.join(out, 'nested', 'report.md'), 'utf8'), r.stdout);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 2);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 3);
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -407,4 +407,51 @@ test('J2-8: unknown keys under applies_to (confidence, last_verified, verify_not
     assert.deepEqual(rules, ['DATA-SCHEMA'], 'one finding for the rule scope (C10), and it is DATA-SCHEMA');
     for (const id of PROVENANCE) assert.ok(!rules.includes(id), id);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('J3-2: file-level DATA-SCHEMA findings carry specific fixes; a future last_checked carries the DATA-SEVERITY-POLICY text', async () => {
+  const { mock } = await import('node:test');
+  const { MAX_TEXT_BYTES } = await import('../src/io/walk.js');
+  const meta = loadCoreRules(REPO_ROOT);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-data-'));
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
+  try {
+    const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+    fs.writeFileSync(path.join(other, 'target.yaml'), good);
+    fs.symlinkSync(path.join(other, 'target.yaml'), path.join(dir, 'linked.yaml'));
+    fs.writeFileSync(path.join(dir, 'big.yaml'), `${good}#${'x'.repeat(MAX_TEXT_BYTES)}\n`);
+    const swapped = path.join(dir, 'swapped.yaml');
+    fs.writeFileSync(swapped, good);
+    // `swapped.yaml` is replaced by a non-regular file between discovery and reading: the read sees a
+    // stat that is neither a file nor a directory (as for a FIFO), and the loader reports `read:not-file`.
+    const ds = loadData([dir], { engineRoot: REPO_ROOT, cwd: REPO_ROOT, now: new Date(ENV.RE_ENGINE_NOW), meta });
+    const realStat = fs.statSync;
+    let calls = 0;
+    const fakeStat = { isSymbolicLink: () => false, isFile: () => false, isDirectory: () => false, size: 0 };
+    const m = mock.method(fs, 'statSync', function stat(p, ...rest) {
+      if (p === swapped && (calls += 1) > 1) return fakeStat; // call 1: discovery (real); call 2: the read
+      return realStat.call(this, p, ...rest);
+    });
+    let ds2;
+    try {
+      ds2 = loadData([swapped], { engineRoot: REPO_ROOT, cwd: REPO_ROOT, now: new Date(ENV.RE_ENGINE_NOW), meta });
+    } finally { m.mock.restore(); }
+    const byFile = (d, name) => d.issues.find((f) => f.rule === 'DATA-SCHEMA' && f.location.file.endsWith(name));
+    assert.equal(byFile(ds, 'linked.yaml').fix, 'Replace the link with a regular file inside the directory, or pass the target as an explicit file argument');
+    assert.equal(byFile(ds, 'big.yaml').fix, 'Split the file or shrink it below 5 MB');
+    assert.equal(byFile(ds2, 'swapped.yaml').fix, 'Replace it with a regular file');
+    assert.match(byFile(ds2, 'swapped.yaml').message, /Not a regular file/);
+    assert.match(meta.get('DATA-SCHEMA').description, /a file found in a walked data or knowledge tree is a symbolic link, not a regular file, or larger than 5 MB/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+  const kn = await run(['data', 'validate', 'test/fixtures/knowledge/bad-future-last-checked.md', '--format', 'json']);
+  const f = JSON.parse(kn.stdout).findings.find((x) => x.rule === 'DATA-SEVERITY-POLICY');
+  assert.equal(f.location.field, '/last_checked');
+  assert.match(f.fix, /or correct a future date to the day the sources were checked\.$/);
+  const rule = meta.get('DATA-SEVERITY-POLICY');
+  assert.equal(f.fix, rule.fix);
+  assert.match(rule.description, /^A rule, meta envelope or knowledge note breaks the provenance policy/);
+  assert.match(rule.description, /a `last_verified`, `last_checked` or `sources\[\]\.retrieved` date in the future/);
 });

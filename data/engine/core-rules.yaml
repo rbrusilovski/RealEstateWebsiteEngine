@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -349,7 +349,7 @@ rules:
     non_suppressible: true
     fix: "Fix the YAML at the reported line."
   - id: DATA-SCHEMA
-    description: "A data file envelope, rule or knowledge frontmatter does not match its schema, or the file kind is unknown."
+    description: "A data file envelope, rule or knowledge frontmatter does not match its schema, or the file kind is unknown, or a file found in a walked data or knowledge tree is a symbolic link, not a regular file, or larger than 5 MB."
     category: data
     check: engine.data
     severity: blocker
@@ -409,7 +409,7 @@ rules:
     non_suppressible: true
     fix: "Set confidence to primary, secondary or unverified (engine only outside compliance)."
   - id: DATA-SEVERITY-POLICY
-    description: "A rule breaks the provenance policy: severity versus confidence, an E source or suppressible rule in compliance, a primary rule without a P source, or a last_verified date in the future."
+    description: "A rule, meta envelope or knowledge note breaks the provenance policy: severity versus confidence, an E source or suppressible rule in compliance, a primary rule without a P source, or a `last_verified`, `last_checked` or `sources[].retrieved` date in the future."
     category: data
     check: engine.data
     severity: blocker
@@ -419,7 +419,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Adjust severity, confidence or sources so they match the policy in docs/contracts/data-files.md."
+    fix: "Adjust severity, confidence or sources so they match the policy in docs/contracts/data-files.md, or correct a future date to the day the sources were checked."
   - id: DATA-DUPLICATE-ID
     description: "A rule id or file meta.id appears more than once in the loaded data."
     category: data
