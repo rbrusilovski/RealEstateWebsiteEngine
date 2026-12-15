@@ -209,6 +209,13 @@ ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narr
 trigger and its disclosures, an altered image and its label) use this test; computed-distance and
 prominence measures are Phase 3's.
 
+**Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
+scope is the widest block around its text that is narrower than the page (`PAGE_WIDE_BLOCKS`: `html`,
+`body`, `main`), so everything adjacent to the trigger is in it and nothing else; every required disclosure
+must appear in that scope's visible text. A trigger in text directly inside `body` or `main` has only its
+own run of text. Hidden text never discloses. Put a payment or rate example and its disclosures in one
+`section`, `article`, `aside`, `figure` or `div`.
+
 ## Helper API
 
 `packages/cli/src/checks/compliance/markup.js` (pure functions over a `Page` from the dist loader, or
@@ -216,7 +223,7 @@ prominence measures are Phase 3's.
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
 `data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
 `locationOf` (start-tag line and column for findings). Constants: `PAGE_KIND_VALUES`, `CONTACT_KINDS`,
-`IDENTITY_PARTS`, `BLOCK_ELEMENTS`. No rule logic lives here; plugins hold the rules.
+`IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`. No rule logic lives here; plugins hold the rules.
 
 ## Which phase renders each mark
 

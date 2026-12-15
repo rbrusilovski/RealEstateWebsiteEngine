@@ -1,0 +1,9 @@
+# The Texas good page set for harbor-solo-tx plus two mortgage examples on the homepage (Phase 2 Step 4.3).
+# The first section states a payment amount ("a payment of $1,850"), a Regulation Z trigger term, with no
+# down payment, repayment terms or APR in its block: REGZ-TRIGGER (blocker). The second states every trigger
+# term with all the disclosures (down payment, 360 payments of $2,388, "APR", fixed and will not increase) in
+# its block, and gives no finding. The run exits 1 with only REGZ-TRIGGER.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - REGZ-TRIGGER

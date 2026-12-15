@@ -86,7 +86,7 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
     assert.equal(seen.core, 'Engine core rules');
     // Step 4.1: temp engine roots copy data/compliance/, whose federal.yaml is a `rules` file; Step 4.2 adds
     // nar-code.yaml and realtor-marks.yaml, also `rules` files.
-    assert.deepEqual(seen.kinds, ['core-rules', 'fake-rules', 'federal', 'nar-code', 'realtor-marks']);
+    assert.deepEqual(seen.kinds, ['core-rules', 'fake-rules', 'federal', 'nar-code', 'realtor-marks', 'reg-z-triggers']);
     const ids1 = one.findings.filter((f) => f.rule === 'FAKE-KEYED').map((f) => f.id);
     const ids2 = two.findings.filter((f) => f.rule === 'FAKE-KEYED').map((f) => f.id);
     assert.equal(new Set(ids1).size, 2);
@@ -115,7 +115,7 @@ test('site plugin skipped without --site: status skipped + CHECK-SKIPPED', async
 });
 
 test('default plugins are html-basics and site-gates, then the compliance plugins (Phase 2)', () => {
-  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor']);
+  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z']);
 });
 
 test('J1-3: check enforces the producer cross-check (rule with no registered producer -> exit 2)', async () => {

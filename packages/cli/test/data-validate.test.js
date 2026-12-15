@@ -209,6 +209,9 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.fair-housing', rules: ['FH-DEMOGRAPHICS-RATINGS', 'FH-DISABILITY', 'FH-EXCLUSIVITY', 'FH-FAMILIAL-STATUS', 'FH-OCCUPANTS', 'FH-RACE-NATIONAL-ORIGIN', 'FH-RELIGION', 'FH-SAFETY-CODE-WORDS', 'FH-SEX-ORIENTATION-GENDER', 'FH-SOURCE-OF-INCOME'] },
       // Step 4.2: the REALTOR® marks and NAR Article 12 rules.
       { id: 'compliance.realtor', rules: ['NAR-12-5', 'NAR-12-9', 'REALTOR-ADJACENT', 'REALTOR-BLOCK-R', 'REALTOR-CASE', 'REALTOR-DESCRIPTOR', 'REALTOR-FOOTNOTE', 'REALTOR-NON-MEMBER'] },
+      // Step 4.3: the "free" claims and Regulation Z rules.
+      { id: 'compliance.free-claims', rules: ['NAR-12-1'] },
+      { id: 'compliance.reg-z', rules: ['REGZ-TRIGGER'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
@@ -234,7 +237,7 @@ test('DataSet: byId, byKind, rules registry, deep-frozen files', () => {
   assert.equal(ds.byId('core-rules').meta.kind, 'rules');
   // Step 4.1: data/compliance/federal.yaml is the second `rules` file; the term list is its own kind.
   // Step 4.2: nar-code.yaml and realtor-marks.yaml are `rules` files too.
-  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['core-rules', 'federal', 'nar-code', 'realtor-marks']);
+  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['core-rules', 'federal', 'nar-code', 'realtor-marks', 'reg-z-triggers']);
   assert.deepEqual(ds.byKind('term-list').map((f) => f.meta.id), ['fair-housing-terms']);
   assert.ok(ds.rules.has('HTML-LANG'));
   assert.equal(ds.byId('nope'), undefined);

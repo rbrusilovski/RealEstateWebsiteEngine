@@ -26,7 +26,7 @@ const paramsSchema = (z) => z.strictObject({
 });
 
 /** Case- and accent-folded text, apostrophes unified. Keeps a 1:1 index map when lengths agree. */
-const fold = (s) => String(s).normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[‘’ʼ]/g, "'");
+export const fold = (s) => String(s).normalize('NFKD').replace(/\p{M}+/gu, '').toLowerCase().replace(/[‘’ʼ]/g, "'");
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Space and hyphen runs inside a phrase match any run of white space or hyphens. */
 const SEP = '[\\s\\-\\u2010\\u2011\\u2013\\u2014]+';
@@ -72,7 +72,8 @@ export function termCategories(data) {
   throw new Error(`fair-housing term list "${FAIR_HOUSING_TERM_LIST}" is not loaded`);
 }
 
-function spans(re, text) {
+/** `[start, end)` of every match of a global pattern in a text. */
+export function spans(re, text) {
   const out = [];
   for (const m of text.matchAll(re)) out.push([m.index, m.index + m[0].length]);
   return out;
@@ -128,7 +129,8 @@ function groupMatches(matches) {
 }
 
 const MAX_EXCERPT = 160;
-function excerptAround(line, phrase) {
+/** A line trimmed to at most 160 characters around the phrase. */
+export function excerptAround(line, phrase) {
   const t = line.trim();
   if (t.length <= MAX_EXCERPT) return t;
   const i = Math.max(0, fold(t).indexOf(fold(phrase)) - 60);

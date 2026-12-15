@@ -166,7 +166,25 @@ which reads `site.yaml` `is_realtor_member`. Every rule has `applies_to.pages: [
 | `NAR-12-9` | blocker | `license_states_phrases`: phrases that introduce the states on unmarked pages (`licensed in`, ...) |
 | `NAR-12-11` | blocker | later-phase (`compliance.legal-pages`, Phase 6) |
 
-NAR 12-1 and 12-7 are added to `nar-code.yaml` by Steps 4.3 and 5.2 with their checks.
+Step 4.3 adds `NAR-12-1` to `nar-code.yaml` (version 2; check `compliance.free-claims`, every site; sources:
+the Article 12 page [P] and a secondary summary of the NAR settlement FAQs [S]); Step 5.2 adds 12-7.
+
+| Rule | Severity | Params |
+|---|---|---|
+| `NAR-12-1` | confirm | `phrases` ("free", "no cost to you", "seller pays" ...) and `guards` ("toll-free", "feel free", "carefree", "free of", "freeway" ...): phrase lists as in a term list |
+
+### Regulation Z trigger terms
+
+`data/compliance/reg-z-triggers.yaml` (kind `rules`, `meta.id: reg-z-triggers`, Phase 2 Step 4.3; source:
+CFPB, 12 CFR §1026.24 [P]) holds `REGZ-TRIGGER` (blocker, `applies_to.pages: [all]`, check
+`compliance.reg-z`). Its params are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
+percentage, `$#` a dollar amount):
+
+| Param | Meaning |
+|---|---|
+| `triggers.down_payment`, `triggers.term`, `triggers.payment`, `triggers.finance_charge` | the trigger terms of §1026.24(d)(1); the first three also show the down payment and the terms of repayment (a term and a payment) are disclosed |
+| `disclosures.apr` | the APR stated with that term ("6.875% APR", "annual percentage rate of 6.875%") |
+| `disclosures.rate_change` | whether the APR may increase ("may increase", "will not increase", "fixed rate", "adjustable" ...) |
 
 ## Source
 

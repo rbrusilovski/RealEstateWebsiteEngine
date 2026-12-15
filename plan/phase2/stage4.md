@@ -248,14 +248,65 @@ the guard tests pass.
     `NAR-12-1`; the full-terms example and the guards give no finding; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Split-line note: if this step is moved to Phase 3 under A13, the move is recorded in the decisions
+  - [x] Test passes (pass signal observed)
+  - [x] Split-line note: if this step is moved to Phase 3 under A13, the move is recorded in the decisions
         log and this step is marked `[!]` with the reason instead of being dropped
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-free-regz.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 33 / # pass 33 / # fail 0` (14 free/Reg Z cases + 19 fixture cases, incl. `ok - compliance fixture
+    free-to-buyers` and `ok - compliance fixture regz-payment-no-terms`); acceptance ends `ALL PASS`.
+    `regz-payment-no-terms` exits 1 with exactly `REGZ-TRIGGER` ("a payment of $1,850 a month" with no terms in
+    its `section`; the sibling `section` with 10% down, 360 monthly payments of $2,388, "6.875% APR", fixed and
+    "will not increase" gives no finding); `free-to-buyers` exits 1 with exactly `NAR-12-1` ("free
+    consultation", "free to buyers", "the seller pays", "no cost to you"; the guards "feel free", "toll-free",
+    "carefree", "freeway" give none). In the test: a payment example with full terms passes (also split over
+    child blocks of one `article`); "Free consultation" in a buyer-services `li` is one `NAR-12-1` confirm
+    (exit 1); a guard-only page exits 0; a trigger whose terms sit in a sibling block or a `hidden` element, or
+    directly in `main`, is flagged; prices, rents, HOA dues, "5% down from last year" and "for 20 years" are not
+    triggers; `tx-good`, `fl-good` and `html/minimal` give neither rule.
+  - Regression gate: `npm test` exit 0 (645 tests, 644 pass, 0 fail, 1 skipped: the pre-existing root-only J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate` exit 0
+    (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0 (all files
+    99.70 lines / 94.50 branches / 99.11 functions; `free-claims.js` 100 / 93.75 / 100; `reg-z.js` 100 / 94.06 /
+    100). No `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not
+    required. No dependency added.
+  - Data: `data/compliance/nar-code.yaml` version 2 gains `NAR-12-1` (confirm, primary; check
+    `compliance.free-claims`; `params.phrases` and `params.guards`; sources NAR's Article 12 page [P] and the
+    niche §4.7 settlement summary [S]); new `data/compliance/reg-z-triggers.yaml` (kind `rules`, version 1) with
+    `REGZ-TRIGGER` (blocker, primary, CFPB §1026.24 [P]; `params.triggers.{down_payment, term, payment,
+    finance_charge}` and `params.disclosures.{apr, rate_change}` as phrase templates).
+  - Files: `packages/cli/src/checks/compliance/{free-claims.js,reg-z.js,index.js}`; `fair-housing.js` now exports
+    `fold`, `spans` and `excerptAround` (reused, not duplicated); `markup.js` exports `PAGE_WIDE_BLOCKS`;
+    `packages/cli/test/compliance-free-regz.test.js`; `test/fixtures/html/compliance/{free-to-buyers,
+    regz-payment-no-terms}/` (the `tx-good` page set plus the copy). Docs (Conventions):
+    `docs/contracts/{compliance-markup,check-plugins,data-files}.md` (Reg Z block scope, both plugins, the data
+    tables), `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`.
+  - Existing tests updated only because the new plugins and data file exist (none weakened): `check-plugins.test.js`
+    (default plugin list; temp roots also hold `reg-z-triggers`); `validate-plugins.test.js` (both are check-only);
+    `data-validate.test.js` (cross-check names the two producers; `byKind('rules')` adds `reg-z-triggers`);
+    `compliance-realtor.test.js` (its "no 12-1 yet" assertion now checks that 12-1 exists with its producer, and
+    its all-[P]-NAR-sources loop skips `NAR-12-1`, whose own test checks its sources). No fixture `expect.yaml`
+    and no golden changed: no existing fixture holds a claim or a trigger.
+  - Split line: the step was done in Phase 2; nothing moved under A13.
+- **Notes:** Readings: (1) `NAR-12-1` is a confirm copy flag (A5) and is linted on every site, not only for
+  REALTOR® members: niche §4.7 makes "free to buyers" copy a settlement problem for any brokerage, and the
+  engine cannot know whether the firm is paid from any source. It flags "free" anywhere in visible text rather
+  than only next to a service word (flag-not-reject; guards keep the common harmless uses out). (2) Reg Z: the
+  niche names the four trigger terms and three disclosures but not their wording on a page, so the params are
+  phrase templates (the engine's reading, fail closed toward payment and rate examples: "payment of $1,850",
+  "30-year fixed", "5% down payment", "finance charge of $..."); generic prices, rents, HOA dues and bare "% down"
+  are not templates, to keep listing and market copy from blocking. "Terms of repayment" counts as disclosed when
+  the block states both a term and a payment amount; "whether it may increase" when it says the rate is fixed or
+  may increase. (3) Block scope follows the contract's adjacency: the widest block narrower than `html`, `body`
+  or `main`; text directly in `main` is its own scope. (4) Both plugins need no `--site` (federal rule; copy
+  lint), like `compliance.fair-housing`. A first test run expected exit 0 on bare temp pages; the TX homepage
+  rules (identity, required links) then failed on them, so the tests now add their snippets to the `tx-good` or
+  `fl-good` page set. Market commentary like "the 30-year fixed averaged 6.5%" on a blog post is a trigger under
+  these templates and would need its disclosures or rewording; a later step could limit the rule to ad pages.
 
 ## Step 4.4: EHO statement and SMS consent markup checks
 - **Goal:** `check --site` warns when the Equal Housing Opportunity statement is missing and blocks lead

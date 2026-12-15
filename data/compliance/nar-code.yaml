@@ -1,13 +1,14 @@
 # NAR Code of Ethics, Article 12 (Phase 2). Values come only from docs/research/niche.md §4.3 (Article 12 and
 # its Standards of Practice). The Code binds REALTOR® members, so the plugin compliance.realtor checks these
-# rules only when site.yaml says `is_realtor_member: true`. Step 4.2 adds 12-5, 12-9 and 12-11; Steps 4.3 and
-# 5.2 add 12-1 and 12-7 with their checks.
+# rules only when site.yaml says `is_realtor_member: true`. Step 4.2 adds 12-5, 12-9 and 12-11; Step 4.3 adds
+# 12-1, which the copy linter compliance.free-claims checks on every site (niche §4.7: the NAR settlement makes
+# "free to buyers" copy a problem for every brokerage); Step 5.2 adds 12-7 with its check.
 meta:
   id: nar-code
   title: NAR Code of Ethics, Article 12
   kind: rules
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -15,8 +16,56 @@ meta:
       url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
       evidence_label: P
       retrieved: 2026-12-15
-  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements) and NAR's Article 12 page; confirm every rule below."
+  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements), §4.7 (NAR settlement) and NAR's Article 12 page; confirm every rule below."
 rules:
+  - id: NAR-12-1
+    title: Services are not called free
+    description: "Copy must not call a buyer's or seller's real estate services free (\"free\", \"no cost to you\", \"seller pays\") unless the brokerage receives no compensation from any source (NAR Code of Ethics, Standard of Practice 12-1; after the NAR settlement, buyer-broker compensation is negotiated with the buyer)."
+    category: compliance
+    check: compliance.free-claims
+    applies_to:
+      pages: [all]
+    params:
+      # Whole words, case- and accent-insensitive; a space or hyphen in a phrase matches any run of them.
+      phrases:
+        - free
+        - for free
+        - free of charge
+        - no cost
+        - no-cost
+        - at no cost
+        - no cost to you
+        - no charge
+        - costs you nothing
+        - seller pays
+        - the seller pays
+        - seller-paid
+        - paid by the seller
+      # A match inside one of these is not a claim about services.
+      guards:
+        - toll-free
+        - feel free
+        - carefree
+        - free of
+        - freeway
+        - hands-free
+        - smoke-free
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-1"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-1"
+      - title: "eSEOspace, NAR settlement website changes (summary of NAR FAQs)"
+        url: https://eseospace.com/blog/nar-settlement-website-changes/
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-1: don't call services 'free' unless receiving no compensation from any source\"; engine requirement: \"MUST flag 'free' in relation to buyer or seller services (12-1)\". §4.7 [S]: \"linter flags 'free,' 'no cost to you,' 'seller pays' in service descriptions\" and \"MUST NOT generate 'our services are free to buyers'\". A copy linter: it flags, it never rejects (plan A5), so the severity is confirm. The engine cannot know whether the firm is paid from any source, so every claim is flagged for the client to confirm. Re-read SoP 12-1 and the NAR settlement FAQs."
+    non_suppressible: true
+    fix: "Describe what the service includes instead of what it costs (\"a consultation with no obligation\"), or confirm with your broker that the firm receives no compensation from any source for it; buyer-broker compensation is set out in the written buyer agreement."
   - id: NAR-12-5
     title: Firm name shown clearly
     description: "A REALTOR®'s advertising shows the name of the REALTOR®'s firm clearly (NAR Code of Ethics, Standard of Practice 12-5)."

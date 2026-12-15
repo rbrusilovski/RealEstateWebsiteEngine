@@ -23,7 +23,8 @@ export const BLOCK_ELEMENTS = Object.freeze(new Set([
   'tfoot', 'th', 'thead', 'tr', 'ul',
 ]));
 /** Blocks too wide to make two things adjacent (contract § Adjacency). */
-const PAGE_WIDE = new Set(['html', 'body', 'main']);
+export const PAGE_WIDE_BLOCKS = Object.freeze(new Set(['html', 'body', 'main']));
+const PAGE_WIDE = PAGE_WIDE_BLOCKS;
 
 // URL-path heuristics, first match wins (contract § Page kinds). The path is lower-cased first.
 const END = '(?:/(?:index\\.html?)?|\\.html?)?$';

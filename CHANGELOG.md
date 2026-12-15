@@ -61,6 +61,14 @@
   (blocker). Domains, e-mail addresses and association names ("National Association of REALTORS®") are not uses.
   `REALTOR-BLOCK-R-SIZE` (Phase 3) and `NAR-12-11` (Phase 6) are later-phase rules. New marks
   `data-re-realtor-footnote`, `data-re-block-r` and the `license-states` identity part are read as implemented.
+- "Free" claims and Regulation Z (Step 4.3): `nar-code.yaml` version 2 gains `NAR-12-1` (confirm), which the new
+  plugin `compliance.free-claims` reports for "free", "no cost to you", "seller pays" and similar phrases in the
+  visible text of built pages on every site, never the guards ("toll-free", "feel free", "carefree", "free
+  of", "freeway"). New `data/compliance/reg-z-triggers.yaml` with `REGZ-TRIGGER` (blocker, 12 CFR §1026.24(d)):
+  the new plugin `compliance.reg-z` blocks a page whose down-payment, term, payment or finance-charge example
+  lacks, in the same block, the down payment, the terms of repayment, the APR and whether it may increase.
+  Prices, rents, HOA dues and market moves are not trigger terms. `markup.js` exports `PAGE_WIDE_BLOCKS`;
+  `fair-housing.js` exports `fold`, `spans` and `excerptAround` for reuse.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

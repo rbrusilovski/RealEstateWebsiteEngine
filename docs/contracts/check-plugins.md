@@ -269,6 +269,29 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   `statesNamed(text, codes)`, `pageLicenseStates(page, codes, phrases)`, `blockRImages(page)` and
   `officialUploads(siteRoot, dir)` are exported. Block R size and isolation (`REALTOR-BLOCK-R-SIZE`) are a
   later-phase rule of `browser.prominence`; the 12-11 privacy statement (`NAR-12-11`) of `compliance.legal-pages`.
+- `compliance.free-claims` (`free-claims.js`, Step 4.3; no required input, command `check`; tags compliance,
+  nar; rule `NAR-12-1` in `data/compliance/nar-code.yaml`, confirm: a copy linter flags, plan A5). It lints
+  the visible text of every built page whose kind the rule covers, on every site (members and non-members:
+  the NAR settlement makes "free to buyers" copy a problem for any brokerage, niche §4.7) and without
+  `--site`. A claim is a match of one of `params.phrases` ("free", "no cost to you", "seller pays" ...;
+  whole words, case and accents folded, a space or hyphen matching any run of them, as `phrasePattern`) not
+  inside one of `params.guards` ("toll-free", "feel free", "carefree", "free of", "freeway" ...); a shorter
+  phrase inside a longer match is one claim ("no cost to you", "free of charge"). One finding per page and
+  phrase, located at the page with an excerpt of the first line, keyed by the phrase; `evidence: { term,
+  phrase, occurrences, page_kind }`. `lintFreeClaims(text, params)` is the pure matcher.
+- `compliance.reg-z` (`reg-z.js`, Step 4.3; no required input, command `check`; tags compliance, reg-z; rule
+  `REGZ-TRIGGER` in `data/compliance/reg-z-triggers.yaml`, blocker). It reads each page's runs of visible
+  text (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden
+  elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
+  `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
+  checked in its **ad scope** (`adScope(block)`: the widest block around it narrower than the page, so
+  exactly the text `adjacent()` reaches; a run directly in `body` or `main` is its own scope). The scope's
+  visible text must state the down payment (a `down_payment` template), the terms of repayment (a `term`
+  and a `payment` template), the APR (`params.disclosures.apr`, "6.875% APR", "annual percentage rate of
+  ...") and whether it may increase (`params.disclosures.rate_change`). One finding per scope with a missing
+  disclosure, located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
+  { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
+  `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
 
 ## Producers
 
