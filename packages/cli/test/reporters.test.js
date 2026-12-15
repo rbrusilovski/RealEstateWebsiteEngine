@@ -15,13 +15,15 @@ import { copyFixture, removeCopy } from '../../../test/helpers/fixture-copy.js';
 
 const GOLDEN = new URL('./golden/', import.meta.url);
 const now = new Date('2026-12-15T12:00:00.000Z');
+// J2-12: link, image and emphasis syntax in suppression and acknowledgment text.
+const MD_ATTACK = '[x](javascript:alert(1)) ![i](https://tracker.example/p.png) **b**';
 const rule = (id, severity) => ({ id, severity, category: 'seo', check: 'core.html-basics', confidence: 'engine', non_suppressible: false, fix: 'Keep a single h1 that names the page.', sources: [] });
 
 function sampleReport() {
   const blocker = makeFinding(rule('HTML-ONE-H1', 'blocker'), { message: 'Page has 2 <h1> elements; expected exactly 1.', location: { root: 'dist', file: 'about/index.html', page: '/about/', line: 12, column: 5, selector: 'h1', excerpt: '<h1>About <script>alert(1)</script>' }, evidence: { count: 2 } });
   const warn = makeFinding(rule('HTML-PARSE-ERROR', 'warn'), { message: 'Parse error duplicate-attribute | `code`\nnext line', location: { root: 'dist', file: 'index.html', page: '/', line: 3, column: 9 } });
-  const confirm = { ...makeFinding(rule('FIX-CONFIRM', 'confirm'), { message: 'Confirm the disclosure', location: { root: 'dist', file: 'index.html' } }), status: 'acknowledged', acknowledgment: { by: 'Op Name', role: 'broker', date: '2026-12-01', note: 'Broker confirmed.' } };
-  const supp = { ...makeFinding(rule('HTML-ONE-H1', 'blocker'), { message: 'Second h1 on listing', location: { root: 'dist', file: 'listings/a/index.html', page: '/listings/a/' } }), status: 'suppressed', suppression: { justification: 'Brief signature move repeats the street as a second heading.', brief_ref: 'signature_move', added_by: 'Op Name', date: '2026-12-15', expires: null } };
+  const confirm = { ...makeFinding(rule('FIX-CONFIRM', 'confirm'), { message: 'Confirm the disclosure', location: { root: 'dist', file: 'index.html' } }), status: 'acknowledged', acknowledgment: { by: `Op Name ${MD_ATTACK}`, role: 'broker', date: '2026-12-01', note: `Broker confirmed. ${MD_ATTACK}` } };
+  const supp = { ...makeFinding(rule('HTML-ONE-H1', 'blocker'), { message: 'Second h1 on listing', location: { root: 'dist', file: 'listings/a/index.html', page: '/listings/a/' } }), status: 'suppressed', suppression: { justification: `Brief signature move repeats the street as a second heading. ${MD_ATTACK}`, brief_ref: 'signature_move', added_by: `Op Name ${MD_ATTACK}`, date: '2026-12-15', expires: null } };
   const info = makeFinding(rule('CHECK-SKIPPED', 'info'), { message: 'core.site-gates skipped: no --site', location: { root: 'input' } });
   const conf = makeFinding(rule('NEEDS-OK', 'confirm'), { message: 'Open confirm', location: { root: 'site', file: 'content/site/site.yaml', field: 'nap.phone', line: 4 } });
   return buildReport({
@@ -41,6 +43,20 @@ function golden(name, actual) {
 
 test('markdown golden: full check report', () => {
   golden('check-full.md', renderMarkdown(sampleReport(), { display: { target: 'test/fixtures/html/minimal', site: 'site-dir' } }));
+});
+
+test('J2-12: suppression and acknowledgment text is escaped (no live link, image or emphasis)', () => {
+  const md = renderMarkdown(sampleReport(), { display: { target: 'dist', site: null } });
+  const lines = md.split('\n').filter((l) => /^ {2}(Suppressed:|Acknowledged by )/.test(l));
+  assert.equal(lines.length, 2);
+  for (const l of lines) {
+    assert.ok(l.includes('javascript:alert') && l.includes('tracker.example'), l);
+    for (const bad of ['](', '![', '**']) assert.ok(!l.includes(bad), `unescaped ${bad} in: ${l}`);
+  }
+  // each field is escaped: justification, added_by (Suppressed); by, note (Acknowledged)
+  const count = (l) => l.split('\\[x\\]\\(javascript:alert\\(1\\)\\)').length - 1;
+  assert.equal(count(lines.find((l) => l.startsWith('  Suppressed:'))), 2);
+  assert.equal(count(lines.find((l) => l.startsWith('  Acknowledged by'))), 2);
 });
 
 test('markdown golden: passing validate report', () => {

@@ -22,12 +22,12 @@ Result: ERROR (exit 2) — 1 blocker, 1 unacknowledged confirm, 1 warn, 1 info, 
 ## Acknowledged
 - `FIX-CONFIRM` index.html — Confirm the disclosure
   Fix: Keep a single h1 that names the page. · id `FIX-CONFIRM#6feb897d8b`
-  Acknowledged by Op Name (broker, 2026-12-01): Broker confirmed.
+  Acknowledged by Op Name \[x\]\(javascript:alert\(1\)\) \!\[i\]\(https://tracker.example/p.png\) \*\*b\*\* (broker, 2026-12-01): Broker confirmed. \[x\]\(javascript:alert\(1\)\) \!\[i\]\(https://tracker.example/p.png\) \*\*b\*\*
 
 ## Suppressed
 - `HTML-ONE-H1` listings/a/index.html (page /listings/a/) — Second h1 on listing
   Fix: Keep a single h1 that names the page. · id `HTML-ONE-H1#8add051e93`
-  Suppressed: Brief signature move repeats the street as a second heading. (brief_ref signature\_move, by Op Name, 2026-12-15)
+  Suppressed: Brief signature move repeats the street as a second heading. \[x\]\(javascript:alert\(1\)\) \!\[i\]\(https://tracker.example/p.png\) \*\*b\*\* (brief_ref signature\_move, by Op Name \[x\]\(javascript:alert\(1\)\) \!\[i\]\(https://tracker.example/p.png\) \*\*b\*\*, 2026-12-15)
 
 ## Rules to confirm
 - `NEEDS-OK` (secondary) — A secondary rule &lt;b&gt; Verify: Ask the broker.
