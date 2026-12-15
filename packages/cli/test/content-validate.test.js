@@ -245,3 +245,22 @@ test('J1-12 / SEC-9(b): a symlinked content entry -> CONTENT-PATH-ESCAPE from th
     assert.equal(f.message, 'content/people/x.md is a symbolic link; it was not read (content files and directories must be regular files inside the site)');
   }
 });
+
+test('J1-14: an unquoted "title: TODO: pick title" reports the file line, with no contradicting "at line" in the message', async () => {
+  const site = copyFixture(HARBOR);
+  try {
+    const f = path.join(site, 'content/posts/winter-market-notes.md');
+    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('title: Winter market notes for Port Alder', 'title: TODO: pick title'));
+    for (const format of ['json', 'md']) {
+      const r = await main(['content', 'validate', site, '--format', format], { env: ENV, cwd: REPO_ROOT });
+      assert.equal(r.exitCode, 1);
+      assert.doesNotMatch(r.stdout, /at line \d/);
+      if (format === 'json') {
+        const hit = JSON.parse(r.stdout).findings.find((x) => x.location.file === 'content/posts/winter-market-notes.md');
+        assert.equal(hit.rule, 'CONTENT-SCHEMA');
+        assert.equal(hit.location.line, 4, 'line 4 of the file (the title line)');
+        assert.match(hit.message, /^YAML error: Nested mappings are not allowed in compact mappings$/);
+      }
+    }
+  } finally { removeCopy(site); }
+});

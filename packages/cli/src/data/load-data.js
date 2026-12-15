@@ -15,9 +15,13 @@ import { createRuleRegistry, effectiveRule, ENGINE_PRODUCERS } from '../rules/re
 
 const schemas = createDataSchemas();
 
-/** First line of a yaml-library message without the trailing context excerpt. */
+/**
+ * First line of a yaml-library message without the trailing context excerpt and without the
+ * library's own ` at line N, column M` (J1-14: that position is relative to the YAML text, not the
+ * file; the finding location already holds the file position).
+ */
 export function yamlMessage(message) {
-  return String(message).split('\n')[0].replace(/:\s*$/, '');
+  return String(message).split('\n')[0].replace(/:\s*$/, '').replace(/ at line \d+, column \d+$/, '');
 }
 const DATA_EXT = new Set(['.yaml', '.yml']);
 
