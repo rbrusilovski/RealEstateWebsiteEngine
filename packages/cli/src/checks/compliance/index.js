@@ -9,8 +9,10 @@ import { fairHousing } from './fair-housing.js';
 import { realtor } from './realtor.js';
 import { freeClaims } from './free-claims.js';
 import { regZ } from './reg-z.js';
+import { eho } from './eho.js';
+import { consent } from './consent.js';
 
 /** @type {import('../../types.js').CheckPlugin[]} */
-const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ];
+const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ, eho, consent];
 
 export default compliance;

@@ -212,6 +212,9 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       // Step 4.3: the "free" claims and Regulation Z rules.
       { id: 'compliance.free-claims', rules: ['NAR-12-1'] },
       { id: 'compliance.reg-z', rules: ['REGZ-TRIGGER'] },
+      // Step 4.4: the EHO statement and the SMS consent markup rules.
+      { id: 'compliance.eho', rules: ['EHO-STATEMENT'] },
+      { id: 'compliance.consent', rules: ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
@@ -236,8 +239,8 @@ test('DataSet: byId, byKind, rules registry, deep-frozen files', () => {
   const ds = loadEngineData(REPO_ROOT);
   assert.equal(ds.byId('core-rules').meta.kind, 'rules');
   // Step 4.1: data/compliance/federal.yaml is the second `rules` file; the term list is its own kind.
-  // Step 4.2: nar-code.yaml and realtor-marks.yaml are `rules` files too.
-  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['core-rules', 'federal', 'nar-code', 'realtor-marks', 'reg-z-triggers']);
+  // Step 4.2: nar-code.yaml and realtor-marks.yaml are `rules` files too; Step 4.4: consent.yaml.
+  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['consent', 'core-rules', 'federal', 'nar-code', 'realtor-marks', 'reg-z-triggers']);
   assert.deepEqual(ds.byKind('term-list').map((f) => f.meta.id), ['fair-housing-terms']);
   assert.ok(ds.rules.has('HTML-LANG'));
   assert.equal(ds.byId('nope'), undefined);

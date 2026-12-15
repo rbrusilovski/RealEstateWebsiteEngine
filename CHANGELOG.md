@@ -69,6 +69,16 @@
   lacks, in the same block, the down payment, the terms of repayment, the APR and whether it may increase.
   Prices, rents, HOA dues and market moves are not trigger terms. `markup.js` exports `PAGE_WIDE_BLOCKS`;
   `fair-housing.js` exports `fold`, `spans` and `excerptAround` for reuse.
+- EHO statement and SMS consent (Step 4.4): `federal.yaml` version 2 gains `EHO-STATEMENT` (warn: recommended,
+  not federally mandated on websites since Part 109 was removed in 1996), which the new plugin `compliance.eho`
+  reports for each built page without the Equal Housing Opportunity statement, and the checklist-only
+  `EHO-WEBSITE-MANDATE` (unverified), `CAN-SPAM-POSTAL-ADDRESS` and `TCPA-WRITTEN-CONSENT`. New
+  `data/compliance/consent.yaml`: the new plugin `compliance.consent` blocks a form that collects a phone
+  number when its SMS consent box is pre-checked or required (`CONSENT-SMS-UNCHECKED`), missing or combined with
+  terms or privacy acceptance (`CONSENT-SMS-SEPARATE`), or lacks its disclosure naming the business, saying
+  consent is not a condition of purchase and linking the privacy policy and SMS terms (`CONSENT-SMS-DISCLOSURE`);
+  `CONSENT-10DLC-WORDING` is checklist-only (unverified). The marks `data-re-consent`,
+  `data-re-consent-disclosure` and `data-re-eho` are read as implemented.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

@@ -41,7 +41,8 @@ test('JSON reports from pass, fail, error, suppressed and acknowledged runs vali
     const all = [...defaultPlugins, confirm, boom];
     const ack = await json(['check', 'test/fixtures/html/minimal', '--site', site, '--only', 'fake.confirm'], { env: { RE_ENGINE_ROOT: root }, plugins: all });
     assert.equal(ack.summary.acknowledged, 1);
-    assert.equal(ack.rules_to_confirm[0].id, 'FAKE-CONFIRM');
+    // Step 4.4: the national checklist-only CAN-SPAM-POSTAL-ADDRESS and CONSENT-10DLC-WORDING now sort before it.
+    assert.equal(ack.rules_to_confirm.find((e) => e.id === 'FAKE-CONFIRM')?.confidence, 'unverified');
 
     assert.equal((await json(['check', 'test/fixtures/html/minimal', '--only', 'fake.boom'], { env: { RE_ENGINE_ROOT: root }, plugins: all })).result.status, 'error');
   } finally { removeCopy(site); removeEngineRoot(root); }

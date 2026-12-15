@@ -1,0 +1,154 @@
+# SMS and call consent on lead forms (Phase 2 Step 4.4). Values come only from docs/research/niche.md §4.5
+# (calls, texts and email consent: TCPA, 10DLC). The plugin compliance.consent reads the built pages: every
+# visible form that collects a phone number (docs/contracts/compliance-markup.md § Consent, EHO and REALTOR®
+# marks) needs its own unchecked, optional, texts-only consent checkbox, separate from any terms or privacy
+# acceptance, next to a disclosure that names the business, says consent is not a condition of purchase and
+# links to the privacy policy and the SMS terms. The exact 10DLC wording (frequency, rates, STOP/HELP) is not
+# confirmed on a primary carrier document, so it is checklist-only.
+#
+# Phrases are whole words, case-insensitive; a space or hyphen matches any run of them.
+meta:
+  id: consent
+  title: SMS and call consent on lead forms
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "Twilio, Error 30925 (10DLC campaign rejected: opt-in)"
+      url: https://www.twilio.com/docs/api/errors/30925
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+      url: https://www.law.cornell.edu/cfr/text/47/64.1200
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Twilio changelog, U.S. A2P 10DLC campaign registration: Privacy Policy and Terms URL fields"
+      url: https://www.twilio.com/en-us/changelog/-u-s--a2p-10dlc--campaign-registration---privacy-policy---terms-
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.5 (TCPA, 10DLC) and the pages above; confirm every rule below."
+rules:
+  - id: CONSENT-SMS-UNCHECKED
+    title: The SMS consent box starts unchecked and is optional
+    description: "On a lead form that collects a phone number, the SMS consent checkbox is not pre-checked (carriers reject 10DLC campaigns whose opt-in box is pre-checked) and is not required to send the form (consent is not a condition of purchase)."
+    category: compliance
+    check: compliance.consent
+    applies_to:
+      pages: [all]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Twilio, Error 30925 (10DLC campaign rejected: opt-in)"
+        url: https://www.twilio.com/docs/api/errors/30925
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+        url: https://www.law.cornell.edu/cfr/text/47/64.1200
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§64.1200(f)(9)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: 10DLC \"campaigns are rejected if the SMS opt-in box is pre-checked\" (Twilio error 30925); prior express written consent includes a disclosure that the person is \"not required to sign as a condition of purchase\" (47 CFR §64.1200(f)(9)); engine requirements: \"an optional, unchecked SMS/call consent checkbox\", \"MUST NOT submit the consent checkbox pre-checked or make it required\". The static check reads the markup (the checked and required attributes); scripts are not run. Re-read Twilio error 30925 and §64.1200(f)(9)."
+    non_suppressible: true
+    fix: "Remove the checked and required attributes from the SMS consent checkbox, so it starts unchecked and the form can be sent without it."
+  - id: CONSENT-SMS-SEPARATE
+    title: SMS consent is its own texts-only checkbox, separate from terms acceptance
+    description: "A lead form that collects a phone number has its own texts-only consent checkbox; agreeing to the terms of use or the privacy policy does not count as SMS consent, so the SMS box is never combined with terms or privacy acceptance and a terms box never asks for texts."
+    category: compliance
+    check: compliance.consent
+    applies_to:
+      pages: [all]
+    params:
+      # Label words that make an unmarked checkbox the SMS consent box.
+      sms_words:
+        - text message
+        - text messages
+        - text messaging
+        - texts
+        - texting
+        - text me
+        - sms
+      # Label wording that accepts the terms or the privacy policy (never SMS consent).
+      terms_acceptance:
+        - agree to the terms
+        - agree to our terms
+        - agree to these terms
+        - accept the terms
+        - accept our terms
+        - agree to the privacy policy
+        - agree to our privacy policy
+        - accept the privacy policy
+        - accept our privacy policy
+        - have read and agree
+        - have read and accept
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Twilio, Error 30925 (10DLC campaign rejected: opt-in)"
+        url: https://www.twilio.com/docs/api/errors/30925
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: \"agreeing to Terms/Privacy does not count as SMS consent; a separate texts-only checkbox next to wording about what the texts are is recommended\" (Twilio error 30925); engine requirement: \"MUST render on every lead form that collects a phone number: an optional, unchecked SMS/call consent checkbox, separate from any terms/privacy acceptance\". A phone form with no SMS box is reported too (the engine requirement, fail closed). The phrase lists are the engine's reading of a terms-acceptance label. Re-read Twilio error 30925."
+    non_suppressible: true
+    fix: "Give the form its own unchecked checkbox that asks only for consent to texts (mark it data-re-consent=\"sms\"), and keep any terms or privacy acceptance in a separate control (data-re-consent=\"terms\") that does not mention texts."
+  - id: CONSENT-SMS-DISCLOSURE
+    title: The SMS consent box has its disclosure
+    description: "Next to the SMS consent checkbox, a disclosure names the business that will text, says consent is not a condition of purchase, and links to the privacy policy and the SMS terms."
+    category: compliance
+    check: compliance.consent
+    applies_to:
+      pages: [all]
+    params:
+      # Wording that says consent is not a condition of purchase.
+      not_a_condition:
+        - not a condition of purchase
+        - not a condition of any purchase
+        - not a condition of buying
+        - not required as a condition of purchase
+        - not required to purchase
+        - not required to buy
+      # Link labels (visible text contains one) for the two links.
+      privacy_link_labels:
+        - privacy policy
+        - privacy notice
+      sms_terms_link_labels:
+        - sms terms
+        - text message terms
+        - text messaging terms
+        - messaging terms
+        - mobile terms
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+        url: https://www.law.cornell.edu/cfr/text/47/64.1200
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§64.1200(f)(9)"
+      - title: "Twilio changelog, U.S. A2P 10DLC campaign registration: Privacy Policy and Terms URL fields"
+        url: https://www.twilio.com/en-us/changelog/-u-s--a2p-10dlc--campaign-registration---privacy-policy---terms-
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: prior express written consent clearly authorizes the seller, with a clear and conspicuous disclosure that the person is not required to sign as a condition of purchase (47 CFR §64.1200(f)(9)); naming the specific business remains best practice; Twilio's 10DLC registration has Privacy Policy URL and Terms URL fields (since 2026-02-18); engine requirement: a \"configurable disclosure naming the business, purpose, that consent is not a condition of purchase, frequency, rates, STOP/HELP, and links to privacy policy and SMS terms\". This rule checks the business name, the condition-of-purchase sentence and the two links; frequency, rates and STOP/HELP are CONSENT-10DLC-WORDING (unverified). Re-read §64.1200(f)(9) and the Twilio changelog."
+    non_suppressible: true
+    fix: "Next to the SMS box, say which business will text (the brokerage, team or agent name), that consent is not a condition of purchase, and link the Privacy Policy and SMS Terms pages; mark the text data-re-consent-disclosure."
+  - id: CONSENT-10DLC-WORDING
+    title: 10DLC consent wording (frequency, rates, STOP and HELP)
+    description: "The SMS consent disclosure and SMS terms commonly state the message frequency, \"Msg & data rates may apply\", how to opt out (STOP) and get help (HELP), and that mobile numbers are not shared with third parties for marketing; the exact wording carriers require was not confirmed on a primary carrier document, so the broker of record confirms it (unverified)."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "Twilio, Error 30925 (10DLC campaign rejected: opt-in)"
+        url: https://www.twilio.com/docs/api/errors/30925
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: \"Commonly required wording (message frequency, 'Msg & data rates may apply,' STOP/HELP, no sharing of mobile numbers with third parties for marketing) is widely cited by vendors but was not confirmed on a primary carrier document here [UNVERIFIED exact wording]\"; §10 open question 8. Kept unverified and checklist-only (plan A3, A4). Ask the texting provider for its campaign requirements."
+    non_suppressible: true
+    fix: "Check the SMS disclosure and SMS terms against your texting provider's 10DLC campaign requirements (frequency, rates, STOP and HELP, no sharing of numbers for marketing) and confirm with your broker of record."

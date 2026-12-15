@@ -146,6 +146,29 @@ a term list or a state profile. Step 4.1 starts it with `FHA-AD-TARGETING` (`eng
 `info`: paid housing ads must not target or exclude audiences by protected traits or proxies and should use
 the platform's housing special ad category; HUD withdrew its 2024 guidance but the Act applies).
 
+Step 4.4 (version 2) adds the Equal Housing Opportunity rule and three checklist-only rules:
+
+| Rule | Check | Severity, confidence | Params |
+|---|---|---|---|
+| `EHO-STATEMENT` | `compliance.eho` | warn, primary (61 FR 1996, Part 109 removed [P]: recommended, not mandated on websites) | `statements`: visible text that counts as the statement ("Equal Housing Opportunity"; whole words, case ignored) |
+| `EHO-WEBSITE-MANDATE` | `engine.checklist` | info, unverified (whether a priority state mandates it) | none |
+| `CAN-SPAM-POSTAL-ADDRESS` | `engine.checklist` | info, primary (FTC [P]; Phase 6's newsletter templates) | none |
+| `TCPA-WRITTEN-CONSENT` | `engine.checklist` | info, primary (47 CFR §64.1200(f)(9) [P]; Phase 6's lead handler) | none |
+
+### SMS consent
+
+`data/compliance/consent.yaml` (kind `rules`, `meta.id: consent`, Phase 2 Step 4.4; sources: Twilio error
+30925 [P], 47 CFR §64.1200 [P], Twilio's 10DLC Privacy Policy and Terms URL changelog [P]). The three markup
+rules are checked by `compliance.consent` on every page kind (`applies_to.pages: [all]`); phrases are whole
+words, case ignored, as in a term list.
+
+| Rule | Severity | Params |
+|---|---|---|
+| `CONSENT-SMS-UNCHECKED` | blocker | none (the box has no `checked`, `required` or `aria-required="true"`) |
+| `CONSENT-SMS-SEPARATE` | blocker | `sms_words` (label words that make an unmarked checkbox the SMS box: "text messages", "texts", "SMS" ...), `terms_acceptance` (label wording that accepts terms or privacy: "agree to the terms", "accept the privacy policy", "have read and agree" ...) |
+| `CONSENT-SMS-DISCLOSURE` | blocker | `not_a_condition` ("not a condition of purchase" ...), `privacy_link_labels` ("privacy policy", "privacy notice"), `sms_terms_link_labels` ("sms terms", "text message terms" ...) |
+| `CONSENT-10DLC-WORDING` | info, unverified, `engine.checklist` | none (frequency, rates, STOP/HELP wording) |
+
 ### REALTOR® marks and NAR Code rules
 
 `data/compliance/realtor-marks.yaml` (kind `rules`, `meta.id: realtor-marks`, Phase 2 Step 4.2; source: NAR

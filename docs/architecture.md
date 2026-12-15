@@ -17,7 +17,8 @@ website-engine/
                                   NY, WA and states/_unsupported.yaml (federal-only profile);
                                   federal.yaml; fair-housing-terms.yaml (term list and FH-* rules);
                                   realtor-marks.yaml and nar-code.yaml (REALTOR® marks, NAR Art. 12);
-                                  reg-z-triggers.yaml (Reg Z mortgage ad trigger terms)
+                                  reg-z-triggers.yaml (Reg Z mortgage ad trigger terms);
+                                  consent.yaml (SMS consent markup on lead forms)
     quality/                      (Phase 3) quality rule data
   knowledge/                      README only; knowledge files arrive in Phase 2
   packages/

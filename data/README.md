@@ -18,6 +18,10 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
   `compliance.free-claims` on every site.
 - `compliance/reg-z-triggers.yaml`: the Regulation Z mortgage-ad rule `REGZ-TRIGGER` (kind `rules`) checked by
   `compliance.reg-z` (Phase 2).
+- `compliance/consent.yaml`: the SMS consent markup rules `CONSENT-*` (kind `rules`) checked by
+  `compliance.consent` on lead forms that collect a phone number, and the checklist-only 10DLC wording rule
+  (Phase 2). `compliance/federal.yaml` also holds `EHO-STATEMENT` (checked by `compliance.eho`) and the
+  checklist-only `EHO-WEBSITE-MANDATE`, `CAN-SPAM-POSTAL-ADDRESS` and `TCPA-WRITTEN-CONSENT`.
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.

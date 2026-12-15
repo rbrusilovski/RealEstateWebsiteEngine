@@ -174,6 +174,44 @@ Heuristics: a form that collects a phone number is one with a `data-re-contact="
 `input[type=tel]`; without a `data-re-eho` mark the statement is found in visible text (logo `alt` text
 included). The owning steps record any further detail here as they implement it.
 
+### SMS consent (Step 4.4, `compliance.consent`)
+
+- **Phone forms.** `phoneForms(page)` returns every visible `<form>` holding a visible field (an `input`
+  other than hidden, button, checkbox, radio, file, range or color; a `select`; a `textarea`) that is an
+  `input[type=tel]`, has an `autocomplete` token starting with `tel` (`tel`, `tel-national` ...), or is marked
+  `data-re-contact="phone"` (on the field or a container inside the form holding it). Forms with no such
+  field, hidden forms and fields outside a `<form>` are not checked.
+- **Label** of a control: the text of its wrapping `<label>`s, of `<label for="<its id>">` and of its
+  `aria-labelledby` targets, plus its `aria-label` (visible text only).
+- **SMS box.** `data-re-consent="sms"` on the checkbox, or on a container (the first visible checkbox inside
+  it stands for the mark; a container with none is the control itself, reported as not a checkbox). With any
+  `sms` mark in a form, only marked boxes count in that form; otherwise every visible checkbox whose label
+  holds one of `CONSENT-SMS-SEPARATE` `params.sms_words` ("text messages", "texts", "SMS" ...) is an SMS box.
+- **Terms control.** `data-re-consent="terms"` (same reading), plus every visible checkbox that is not an SMS
+  box and whose label holds one of `params.terms_acceptance` ("agree to the terms", "accept the privacy
+  policy", "have read and agree" ...).
+- **Separate** (`CONSENT-SMS-SEPARATE`): a phone form needs an SMS box (fail closed: none is a problem); an
+  SMS box whose label accepts terms, or a terms control whose label names texts (or that is also an SMS
+  box), is bundled. A `data-re-consent="terms"` box whose label asks for texts is therefore read as both.
+- **Unchecked** (`CONSENT-SMS-UNCHECKED`): the SMS box has no `checked` attribute and is not `required` (nor
+  `aria-required="true"`). The markup as served counts; scripts are not run.
+- **Disclosure** (`CONSENT-SMS-DISCLOSURE`): with any visible `data-re-consent-disclosure` element in the
+  form, those elements are the disclosure of every SMS box in it. Otherwise the disclosure of a box is its
+  label elements, its `aria-describedby` targets and its nearest block when that block is narrower than the
+  form and the page (fail closed: a box placed directly in the `<form>` has only its label). The disclosure's
+  visible text must name the business (with `--site`: a brokerage name, the team name, a person's full name
+  or the site's display name), contain one of `params.not_a_condition`, and hold a link whose text contains
+  one of `params.privacy_link_labels` and one whose text contains one of `params.sms_terms_link_labels`, each
+  with a target that opens (as for required links: an http(s) address or a file of the built site).
+
+### Equal Housing Opportunity statement (Step 4.4, `compliance.eho`)
+
+A page shows the statement when a visible `data-re-eho` element holds the statement text
+(`EHO-STATEMENT` `params.statements`, "Equal Housing Opportunity"; whole words, case ignored) or a logo
+(an `<img>`, `<svg>` or image input, itself or inside it, with or without `alt` text), or when the page's
+visible text holds the statement anywhere (an unmarked logo counts through its `alt` text). An empty
+`data-re-eho` element is not a statement. Every page kind is covered (the footer carries it).
+
 ### REALTOR® marks (Step 4.2, `compliance.realtor`)
 
 - **Footnote.** `data-re-realtor-footnote` marks the element holding the REALTOR® definition. With any such

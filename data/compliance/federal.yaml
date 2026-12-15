@@ -1,12 +1,15 @@
-# Federal compliance rules (Phase 2). Values come only from docs/research/niche.md (§4.1 fair housing; later
-# steps add EHO, TCPA/10DLC, CAN-SPAM and the NAR settlement rules). Step 4.1 starts the file with the
-# paid-ad targeting rule, which no check can evaluate on a built site (checklist-only).
+# Federal compliance rules (Phase 2). Values come only from docs/research/niche.md (§4.1 fair housing, §4.5
+# calls, texts and email consent; later steps add the NAR settlement rules). Step 4.1 started the file with the
+# paid-ad targeting rule, which no check can evaluate on a built site (checklist-only). Step 4.4 adds the
+# Equal Housing Opportunity statement (compliance.eho, a warn: recommended, not federally mandated on
+# websites), whether a state mandates it (unverified) and the CAN-SPAM and TCPA rules that Phase 6's
+# newsletter and lead handler implement (checklist-only). The SMS consent markup rules live in consent.yaml.
 meta:
   id: federal
   title: Federal compliance rules
   kind: rules
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -18,7 +21,19 @@ meta:
       url: https://www.govinfo.gov/content/pkg/FR-2026-04-06/html/2026-06624.htm
       evidence_label: P
       retrieved: 2026-12-15
-  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising) and the HUD and Federal Register pages above; confirm every rule below."
+    - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+      url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+      url: https://www.law.cornell.edu/cfr/text/47/64.1200
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "FTC, CAN-SPAM Act: A Compliance Guide for Business"
+      url: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising, Equal Housing Opportunity statement) and §4.5 (TCPA, CAN-SPAM) and the pages above; confirm every rule below."
 rules:
   - id: FHA-AD-TARGETING
     title: Paid housing ads are not targeted by protected traits
@@ -40,3 +55,74 @@ rules:
     verify_note: "Niche report §4.1: HUD's 2024 digital-platform advertising guidance (targeting by protected traits or proxies such as ZIP code, lookalikes, algorithmic delivery) was withdrawn effective 2025-09-17; \"the Act remains enforceable\"; engine requirement: ad guidance says housing ads must not target by protected traits or proxies and paid-ad helpers use the housing special ad category. Checklist-only: no check sees ad targeting. Re-read the Federal Register notice and the HUD page."
     non_suppressible: true
     fix: "When you run paid ads for the site, choose the platform's housing special ad category and do not target or exclude audiences by protected traits, ZIP codes or lookalike lists; confirm the setup with your broker of record."
+  - id: EHO-STATEMENT
+    title: Equal Housing Opportunity statement on every page
+    description: "Every page shows the Equal Housing Opportunity statement (text, or the logo with that alt text), by default in the footer. No federal regulation mandates it on a broker's website (HUD removed its Part 109 advertising guidelines in 1996 as nonbinding guidance), so a missing statement is a warning: it is near-universal on brokerage sites and recommended."
+    category: compliance
+    check: compliance.eho
+    applies_to:
+      pages: [all]
+    params:
+      # Visible text (logo alt text included) that counts as the statement; whole words, case ignored.
+      statements:
+        - Equal Housing Opportunity
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+        url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: HUD's advertising guidelines in 24 CFR Part 109 were removed in 1996 as \"nonbinding guidance\", so no federal regulation mandates the logo on a broker's website; the statement is near-universal and recommended; engine requirement: \"SHOULD include an Equal Housing Opportunity statement (text) and MAY include the logo in the footer by default; MUST allow the state module to require it\" (checklist: \"EHO statement in footer (default on)\"). A warning, not a blocker. Re-read the Federal Register notice."
+    non_suppressible: true
+    fix: "Add the statement \"Equal Housing Opportunity.\" (or the Equal Housing Opportunity logo with that alt text) to the page, usually in the site footer, and mark it with data-re-eho."
+  - id: EHO-WEBSITE-MANDATE
+    title: Whether the client's state requires the EHO statement on websites
+    description: "Whether any of the five priority states requires the Equal Housing Opportunity logo or statement on websites specifically; the research found none in the rules reviewed, so the broker of record confirms it (unverified). If a state requires it, the statement stops being optional for that client."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+        url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1 open questions: \"Whether any of the five priority states requires the EHO logo/statement on websites specifically (none found in rules reviewed) [UNVERIFIED]\"; §10 open question 2. Kept unverified and checklist-only (plan A4). Ask the broker of record or the state regulator."
+    non_suppressible: true
+    fix: "Ask your broker of record whether your state requires the Equal Housing Opportunity statement or logo on the website; keep it in the footer either way."
+  - id: CAN-SPAM-POSTAL-ADDRESS
+    title: Newsletter e-mail carries a valid postal address
+    description: "Commercial e-mail sent for the client (a newsletter or listing alert) carries a valid physical postal address, accurate headers, a non-deceptive subject, identifies itself as an ad, and offers a working opt-out honoured within 10 business days (CAN-SPAM). Phase 6's newsletter templates carry the postal address; until then the broker of record confirms it."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "FTC, CAN-SPAM Act: A Compliance Guide for Business"
+        url: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: CAN-SPAM requires accurate headers, non-deceptive subjects, identifying ads, a valid physical postal address, a working opt-out (at least 30 days after sending), honouring opt-outs within 10 business days; up to $53,088 per violating email; engine requirement: \"SHOULD include CAN-SPAM-ready footer data (postal address) for any newsletter template\". Checklist-only: no Phase 2 check sees e-mail. Re-read the FTC guide."
+    non_suppressible: true
+    fix: "Put the brokerage's valid postal address and a working unsubscribe link in every newsletter or listing-alert e-mail, and honour opt-outs within 10 business days; confirm with your broker of record."
+  - id: TCPA-WRITTEN-CONSENT
+    title: Marketing calls and texts need prior express written consent
+    description: "Telemarketing calls and texts sent with an autodialer or a prerecorded voice need the person's prior express written consent: a signed (electronic signatures count) written agreement that clearly authorizes the seller to call or text a specified number, with a clear and conspicuous disclosure that they are not required to agree as a condition of purchase; calls only between 8 a.m. and 9 p.m. local time; revocation by any reasonable means honoured within 10 business days. Phase 6's lead handler records the consent evidence; until then the broker of record confirms it."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+        url: https://www.law.cornell.edu/cfr/text/47/64.1200
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§64.1200(f)(9), (c)(1), (a)(11)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: TCPA prior express written consent (47 CFR §64.1200(f)(9)): a written agreement bearing the person's signature that clearly authorizes the seller to deliver such calls to a specified number, with a clear and conspicuous disclosure that they are not required to sign as a condition of purchase; telephone solicitations only 8 a.m. to 9 p.m. (§64.1200(c)(1)); revocation honoured within 10 business days (§64.1200(a)(11)); engine requirement: \"MUST record consent evidence server-side\". Checklist-only until Phase 6's lead handler; the form markup is checked by the CONSENT-* rules (consent.yaml). Re-read §64.1200."
+    non_suppressible: true
+    fix: "Text or autodial a lead only with their recorded written consent for that number (the unchecked SMS box), call between 8 a.m. and 9 p.m. their time, and stop within 10 business days when they revoke; confirm with your broker of record."

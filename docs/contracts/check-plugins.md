@@ -292,6 +292,26 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   disclosure, located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
   { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
   `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
+- `compliance.eho` (`eho.js`, Step 4.4; no required input, command `check`; tags compliance, eho; rule
+  `EHO-STATEMENT` in `data/compliance/federal.yaml`, warn). Every built page whose kind the rule covers
+  shows the Equal Housing Opportunity statement: a visible `data-re-eho` element holding one of
+  `params.statements` or a logo (`<img>`, `<svg>` or image input), or the statement anywhere in the page's
+  visible text (logo `alt` text included). One warn per page without it, located at the page (at the first
+  `data-re-eho` element when the page has one); `evidence: { page_kind, marked }`. `hasEhoStatement(text,
+  params)` and `ehoStatement(page, params)` are exported.
+- `compliance.consent` (`consent.js`, Step 4.4; no required input, command `check`; tags compliance,
+  consent; rules `CONSENT-SMS-DISCLOSURE`, `CONSENT-SMS-SEPARATE`, `CONSENT-SMS-UNCHECKED` in
+  `data/compliance/consent.yaml`, blockers). It reads every visible `<form>` that collects a phone number
+  (`phoneForms(page)`) and its consent controls (`consentControls(form, params, index)`; markup contract
+  § Consent, EHO and REALTOR® marks). Per form and rule, one finding listing its problems, located at the
+  form's start tag, keyed `form<n>` (the form's place among the page's phone forms); `evidence: { problems,
+  form_index, phone_fields, page_kind }` (plus `business_checked` for the disclosure rule). Problems:
+  `CONSENT-SMS-SEPARATE`: `no-sms-box`, `sms-box-accepts-terms`, `terms-box-asks-for-texts`,
+  `sms-control-not-checkbox`; `CONSENT-SMS-UNCHECKED`: `pre-checked`, `required`; `CONSENT-SMS-DISCLOSURE`:
+  `business-not-named` (with `--site` only: the disclosure names none of the brokerage names, the team, a
+  person's name or the site's display name), `condition-of-purchase`, `privacy-link`, `sms-terms-link` (a
+  link counts when its text contains one of the labels and its target opens, as `targetProblem` in
+  `required-links.js`). Scripts are not run.
 
 ## Producers
 

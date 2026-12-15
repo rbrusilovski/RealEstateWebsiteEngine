@@ -49,8 +49,9 @@ test('no plugin registered for a validate command -> no checks section, engine d
   // plugins registered for check only.
   const checkOnly = defaultPlugins.filter((p) => !(p.commands ?? ['check']).some((c) => c !== 'check'));
   // Step 3.4: compliance.identity is registered for check only; Step 3.5: so are compliance.required-links and
-  // compliance.license-labels; Step 4.2: so is compliance.realtor; Step 4.3: compliance.free-claims and compliance.reg-z.
-  assert.deepEqual(checkOnly.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z']);
+  // compliance.license-labels; Step 4.2: so is compliance.realtor; Step 4.3: compliance.free-claims and compliance.reg-z;
+  // Step 4.4: compliance.eho and compliance.consent.
+  assert.deepEqual(checkOnly.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z', 'compliance.eho', 'compliance.consent']);
   const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT, plugins: checkOnly });
   assert.deepEqual(JSON.parse(r.stdout).checks, []);
   const withDefaults = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });

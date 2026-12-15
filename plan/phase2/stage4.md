@@ -339,10 +339,74 @@ the guard tests pass.
     Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `docs/contracts/compliance-markup.md` consent and EHO marks match the implementation
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] `docs/contracts/compliance-markup.md` consent and EHO marks match the implementation
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-eho-consent.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 32 / # pass 32 / # fail 0` (11 EHO/consent cases + 21 fixture cases, incl. `ok - compliance fixture
+    consent-bundled-with-terms` and `ok - compliance fixture consent-prechecked`); acceptance 36 `PASS` lines,
+    0 `FAIL`, ends `ALL PASS`. `consent-prechecked` exits 1 with exactly `CONSENT-SMS-UNCHECKED`;
+    `consent-bundled-with-terms` exits 1 with exactly `CONSENT-SMS-SEPARATE`; a tx-good copy whose contact page
+    lacks the statement gives one open `EHO-STATEMENT` warn and exit 0 (with and without `--site`); the good form
+    (tx-good contact page: marked, unchecked, texts-only box, disclosure naming Tidewater Lane Realty LLC, "not a
+    condition of purchase", Privacy Policy and SMS Terms links to built pages, separate privacy box) gives no
+    finding and exit 0; `CAN-SPAM-POSTAL-ADDRESS`, `CONSENT-10DLC-WORDING`, `EHO-WEBSITE-MANDATE` and
+    `TCPA-WRITTEN-CONSENT` appear in `rules_to_confirm` with reason `checklist-only` for harbor. The test also
+    covers required boxes, a phone form with no SMS box, a terms box asking for texts, a non-checkbox SMS
+    control, each missing disclosure part (business only with `--site`), a broken SMS-terms link, unmarked forms
+    (wrapping label, own block, `aria-describedby`, `aria-label`, a loose box with only its label), e-mail-only,
+    hidden and `autocomplete="tel"` / `data-re-contact="phone"` forms, and two phone forms on one page.
+  - Markup contract: `docs/contracts/compliance-markup.md` § "SMS consent (Step 4.4)" and § "Equal Housing
+    Opportunity statement (Step 4.4)" document phone forms, labels, the SMS box and terms control (marked and
+    heuristic), the separate/unchecked/disclosure readings and the EHO mark and text heuristic as implemented.
+  - Regression gate: `npm test` exit 0 (658 tests, 657 pass, 0 fail, 1 skipped: the pre-existing root-only J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate` exit 0
+    (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0 (all files
+    99.68 lines / 94.50 branches / 99.07 functions; `consent.js` 98.91 / 94.00 / 100; `eho.js` 100 / 93.55 /
+    88.89). No `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not
+    required. No dependency added.
+  - Data: `data/compliance/federal.yaml` version 1 -> 2 gains `EHO-STATEMENT` (warn, primary, check
+    `compliance.eho`, `params.statements`; 61 FR 1996 Part 109 removal [P]), `EHO-WEBSITE-MANDATE`
+    (`engine.checklist`, unverified, info), `CAN-SPAM-POSTAL-ADDRESS` (`engine.checklist`, primary, info; FTC [P])
+    and `TCPA-WRITTEN-CONSENT` (`engine.checklist`, primary, info; 47 CFR §64.1200(f)(9) [P]). New
+    `data/compliance/consent.yaml` (kind `rules`, version 1): `CONSENT-SMS-UNCHECKED` (blocker, primary; Twilio
+    30925 [P], §64.1200(f)(9) [P]), `CONSENT-SMS-SEPARATE` (blocker, primary; Twilio 30925 [P]; `sms_words`,
+    `terms_acceptance`), `CONSENT-SMS-DISCLOSURE` (blocker, primary: every source [P]; `not_a_condition`,
+    `privacy_link_labels`, `sms_terms_link_labels`), `CONSENT-10DLC-WORDING` (`engine.checklist`, unverified,
+    info). `test/repo/compliance-provenance.test.js` passes (in `npm test`).
+  - Files: `data/compliance/{federal,consent}.yaml`; `packages/cli/src/checks/compliance/{eho.js,consent.js,index.js}`
+    (`consent.js` reuses `fold`/`phrasePattern` from `fair-housing.js`, `identityFacts` from `identity.js`,
+    `targetProblem` from `required-links.js` and the `markup.js` helpers); `packages/cli/test/compliance-eho-consent.test.js`;
+    `test/fixtures/html/compliance/{consent-prechecked,consent-bundled-with-terms}/` (the tx-good page set with the
+    form changed). Docs (Conventions): `docs/contracts/{compliance-markup,check-plugins,data-files}.md`,
+    `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`.
+  - Fixture upkeep: `tx-good` gains the good lead form on its contact page and the `privacy/` and `sms-terms/`
+    legal pages it links (same header and footer as the contact page); its `expect.yaml` gains `warn: []` (reason:
+    the good set now also proves it carries the EHO statement on every page) and a comment line. `html/minimal`
+    (`index.html`, `about/index.html`) gains "Equal Housing Opportunity." in its footer (deliverable). Every other
+    good and bad fixture already carried the statement and has no phone form, so none changed; no golden changed.
+  - Existing tests updated only because the new plugins and data files exist (none weakened): `check-plugins.test.js`
+    (default plugin list; temp roots also hold the `consent` `rules` file); `validate-plugins.test.js` (both are
+    check-only); `data-validate.test.js` (cross-check names the two producers; `byKind('rules')` adds `consent`);
+    `rules-deferred.test.js` and `compliance-links-labels.test.js` (the TX site's "Rules to confirm" adds the four
+    checklist-only rules); `check-report-schema.test.js` (the acknowledged-run report's `FAKE-CONFIRM` entry is
+    found by id, because `CAN-SPAM-POSTAL-ADDRESS` and `CONSENT-10DLC-WORDING` now sort before it; it still asserts
+    the entry and its confidence).
+- **Notes:** Readings: (1) `EHO-STATEMENT` is checked per page (every page kind), because the niche checklist puts
+  the statement in the footer "default on"; a warn never changes the exit code. (2) A phone form with no SMS box
+  is `CONSENT-SMS-SEPARATE` (`no-sms-box`): the niche engine requirement renders the box "on every lead form that
+  collects a phone number" (fail closed), whatever `texts_leads` says. A `required` (or `aria-required`) SMS box is
+  `CONSENT-SMS-UNCHECKED` (the box is "optional, unchecked"; §64.1200(f)(9) "not a condition of purchase"). (3)
+  `CONSENT-SMS-DISCLOSURE` is a blocker because every element it checks has a [P] source (§64.1200(f)(9) for the
+  seller and the condition sentence, Twilio's registration fields for the two links); frequency, rates and
+  STOP/HELP wording stay `CONSENT-10DLC-WORDING` (unverified). The business name is checked only with `--site`
+  (any brokerage name, the team, a person's full name or the display name). (4) Fields with `autocomplete="tel..."`
+  also make a phone form (a small fail-closed addition to the contract's heuristic, documented there). (5) A box
+  placed directly in the `<form>` has only its label as disclosure (fail closed), so text elsewhere in the form
+  does not count. One failed attempt: the test expected only `terms-box-asks-for-texts` for a marked terms box
+  whose label asks for texts; with no marked SMS box its label also makes it the SMS box, so it is bundled both
+  ways and has no disclosure (test corrected to that fail-closed reading).
