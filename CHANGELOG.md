@@ -79,6 +79,17 @@
   consent is not a condition of purchase and linking the privacy policy and SMS terms (`CONSENT-SMS-DISCLOSURE`);
   `CONSENT-10DLC-WORDING` is checklist-only (unverified). The marks `data-re-consent`,
   `data-re-consent-disclosure` and `data-re-eho` are read as implemented.
+- MLS profiles and IDX display (Step 5.1): new `data/compliance/mls/_strict-default.yaml` (`strict-default`, the
+  strictest IDX display values from niche report §3.1-3.2) and `mls/example-nnrmls.yaml` (one MLS's 2025 rules,
+  an example only). The IDX rules are defined once, in the strict default (decision D-011): `IDX-DISCLAIMER`,
+  `IDX-MLS-ICON`, `IDX-LISTING-FIRM`, `IDX-COPYRIGHT` and `IDX-NO-CONFIDENTIAL` (blockers) and the
+  checklist-only `MLS-LAST-UPDATED` and `MLS-NAR-2026-CHANGES` (unverified); `federal.yaml` version 3 gains
+  `IDX-NO-COMPENSATION` (blocker, NAR settlement). The new plugin `compliance.idx` checks every IDX block
+  (`data-re-idx="block"`, or the page of an `idx_vendor` site's listings page) against the site's MLS profile,
+  with the strict default's value for any value the profile leaves null: the disclaimer (the profile's text word
+  for word, else a "deemed reliable but not guaranteed" statement), the MLS icon, the listing firm on every
+  listing, the copyright notice, and no confidential field or compensation offer. The `data-re-idx` marks are
+  read as implemented.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

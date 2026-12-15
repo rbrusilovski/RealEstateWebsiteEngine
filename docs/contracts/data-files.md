@@ -110,6 +110,25 @@ mls:
 rules: [ ... ]                 # optional
 ```
 
+The engine ships two profiles (Phase 2 Step 5.1): `_strict-default.yaml` (`strict-default`, `example: false`:
+the strictest values from niche report §3.1-3.2, with `refresh_hours: 12`, `last_updated_display: true`,
+`compensation_display: false`, `sold_display_allowed: false`, the three confidential fields and MLS-specific
+wording left `null`) and `example-nnrmls.yaml` (`example-nnrmls`, `example: true`: the NNRMLS 2025 rules as one
+MLS's example only; its `meta.title`, `mls.label` and `verify_note` say so). Rule ids are global
+(`DATA-DUPLICATE-ID`), so the IDX rules live once, in the strict default (decision D-011), and every other
+profile carries only its header. `compliance.idx` reads a site's values from its profile and takes the strict
+default's value for any value a profile leaves `null`:
+
+| Rule | Check | Severity, confidence | Params |
+|---|---|---|---|
+| `IDX-DISCLAIMER` | `compliance.idx` | blocker, primary (NNRMLS §12 [P]) | `reliability_phrases` (required in the disclaimer when the profile gives no `disclaimer_text`) |
+| `IDX-MLS-ICON` | `compliance.idx` | blocker, primary | `icon_words` (an unmarked image's `alt` or file name word that makes it the icon) |
+| `IDX-LISTING-FIRM` | `compliance.idx` | blocker, primary | `phrases` (unmarked attribution: "Listing courtesy of" ...) |
+| `IDX-COPYRIGHT` | `compliance.idx` | blocker, primary | `markers` (required when the profile gives no `copyright_notice`: "©", "Copyright", "(c)") |
+| `IDX-NO-CONFIDENTIAL` | `compliance.idx` | blocker, primary | `field_labels` (visible labels per confidential field name) |
+| `MLS-LAST-UPDATED` | `engine.checklist` | info, unverified (per-MLS last-updated timestamp) | none |
+| `MLS-NAR-2026-CHANGES` | `engine.checklist` | info, unverified (NAR January 2026 MLS changes, [S] only) | none |
+
 ### Kind `term-list`
 
 Copy linter term lists (`data/compliance/fair-housing-terms.yaml`). A term list is never a complete list
@@ -154,6 +173,10 @@ Step 4.4 (version 2) adds the Equal Housing Opportunity rule and three checklist
 | `EHO-WEBSITE-MANDATE` | `engine.checklist` | info, unverified (whether a priority state mandates it) | none |
 | `CAN-SPAM-POSTAL-ADDRESS` | `engine.checklist` | info, primary (FTC [P]; Phase 6's newsletter templates) | none |
 | `TCPA-WRITTEN-CONSENT` | `engine.checklist` | info, primary (47 CFR §64.1200(f)(9) [P]; Phase 6's lead handler) | none |
+
+Step 5.1 (version 3) adds `IDX-NO-COMPENSATION` (`compliance.idx`, blocker, primary: NNRMLS §6.B, §6.C, §12.G
+[P] and a summary of NAR's settlement FAQs [S]; `params.labels`: visible labels of a compensation offer in an
+IDX block, "buyer agent compensation", "co-op compensation" ...).
 
 ### SMS consent
 

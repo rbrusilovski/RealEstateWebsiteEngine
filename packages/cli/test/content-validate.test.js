@@ -9,7 +9,7 @@ import { copyFixture, removeCopy, editYaml, setBody } from '../../../test/helper
 import { findTodos, findBodyTodos } from '../src/site/todo.js';
 import { imagePaths } from '../src/site/images.js';
 import { resolvePattern } from '../src/site/refs.js';
-import { mlsProfileId, docsNamingMlsProfile, DEFAULT_MLS_PROFILE } from '../src/site/mls-profile.js';
+import { mlsProfileId, docsNamingMlsProfile, reportUnknownMlsProfiles, DEFAULT_MLS_PROFILE } from '../src/site/mls-profile.js';
 import { makeEngineRoot, removeEngineRoot } from '../../../test/helpers/engine-root.js';
 import { htmlBasics } from '../src/checks/core/html-basics.js';
 import { siteGates } from '../src/checks/core/site-gates.js';
@@ -387,7 +387,8 @@ test('Step 2.5: an unknown mls.profile is MLS-PROFILE-UNKNOWN at /mls/profile (e
     assert.deepEqual(where(r.ck.rep), ['site|content/site/site.yaml|/mls/profile|blocker', 'site|intake.yaml|/mls/profile|blocker']);
     const f = mlsFindings(r.cv.rep)[0];
     assert.ok(f.location.line > 1);
-    assert.match(f.message, /no mls-profile data file has meta\.id "nope" \(loaded profiles: test-mls\)/);
+    // Step 5.1: every temporary root copies data/compliance/, so the repo's real profiles load beside test-mls.
+    assert.match(f.message, /no mls-profile data file has meta\.id "nope" \(loaded profiles: example-nnrmls, strict-default, test-mls\)/);
     assert.match(r.ckMd, /MLS-PROFILE-UNKNOWN/);
     assert.match(r.ckMd, /remove mls\.profile to use strict-default/);
     for (const x of [r.cv, r.iv, r.ck]) assert.equal(x.rep.findings.filter((g) => g.rule !== 'MLS-PROFILE-UNKNOWN' && g.severity === 'blocker').length, 0);
@@ -395,20 +396,32 @@ test('Step 2.5: an unknown mls.profile is MLS-PROFILE-UNKNOWN at /mls/profile (e
 });
 
 test('Step 2.5: only mls-profile files count; a root with none reports "loaded profiles: none"', async () => {
-  // The repo's own engine data has no mls-profile file until Step 5.1; a rules file's meta.id is not a profile.
+  // A rules file's meta.id is not a profile.
   const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS });
   try {
     const r = await mlsCase(root, 'core-rules', { files: ['content/site/site.yaml'] });
     assert.equal(r.cv.exit, 1);
     assert.equal(mlsFindings(r.cv.rep).length, 1);
   } finally { removeEngineRoot(root); }
+  // Step 5.1: the repo now ships mls/_strict-default.yaml and mls/example-nnrmls.yaml, and every temporary root
+  // copies data/compliance/ (the registered compliance.idx needs the IDX rules defined there), so a root's loaded
+  // profiles are those two; a profile the root does not hold is still MLS-PROFILE-UNKNOWN.
   const bare = makeEngineRoot();
   try {
     const r = await mlsCase(bare, 'test-mls', { files: ['content/site/site.yaml'] });
     assert.equal(r.cv.exit, 1);
-    assert.match(mlsFindings(r.cv.rep)[0].message, /loaded profiles: none/);
+    assert.match(mlsFindings(r.cv.rep)[0].message, /loaded profiles: example-nnrmls, strict-default\)/);
     assert.equal(r.iv.exit, 0, 'intake.yaml names no profile');
+    const real = await mlsCase(bare, 'example-nnrmls', { files: ['content/site/site.yaml'] });
+    assert.equal(real.cv.exit, 0, 'the repo\'s example profile is loaded data');
+    assert.deepEqual(mlsFindings(real.cv.rep), []);
   } finally { removeEngineRoot(bare); }
+  // No engine root can hold no profile now (the IDX rules live in the strict default), so the "none" wording is
+  // shown on the reporting helper with data that has no mls-profile file.
+  const found = [];
+  const doc = { file: 'content/site/site.yaml', data: { mls: { profile: 'test-mls' } }, locate: () => ({ line: 3, column: 3 }) };
+  reportUnknownMlsProfiles((rule, f) => found.push([rule, f.message]), [doc], { byKind: () => [] });
+  assert.deepEqual(found, [['MLS-PROFILE-UNKNOWN', 'mls.profile: no mls-profile data file has meta.id "test-mls" (loaded profiles: none)']]);
 });
 
 test('Step 2.5: engine data is loaded only when a profile is named (invalid engine data exits 2 then)', async () => {

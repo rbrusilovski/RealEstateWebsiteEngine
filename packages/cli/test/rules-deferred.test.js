@@ -90,7 +90,8 @@ test('data validate: checklist-only and later-phase rules pass; check --site lis
     const repoDeferred = ['REALTOR-BLOCK-R-SIZE', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'NAR-12-11'];
     // Step 4.4 adds the national checklist-only EHO-WEBSITE-MANDATE, CAN-SPAM-POSTAL-ADDRESS,
     // TCPA-WRITTEN-CONSENT (federal) and CONSENT-10DLC-WORDING (consent).
-    const repoChecklist = ['CAN-SPAM-POSTAL-ADDRESS', 'CONSENT-10DLC-WORDING', 'EHO-WEBSITE-MANDATE', 'FHA-AD-TARGETING', 'TCPA-WRITTEN-CONSENT', 'TX-PROTECTED-CLASSES'];
+    // Step 5.1 adds the national checklist-only MLS-LAST-UPDATED and MLS-NAR-2026-CHANGES (mls/_strict-default.yaml).
+    const repoChecklist = ['CAN-SPAM-POSTAL-ADDRESS', 'CONSENT-10DLC-WORDING', 'EHO-WEBSITE-MANDATE', 'FHA-AD-TARGETING', 'MLS-LAST-UPDATED', 'MLS-NAR-2026-CHANGES', 'TCPA-WRITTEN-CONSENT', 'TX-PROTECTED-CLASSES'];
     const repoListed = [...repoDeferred.map((id) => [id, id === 'NAR-12-11' ? 'checked from Phase 6' : 'checked from Phase 3']), ...repoChecklist.map((id) => [id, 'checklist-only'])]
       .sort((x, y) => x[0].localeCompare(y[0]));
     assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoListed);

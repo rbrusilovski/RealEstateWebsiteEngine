@@ -11,8 +11,9 @@ import { freeClaims } from './free-claims.js';
 import { regZ } from './reg-z.js';
 import { eho } from './eho.js';
 import { consent } from './consent.js';
+import { idx } from './idx.js';
 
 /** @type {import('../../types.js').CheckPlugin[]} */
-const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ, eho, consent];
+const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels, fairHousing, realtor, freeClaims, regZ, eho, consent, idx];
 
 export default compliance;

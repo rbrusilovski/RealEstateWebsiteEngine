@@ -1,0 +1,36 @@
+schema_version: 1
+fixture: true
+client: Maren Okafor, Port Alder Homes
+attributes:
+  - word: Tidal
+    not: Generic beach
+    why: She plans her week around the tide table and talks about it constantly.
+  - word: Neighborly
+    not: Corporate
+  - word: Plainspoken
+    not: Salesy
+  - word: Patient
+    not: Pushy
+audience:
+  who: Port Alder families moving up from starter homes, and sellers referred by past clients
+  site_jobs: [verify_referral, win_listings]
+direction:
+  id: warm-local
+  rationale: Her business is referrals from neighbors who already know her by name.
+signature_move:
+  description: Open houses are published as a tide-table schedule, high and low water beside each showing.
+  source_material: Interview answer about scheduling showings around the tide.
+  source_ref: content/people/maren-okafor.md#interview[1]
+imagery:
+  existing: [headshot on her porch, listing photos for 412 Heron Way]
+  to_shoot: [Salt Cedar Flats at low tide]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock beach sunsets
+  - skyline hero images
+approved_by:
+  type: agent-rubric
+  agent: fixture-review-agent
+  date: 2026-12-15
+  rubric_version: "1"
+  mean_score: 4.2

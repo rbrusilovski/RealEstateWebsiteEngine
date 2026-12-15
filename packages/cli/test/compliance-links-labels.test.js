@@ -325,8 +325,9 @@ test('scope: NY checklist and placement rules are listed for NY sites only; a TX
   assert.ok(tx.every(([id]) => !id.startsWith('NY-')), 'no NY rule for a TX site');
   // Step 4.1 adds the federal FHA-AD-TARGETING and TX-PROTECTED-CLASSES checklist-only rules; Step 4.2 the
   // later-phase NAR-12-11 (Phase 6 legal pages) and REALTOR-BLOCK-R-SIZE (Phase 3); Step 4.4 the national
-  // checklist-only CAN-SPAM-POSTAL-ADDRESS, CONSENT-10DLC-WORDING, EHO-WEBSITE-MANDATE and TCPA-WRITTEN-CONSENT.
-  assert.deepEqual(tx.map(([id]) => id), ['CAN-SPAM-POSTAL-ADDRESS', 'CONSENT-10DLC-WORDING', 'EHO-WEBSITE-MANDATE', 'FHA-AD-TARGETING', 'NAR-12-11', 'REALTOR-BLOCK-R-SIZE', 'TCPA-WRITTEN-CONSENT', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'TX-PROTECTED-CLASSES']);
+  // checklist-only CAN-SPAM-POSTAL-ADDRESS, CONSENT-10DLC-WORDING, EHO-WEBSITE-MANDATE and TCPA-WRITTEN-CONSENT;
+  // Step 5.1 the national checklist-only MLS-LAST-UPDATED and MLS-NAR-2026-CHANGES.
+  assert.deepEqual(tx.map(([id]) => id), ['CAN-SPAM-POSTAL-ADDRESS', 'CONSENT-10DLC-WORDING', 'EHO-WEBSITE-MANDATE', 'FHA-AD-TARGETING', 'MLS-LAST-UPDATED', 'MLS-NAR-2026-CHANGES', 'NAR-12-11', 'REALTOR-BLOCK-R-SIZE', 'TCPA-WRITTEN-CONSENT', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'TX-PROTECTED-CLASSES']);
 
   const r = await checkPages({ 'index.html': '<p>Maren Okafor, Broker.</p>' }, TX);
   assert.ok(r.findings.every((f) => f.rule.startsWith('TX-')));

@@ -127,7 +127,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 4.2 [x] REALTOR® marks and NAR Article 12 linter
 - Step 4.3 [x] "Free" linter and Reg Z trigger check
 - Step 4.4 [x] EHO statement and SMS consent markup checks
-- Step 5.1 [ ] MLS profiles and IDX display check
+- Step 5.1 [x] MLS profiles and IDX display check
 - Step 5.2 [ ] Sold-role and listing photo-rights checks
 - Step 5.3 [ ] Altered-image check
 - Step 5.4 [ ] Listing and statistic staleness check

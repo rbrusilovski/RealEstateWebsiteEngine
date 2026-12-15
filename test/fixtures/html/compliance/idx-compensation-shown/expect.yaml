@@ -1,0 +1,9 @@
+# The Texas good page set with a search page holding a complete IDX block (disclaimer, MLS icon, listing firm on
+# every listing, copyright notice) whose first listing shows "Buyer agent compensation: 2.5%" (Phase 2 Step
+# 5.1). Since the NAR settlement, IDX displays may not show other brokers' offers of compensation, so the run
+# exits 1 with only IDX-NO-COMPENSATION. The site (./site) is harbor-solo-tx with listing_mode: idx_vendor and
+# the strict default MLS profile; the icon PNG is makePng(32, 16, [20, 60, 120]).
+site: ./site
+exit: 1
+rules:
+  - IDX-NO-COMPENSATION

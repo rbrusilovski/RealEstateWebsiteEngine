@@ -154,10 +154,42 @@ page (fail closed), the visible text after a licensee's full name up to the end 
 | `data-re-altered-label` | the visible label saying the image is altered | Step 5.3 |
 | `data-re-original-link` | the link to the unaltered original | Step 5.3 |
 
-Heuristics: a page with an IDX vendor (`listing_mode: idx_vendor`) is checked even without an IDX mark;
+Heuristics: a listings page of a site with an IDX vendor (`listing_mode: idx_vendor`) is checked even without an IDX
+mark (§ IDX blocks below);
 "Sold" text is tied to a listing by the listing's address near it; an image is altered when its `src`
 matches a content image with `altered: true`. The altered label and original link must sit in the image's
 nearest common block.
+
+### IDX blocks (Step 5.1, `compliance.idx`)
+
+- **Blocks.** Every visible `data-re-idx="block"` element is one IDX block; its parts are the visible
+  `data-re-idx` elements inside it (a part outside every block counts for no block). A page with IDX parts but
+  no block mark, and, for a site with `listing_mode: idx_vendor`, a `listings-index` or `listing` page with no
+  block mark, is read as one block: its `<body>` (fail closed). `idxBlocks(page, { idxVendor })` returns them.
+- **Values** come from the site's MLS profile (`mls.profile`, absent means `strict-default`; an unknown id is
+  checked as `strict-default`), with the strict default's value for any value the profile leaves null
+  (`mlsProfileValues(data, id)`).
+- **Disclaimer** (`IDX-DISCLAIMER`): the text of the block's `disclaimer` parts (with none, the block's visible
+  text) holds the profile's `disclaimer_text` word for word (white space runs ignored; case and punctuation
+  kept). With no profile text it holds one of `params.reliability_phrases` ("deemed reliable but not
+  guaranteed"; whole words, case ignored).
+- **MLS icon** (`IDX-MLS-ICON`): a `mls-icon` part that is, or holds, a visible `<img>`, `<svg>` or image input;
+  with no such mark, a visible image in the block whose `alt` text or file name holds one of
+  `params.icon_words` ("MLS"). When the profile names `mls_icon_url`, the image's `src` must be exactly that.
+- **Listing firm** (`IDX-LISTING-FIRM`, when the profile's `listing_firm_attribution.required` is true): every
+  `data-re-listing` card inside the block (with none, the block itself) holds a `listing-firm` part with text,
+  or, with no such mark in it, one of `params.phrases` ("Listing courtesy of", "Listed by" ...). The type-size
+  rule is Phase 3's.
+- **Copyright** (`IDX-COPYRIGHT`): the `copyright` parts' text (with none, the block's) holds the profile's
+  `copyright_notice` word for word, or with no profile text one of `params.markers` ("©", "Copyright", "(c)").
+- **Confidential fields** (`IDX-NO-CONFIDENTIAL`): the block's visible text holds no label of a field in the
+  profile's `confidential_fields` (`params.field_labels`, else the field name with spaces: "showing
+  instructions", "lockbox", "listing agreement type" ...).
+- **Compensation** (`IDX-NO-COMPENSATION`, federal): the block's visible text holds none of `params.labels`
+  ("buyer agent compensation", "co-op compensation" ...), whatever the profile's `compensation_display` (that
+  field is about the client's own listings, never IDX content).
+- `data-re-idx="last-updated"` is not checked: whether the MLS requires it is the checklist-only
+  `MLS-LAST-UPDATED`. Refresh frequency (`refresh_hours`) cannot be seen in built pages.
 
 ## Consent, EHO and REALTOR® marks
 

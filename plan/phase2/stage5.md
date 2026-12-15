@@ -43,12 +43,46 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     `rules_to_confirm` for an IDX site; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] The example profile is labelled as an example in `meta.title`, `mls.label` and its `verify_note`
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
-- **Evidence:**
+  - [x] Test passes (pass signal observed)
+  - [x] The example profile is labelled as an example in `meta.title`, `mls.label` and its `verify_note`
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** built to the D-011 resolution (rules defined once in `_strict-default.yaml`).
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-idx.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh` → combined exit 0
+    (`# tests 37`, `# pass 37`, `# fail 0`; acceptance ends `ALL PASS`). `idx-no-disclaimer` exits 1 with only
+    `IDX-DISCLAIMER`; `idx-compensation-shown` exits 1 with only `IDX-NO-COMPENSATION`; every other fixture
+    unchanged (23/23 fixture tests pass). `compliance-idx.test.js` (14 tests): a complete IDX block passes under
+    `strict-default` and `example-nnrmls` (exit 0); missing parts give the same blocker severity under both;
+    a test profile's own disclaimer, copyright notice and icon URL are required word for word (one changed
+    word fails); `MLS-LAST-UPDATED` and `MLS-NAR-2026-CHANGES` are in `rules_to_confirm` (checklist-only) for
+    the IDX site; an unknown profile is `MLS-PROFILE-UNKNOWN` and is checked as `strict-default`; an
+    `idx_vendor` listings page with no mark is read as one block, a `manual` site's is not.
+  - Regression gate: `npm test` exit 0 (`# tests 674`, `# pass 673`, `# fail 0`, `# skipped 1`; was 658 before);
+    `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node packages/cli/bin/re-engine.js
+    data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage`
+    exit 0 (all files 99.69 lines / 94.36 branches / 99.12 functions; `idx.js` 100 / 89.71 / 100). No
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not needed. No
+    dependency added.
+  - Files: new `data/compliance/mls/_strict-default.yaml` (5 IDX rules, blockers, NNRMLS [P]; 2 checklist
+    rules, unverified/info), `data/compliance/mls/example-nnrmls.yaml` (header only), `IDX-NO-COMPENSATION` in
+    `data/compliance/federal.yaml` (version 2 → 3), `packages/cli/src/checks/compliance/idx.js` (registered in
+    `compliance/index.js`), `packages/cli/test/compliance-idx.test.js`, fixtures
+    `test/fixtures/html/compliance/{idx-no-disclaimer,idx-compensation-shown}/` (tx-good pages plus
+    `search/index.html`; `site/` = harbor-solo-tx with `listing_mode: idx_vendor`, `mls.idx_vendor`).
+    Docs: `docs/contracts/compliance-markup.md` (§ IDX blocks, marks implemented), `check-plugins.md`,
+    `data-files.md`, `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`.
+  - Existing tests updated (expectations changed only because a plugin, rules or profiles were added; none
+    weakened): `check-plugins.test.js` and `validate-plugins.test.js` (plugin lists gain `compliance.idx`),
+    `data-validate.test.js` (cross-check list gains `compliance.idx`), `rules-deferred.test.js` and
+    `compliance-links-labels.test.js` (national checklist rules gain `MLS-LAST-UPDATED`,
+    `MLS-NAR-2026-CHANGES`), `compliance-eho-consent.test.js` (federal.yaml version 3), and the Step 2.5
+    "loaded profiles" tests in `content-validate.test.js`: temporary roots copy `data/compliance/`, so the real
+    profiles now load (message lists `example-nnrmls, strict-default, test-mls`; a bare root lists
+    `example-nnrmls, strict-default` and accepts `example-nnrmls`); the "loaded profiles: none" wording, which
+    no engine root can reach any more, is asserted on `reportUnknownMlsProfiles` with data holding no profile.
+    No existing `expect.yaml` changed.
 - **Notes:** 2026-12-15 builder stopped before writing code (dispatch rule: a plan instruction that
   contradicts the code). The deliverable puts the same five rule ids (`IDX-DISCLAIMER`, `IDX-MLS-ICON`,
   `IDX-LISTING-FIRM`, `IDX-COPYRIGHT`, `IDX-NO-CONFIDENTIAL`) in both `_strict-default.yaml` and
@@ -66,6 +100,15 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
   values from the site's profile (falling back to strict-default values for any value a profile omits).
   Rule severity is therefore the same under both profiles. Update the Step 2.5 "loaded profiles" test
   expectations as needed when real profiles load. Status reset to [ ] for rebuild.
+  2026-12-15 rebuild: one failed attempt in the new unit test (a test profile with `mls_icon_url:
+  /media/fixture-mls.png` failed `relOrHttpsUrl`, which takes a relative path without a leading slash, so the
+  run exited 2); the test now uses an https URL. Choices: a profile value left `null` falls back to the strict
+  default's (the example's disclaimer, notice and icon are null because the report quotes none); with no
+  profile text the disclaimer must hold "deemed reliable but not guaranteed" and the notice a copyright mark;
+  `IDX-NO-COMPENSATION` ignores `compensation_display` (that field concerns the client's own listings, never
+  IDX content); `data-re-idx="last-updated"` and `refresh_hours` are not checked (checklist-only
+  `MLS-LAST-UPDATED`; refresh is not visible in built pages); the strict default sets
+  `sold_display_allowed: false` (strictest; no check reads it in this step).
 
 ## Step 5.2: Sold-role and listing photo-rights checks
 - **Goal:** `check --site` blocks "sold" claims on pages that do not state the client's role in that

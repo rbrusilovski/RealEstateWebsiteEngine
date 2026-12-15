@@ -4,12 +4,14 @@
 # Equal Housing Opportunity statement (compliance.eho, a warn: recommended, not federally mandated on
 # websites), whether a state mandates it (unverified) and the CAN-SPAM and TCPA rules that Phase 6's
 # newsletter and lead handler implement (checklist-only). The SMS consent markup rules live in consent.yaml.
+# Step 5.1 adds the NAR settlement rule that IDX displays show no other broker's compensation offer
+# (compliance.idx); the other IDX display rules live in mls/_strict-default.yaml.
 meta:
   id: federal
   title: Federal compliance rules
   kind: rules
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -33,7 +35,11 @@ meta:
       url: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business
       evidence_label: P
       retrieved: 2026-12-15
-  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising, Equal Housing Opportunity statement) and §4.5 (TCPA, CAN-SPAM) and the pages above; confirm every rule below."
+    - title: "NNRMLS Rules and Regulations (effective 2025-08-20), §6.B, §6.C, §12.G"
+      url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising, Equal Housing Opportunity statement), §4.5 (TCPA, CAN-SPAM) and §4.7 (NAR settlement) and the pages above; confirm every rule below."
 rules:
   - id: FHA-AD-TARGETING
     title: Paid housing ads are not targeted by protected traits
@@ -126,3 +132,42 @@ rules:
     verify_note: "Niche report §4.5: TCPA prior express written consent (47 CFR §64.1200(f)(9)): a written agreement bearing the person's signature that clearly authorizes the seller to deliver such calls to a specified number, with a clear and conspicuous disclosure that they are not required to sign as a condition of purchase; telephone solicitations only 8 a.m. to 9 p.m. (§64.1200(c)(1)); revocation honoured within 10 business days (§64.1200(a)(11)); engine requirement: \"MUST record consent evidence server-side\". Checklist-only until Phase 6's lead handler; the form markup is checked by the CONSENT-* rules (consent.yaml). Re-read §64.1200."
     non_suppressible: true
     fix: "Text or autodial a lead only with their recorded written consent for that number (the unchecked SMS box), call between 8 a.m. and 9 p.m. their time, and stop within 10 business days when they revoke; confirm with your broker of record."
+  - id: IDX-NO-COMPENSATION
+    title: IDX displays show no offer of compensation
+    description: "No IDX block shows another broker's offer of compensation to buyer brokers (NAR settlement, effective 2024-08-17): IDX and VOW displays may not show other brokers' compensation offers. A listing broker may advertise potential compensation sharing only for its own exclusive listings, outside IDX."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Visible labels of a compensation offer inside an IDX block (whole words, case ignored).
+      labels:
+        - buyer agent compensation
+        - buyer's agent compensation
+        - buyer broker compensation
+        - buyer's broker compensation
+        - buyer agency compensation
+        - buyer's agency compensation
+        - cooperating broker compensation
+        - co-op compensation
+        - cooperative compensation
+        - compensation offered
+        - compensation offer
+        - offer of compensation
+        - selling office compensation
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), §6.B, §6.C, §12.G"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§12.G (IDX display of compensation), §6.B-§6.C"
+      - title: "eSEOspace, NAR settlement website changes (summary of NAR FAQs)"
+        url: https://eseospace.com/blog/nar-settlement-website-changes/
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.7: \"IDX/VOW displays may not show other brokers' compensation offers; a listing broker may advertise potential compensation sharing for its own exclusive listings\" (MLS rule text [P] NNRMLS §6.B, §6.C, §12.G; NAR FAQ summary [S], the NAR FAQ PDF could not be fetched); engine requirement: \"MUST exclude compensation fields from any IDX display\"; §3.1: \"No display of offers of compensation from listing brokers to buyer brokers\"; §10 item 4 (FAQ numbers secondary only). Re-read the NNRMLS rules PDF and NAR's settlement FAQs."
+    non_suppressible: true
+    fix: "Remove buyer-broker compensation fields from every IDX display (configure the IDX vendor to hide them); never show another broker's compensation offer on the site."

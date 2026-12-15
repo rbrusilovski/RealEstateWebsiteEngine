@@ -1,0 +1,9 @@
+# The Texas good page set with a search page holding an IDX block (Phase 2 Step 5.1). The site (./site, a copy
+# of harbor-solo-tx with listing_mode: idx_vendor and no mls.profile, so the strict default applies) shows two
+# IDX listings, each naming its listing firm, with the MLS icon, the MLS copyright notice and a last-updated
+# line, but no MLS disclaimer: the run exits 1 with only IDX-DISCLAIMER. The icon PNG is
+# makePng(32, 16, [20, 60, 120]) from test/fixtures/tools/make-png.js.
+site: ./site
+exit: 1
+rules:
+  - IDX-DISCLAIMER

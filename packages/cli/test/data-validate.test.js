@@ -215,6 +215,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       // Step 4.4: the EHO statement and the SMS consent markup rules.
       { id: 'compliance.eho', rules: ['EHO-STATEMENT'] },
       { id: 'compliance.consent', rules: ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED'] },
+      // Step 5.1: the IDX display rules (mls/_strict-default.yaml and federal.yaml).
+      { id: 'compliance.idx', rules: ['IDX-COPYRIGHT', 'IDX-DISCLAIMER', 'IDX-LISTING-FIRM', 'IDX-MLS-ICON', 'IDX-NO-COMPENSATION', 'IDX-NO-CONFIDENTIAL'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);

@@ -312,6 +312,20 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   person's name or the site's display name), `condition-of-purchase`, `privacy-link`, `sms-terms-link` (a
   link counts when its text contains one of the labels and its target opens, as `targetProblem` in
   `required-links.js`). Scripts are not run.
+- `compliance.idx` (`idx.js`, Step 5.1; no required input, command `check`; tags compliance, idx; rules
+  `IDX-DISCLAIMER`, `IDX-MLS-ICON`, `IDX-LISTING-FIRM`, `IDX-COPYRIGHT`, `IDX-NO-CONFIDENTIAL` in
+  `data/compliance/mls/_strict-default.yaml` and `IDX-NO-COMPENSATION` in `data/compliance/federal.yaml`, all
+  blockers). The rules are defined once (decision D-011) and read from the registry; the values come from the
+  site's MLS profile (`site.mls.profile`, absent or unknown means `strict-default`) with the strict default's
+  value for each value the profile leaves null (`mlsProfileValues(data, id)`), so severity is the same under
+  every profile. Without `--site` the strict default applies and only marked blocks are read. It reads every IDX
+  block (`idxBlocks(page, { idxVendor })`: `data-re-idx="block"` elements, else the page body on a page with
+  IDX parts, or on a `listings-index` or `listing` page of an `idx_vendor` site) as the markup contract
+  § IDX blocks says. One finding per block and rule, located at the block's start tag (at the page for a page
+  read as a block), keyed `block<n>` (the block's place on the page); `evidence` holds the rule's problem
+  (`marked`, `profile_text`, `profile_icon`, `listings`, `missing`, `missing_listing_ids`, `fields`, `labels`)
+  plus `profile`, `profile_requested`, `block` (`markup`, `parts` or `page`), `block_index` and `page_kind`.
+  `blockProblems(block, values, params)` is the pure checker.
 
 ## Producers
 
