@@ -288,4 +288,32 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
   - [ ] Committed on `phase-2`
 - **Status:** [ ]
 - **Evidence:**
-- **Notes:**
+- **Notes:** 2026-12-15 builder stopped before writing code (dispatch rule: a plan instruction that
+  contradicts the code). The Rules deliverable puts `LISTING-STATUS-STALE` in `states/TX.yaml` (TX
+  §535.155(d)(14) [P]) and a general warn for other states with `exclude_states: [TX]`; read as one rule id in
+  two files, the loader refuses it (rule ids are global, as D-011 found for the IDX rules). Probe on the repo
+  (temporary append of one well-formed `LISTING-STATUS-STALE` rule, reverted with `git checkout`): appended to
+  `states/TX.yaml` only, `node packages/cli/bin/re-engine.js data validate` exits 0 (PASS); appended to both
+  `states/TX.yaml` and `nar-code.yaml`, it exits 1: "DATA-DUPLICATE-ID data/compliance/states/TX.yaml:283:5
+  (field /rules/9/id) — rule id LISTING-STATUS-STALE is defined more than once (first in
+  data/compliance/nar-code.yaml)". Every other reading breaks something else the plan states:
+  (A) one `LISTING-STATUS-STALE` for every state in `nar-code.yaml` beside `LISTING-STATUS-LABEL` (which already
+  cites §535.155(d)(14) for all states, Step 5.2), sources §535.155(d)(14) [P] and SoP 12-8 [P], no
+  `exclude_states`: every Expected result holds unchanged, but the rule is not in `TX.yaml`;
+  (B) the Step 5.3 pattern (`CA-ALTERED-IMAGE` + `ALTERED-IMAGE` with `exclude_states: [CA]`):
+  `TX-LISTING-STATUS-STALE` in `TX.yaml` plus a general `LISTING-STATUS-STALE` with `exclude_states: [TX]`:
+  follows the state-code convention and the plan's file layout, but harbor (TX) then gives
+  `TX-LISTING-STATUS-STALE`, not the `LISTING-STATUS-STALE` the Expected line and the harbor deliverable name;
+  (C) `LISTING-STATUS-STALE` in `TX.yaml` plus the general warn under a new id (e.g. `LISTING-STATUS-STALE-GENERAL`)
+  with `exclude_states: [TX]`: keeps the Expected ids but a `TX.yaml` rule then lacks the `TX-` prefix the
+  Conventions require. Both rules are warn under every option, so severity does not differ. Builder's lean: (B)
+  (matches Step 5.3 and the traceability row listing 5.4 under the state files), with the Expected lines revised
+  to `TX-LISTING-STATUS-STALE` for harbor; (A) if the Expected ids must stay. `STAT-STALE`, the plugin, the
+  tests and the fixture upkeep are not affected and can be built as written once the rule ids are settled.
+  Stage 5 validation not run (it needs this step's staleness test).
+  2026-12-15 boss resolution (D-012, revision log): option (B). `TX-LISTING-STATUS-STALE` (warn, TX
+  §535.155(d)(14) [P]) lives in `states/TX.yaml`; the general `LISTING-STATUS-STALE` (warn) lives with the
+  other listing rules in `nar-code.yaml` with `applies_to.exclude_states: [TX]`. Read every Expected and
+  harbor line in this step as: a TX site (harbor, `tx-good`) gives `TX-LISTING-STATUS-STALE`; the 9/10/11-day
+  test cases assert the general id for a non-TX client and the TX id for a TX client (cover both). Status
+  reset to [ ] for rebuild.

@@ -130,7 +130,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 5.1 [x] MLS profiles and IDX display check
 - Step 5.2 [x] Sold-role and listing photo-rights checks
 - Step 5.3 [x] Altered-image check
-- Step 5.4 [ ] Listing and statistic staleness check
+- Step 5.4 [ ] Listing and statistic staleness check (stopped: `LISTING-STATUS-STALE` defined twice vs `DATA-DUPLICATE-ID`; needs a decision, see stage5.md Notes)
 - Step 6.1 [ ] Report header, Rules to confirm from data, `--broker-checklist`
 - Step 6.2 [ ] Release staleness scoped to the site's rules
 - Step 6.3 [ ] Compliance data completeness tests
@@ -244,3 +244,4 @@ Traceability (roadmap Phase 2 item → step):
 - 2026-12-15 — plan review (4b): Step 5.4 limits listing staleness to active and pending listings, names the statistic sources, and corrects the harbor expectation — harbor's active listing (2026-11-20) and statistic (as_of 2026-01-05) are stale at the pinned clock, so they give warns (exit stays 0), not "no stale item".
 - 2026-12-15 — boss (4c), after Step 1.4: `claude plugin validate .` 2.1.347 prints no `Validating mcp:` line for a valid `.mcp.json`; it lists the server under "Provides:" (the line appears only when the file has errors). Pass signal ("Validation passed", exit 0) unchanged; Step 1.4 left as written (finished step); later checks use "Validation passed" plus the "mcpServers: website-engine" Provides line. The validator also notes "Hosts not declared … network.hosts" (plugin-directory advisory, not a failure).
 - 2026-12-15 (boss, D-011): Step 5.1 deliverable changed. Rule ids are global (`DATA-DUPLICATE-ID`), so the IDX rules and the two MLS checklist rules live only in `_strict-default.yaml`; `example-nnrmls.yaml` carries its `mls` header values only, and `compliance.idx` takes values from the site's profile with strict-default fallback. Severity is the same under both profiles (conservative: the strict default's).
+- 2026-12-15 (boss, D-012): Step 5.4 rule ids changed. Rule ids are global, so the TX listing-status rule is `TX-LISTING-STATUS-STALE` in `states/TX.yaml` (Step 5.3's CA pattern) and the general `LISTING-STATUS-STALE` warn sits in `nar-code.yaml` with `exclude_states: [TX]`. Harbor and `tx-good` give `TX-LISTING-STATUS-STALE`; Expected lines read accordingly. Severity unchanged (warn).
