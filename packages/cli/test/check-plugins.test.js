@@ -116,7 +116,7 @@ test('site plugin skipped without --site: status skipped + CHECK-SKIPPED', async
 });
 
 test('default plugins are html-basics and site-gates, then the compliance plugins (Phase 2)', () => {
-  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z', 'compliance.eho', 'compliance.consent', 'compliance.idx', 'compliance.listings']);
+  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z', 'compliance.eho', 'compliance.consent', 'compliance.idx', 'compliance.listings', 'compliance.altered-images']);
 });
 
 test('J1-3: check enforces the producer cross-check (rule with no registered producer -> exit 2)', async () => {

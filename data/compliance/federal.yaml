@@ -6,12 +6,14 @@
 # newsletter and lead handler implement (checklist-only). The SMS consent markup rules live in consent.yaml.
 # Step 5.1 adds the NAR settlement rule that IDX displays show no other broker's compensation offer
 # (compliance.idx); the other IDX display rules live in mls/_strict-default.yaml.
+# Step 5.3 adds ALTERED-IMAGE (compliance.altered-images, a warn outside California; CA-ALTERED-IMAGE in
+# states/CA.yaml is the California blocker).
 meta:
   id: federal
   title: Federal compliance rules
   kind: rules
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -171,3 +173,27 @@ rules:
     verify_note: "Niche report §4.7: \"IDX/VOW displays may not show other brokers' compensation offers; a listing broker may advertise potential compensation sharing for its own exclusive listings\" (MLS rule text [P] NNRMLS §6.B, §6.C, §12.G; NAR FAQ summary [S], the NAR FAQ PDF could not be fetched); engine requirement: \"MUST exclude compensation fields from any IDX display\"; §3.1: \"No display of offers of compensation from listing brokers to buyer brokers\"; §10 item 4 (FAQ numbers secondary only). Re-read the NNRMLS rules PDF and NAR's settlement FAQs."
     non_suppressible: true
     fix: "Remove buyer-broker compensation fields from every IDX display (configure the IDX vendor to hide them); never show another broker's compensation offer on the site."
+  - id: ALTERED-IMAGE
+    title: Digitally altered listing images are labelled and linked to the original
+    description: "A digitally altered or virtually staged listing image carries an adjacent label saying so and a link to the unaltered original, so the image does not mislead (NAR Code of Ethics, Standard of Practice 12-10, misleading images). California makes this a legal requirement (CA-ALTERED-IMAGE)."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      exclude_states: [CA]
+      pages: [all]
+    params:
+      # Same values as CA-ALTERED-IMAGE (niche §4.8 engine requirement: the same label and link in all states).
+      label_phrases: [virtually staged, digitally altered]
+      original_link_words: [original, unaltered]
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-10 (misleading images)"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-10"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8: \"NAR SoP 12-10 also bars misleading images nationally\"; engine requirement: \"MUST apply this in all states (best practice) and enforce it as blocking in CA\". Outside California the label and link are best practice, so the rule warns; a site licensed in California gets CA-ALTERED-IMAGE instead (exclude_states: [CA]). Re-read SoP 12-10."
+    non_suppressible: true
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link)."

@@ -341,6 +341,17 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   confirm the MLS's terms. `listingProblems(block, listing, params, { inIdx, known })` is the pure checker. The MLS
   profile's `sold_display_allowed` is not read: it governs IDX display of MLS sold data, not the client's own
   closed transactions.
+- `compliance.altered-images` (`altered-images.js`, Step 5.3; no required input, command `check`; tags compliance,
+  altered-images; rules `CA-ALTERED-IMAGE` (blocker, `states/CA.yaml`) and `ALTERED-IMAGE` (warn,
+  `federal.yaml`, `exclude_states: [CA]`)). One rule per run: `CA-ALTERED-IMAGE` when it is in scope (a site
+  licensed in California, or a run without `--site`, where every rule is in scope: fail closed), else
+  `ALTERED-IMAGE`. It reads every page's altered images, labels and original links as the markup contract
+  § Altered images says (`alteredImages`, `alteredLabels`, `originalLinks`; content images with `altered: true`
+  only with `--site`, `contentAlteredImages(site)`). One finding per image that lacks an adjacent label
+  (`no-label`) or an adjacent original link that opens (`no-original-link`), located at the image's start tag,
+  keyed `img<n>` (its place among the page's altered images); `evidence: { problems, src, image (markup or
+  content), content_file, content_field, original_url, labels_marked, marked_labels_without_phrase, links_marked,
+  page_kind }`. `imageProblems(image, labels, links)` is the pure checker.
 
 ## Producers
 

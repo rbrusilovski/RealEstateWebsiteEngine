@@ -27,7 +27,9 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
   strict-default`, the strictest values, used when a site names no profile) holds the IDX display rules `IDX-*`
   checked by `compliance.idx` and the checklist-only `MLS-LAST-UPDATED` and `MLS-NAR-2026-CHANGES`;
   `example-nnrmls.yaml` is one MLS's 2025 rules as an example only and carries its header values only (rule ids
-  are global, decision D-011). `compliance/federal.yaml` holds `IDX-NO-COMPENSATION` (Phase 2).
+  are global, decision D-011). `compliance/federal.yaml` holds `IDX-NO-COMPENSATION` and `ALTERED-IMAGE`
+  (altered listing images outside California; `states/CA.yaml` holds the California blocker
+  `CA-ALTERED-IMAGE`), checked by `compliance.idx` and `compliance.altered-images` (Phase 2).
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.

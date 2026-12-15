@@ -218,6 +218,26 @@ nearest common block.
   `closed`, is reported; so is a sold claim for a listing with `prior_firm_name` whose block does not name that
   firm.
 
+### Altered images (Step 5.3, `compliance.altered-images`)
+
+- **Altered images.** `alteredImages(page, contentImages)` returns every visible image marked `data-re-altered`
+  (the mark on an `<img>`, or the visible images inside a marked `<figure>` or other container; a marked element
+  holding no image stands for the image) and, with `--site`, every visible unmarked `<img>` whose file matches a
+  content image with `altered: true` (any collection; same file name, with the extension and anything after the
+  first "." ignored, so a build's `412-heron-way-2.a1b2.webp` matches `412-heron-way-2.png`).
+- **Label.** With any visible `data-re-altered-label` mark on a page, only marks count there, and a mark counts
+  only when its text holds one of the rule's `params.label_phrases` ("virtually staged", "digitally altered";
+  whole words, case ignored). With none, the innermost visible elements whose text holds a phrase are labels.
+  Image `alt` text is never a label (`textWithoutAlt`).
+- **Original link.** With any visible `data-re-original-link` mark on a page, only marks count: the marked `<a
+  href>`, or the first visible one inside the mark (a mark with none has no target). With none, a visible `<a
+  href>` counts when its text holds one of `params.original_link_words` ("original", "unaltered") or its address
+  names the same file as the content image's `original_url`. The target must open, as for required links (an
+  http(s) address, or a file of the built site).
+- **Adjacent.** The image passes when a label and an original link that opens are each adjacent to it (their
+  nearest common block is narrower than the page, § Adjacency and block scope); a caption in the image's
+  `<figure>` is the usual place. Size and conspicuousness are Phase 3's.
+
 ## Consent, EHO and REALTOR® marks
 
 | Mark | On | Read by |

@@ -1,11 +1,13 @@
 # California state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (California, DRE). Step 3.4 adds the identity and license-number rules; later steps add the rest.
+# (California, DRE). Step 3.4 adds the identity and license-number rules; later steps add the rest. Step 5.3 adds
+# AB 723 (niche §4.8): CA-ALTERED-IMAGE (checked by compliance.altered-images) and the checklist-only
+# CA-AB723-EFFECTIVE-DATE.
 meta:
   id: state-ca
   title: California state compliance profile
   kind: state-profile
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -200,3 +202,47 @@ rules:
     verify_note: "Niche report §9, Fair housing row, California column: \"+ CA protected classes [state list UNVERIFIED here]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
     non_suppressible: true
     fix: "Ask your broker of record which classes California and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
+  - id: CA-ALTERED-IMAGE
+    title: Digitally altered listing images are labelled and linked to the original (AB 723)
+    description: "A broker or salesperson who includes a digitally altered image in advertising for a property sale discloses the alteration reasonably conspicuously on or adjacent to the image, with access (a link, URL or QR code) to the unaltered image; on websites they control, the unaltered versions are included or linked (B&P §10140.8, added by AB 723). Basic edits (lighting, white balance, color correction, cropping, straightening, exposure) are not alterations."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      # The label that must sit next to an altered image (niche §4.8: "Virtually staged / digitally altered");
+      # either phrase counts (whole words, case- and accent-insensitive).
+      label_phrases: [virtually staged, digitally altered]
+      # Words that mark an unmarked link as the link to the unaltered original (a link whose address is the
+      # content image's original_url counts too).
+      original_link_words: [original, unaltered]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "AB 723 (Ch. 497, Stats. 2025), adding Business and Professions Code §10140.8, bill page"
+        url: https://calmatters.digitaldemocracy.org/bills/ca_202520260ab723
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8 [P] (bill page, chaptered 2025-10-10 as Ch. 497, Stats. 2025, adding B&P §10140.8): disclose the alteration reasonably conspicuously on or adjacent to the image, with access to the unaltered image; engine requirement: \"when altered=true, MUST render an adjacent 'Virtually staged / digitally altered' label and a link to the original; MUST apply this in all states (best practice) and enforce it as blocking in CA\". Adjacent means in the image's nearest common block narrower than the page (markup contract). Prominence (\"reasonably conspicuously\") is not measured in Phase 2. Re-read the bill text of B&P §10140.8."
+    non_suppressible: true
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), for example in the image's <figcaption>."
+  - id: CA-AB723-EFFECTIVE-DATE
+    title: AB 723 effective date
+    description: "The date from which California's altered-image rule (AB 723, B&P §10140.8) applies is taken as 2026-01-01, California's default for new statutes, from secondary sources; the bill page read does not state it, so the broker of record confirms it (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [CA]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "BuildMyListing, AB 723 compliance guide (secondary)"
+        url: https://buildmylisting.com/ab-723-compliance-guide
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8: \"Effective date: California's default of 2026-01-01 per secondary sources [S]; not stated on the page read\"; §10 open question 9: \"AB 723 effective date (2026-01-01 assumed from CA default and secondary sources)\". Kept unverified and checklist-only even though the source is [S] (roadmap Phase 2 list, plan A4). The check CA-ALTERED-IMAGE applies regardless of the date. Confirm the effective date on the chaptered bill or with the broker of record."
+    non_suppressible: true
+    fix: "Ask your broker of record to confirm the date AB 723 took effect; label altered images either way."

@@ -98,6 +98,13 @@
   (`data-re-listing`, or the text around a listing's street address) to `content/listings/` and reads the role
   from `data-re-sold-role`; both marks are read as implemented. The `tx-good` fixture gains a sold page with
   harbor's closed listing and its role; new fixture `sold-without-role`.
+- Altered images (Step 5.3): `states/CA.yaml` version 4 gains `CA-ALTERED-IMAGE` (blocker, AB 723 / B&P §10140.8)
+  and the checklist-only `CA-AB723-EFFECTIVE-DATE` (unverified); `federal.yaml` version 4 gains `ALTERED-IMAGE`
+  (warn, NAR SoP 12-10, every state but California). The new plugin `compliance.altered-images` finds altered
+  images (`data-re-altered`, or with `--site` an image whose file matches a content image with `altered: true`)
+  and asks for an adjacent "Virtually staged" / "Digitally altered" label (`data-re-altered-label`) and a link to
+  the unaltered original that opens (`data-re-original-link`); the three marks are read as implemented. New
+  fixtures `altered-ca-no-original` (exit 1) and `altered-tx-no-original` (exit 0, warn).
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

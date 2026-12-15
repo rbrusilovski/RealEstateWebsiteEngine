@@ -78,7 +78,13 @@ later-phase rules `TX-IABS-LINK-SIZE` and `TX-CPN-LINK-SIZE` (params `min_sizes`
 per label) and `NY-HOUSING-NOTICE-PLACEMENT`, and the checklist-only rules `NY-LICENSE-TYPE-WORDING`,
 `NY-REASONABLE-ACCOMMODATION-LINK` and `NY-SOP-POSTING` (plan A4). Step 4.1 adds to every supported state
 profile the checklist-only `<CODE>-PROTECTED-CLASSES` (`engine.checklist`, `unverified`, `info`: the state's
-own protected classes, which the research does not list; CA, FL, WA version 3, TX, NY version 4).
+own protected classes, which the research does not list; CA, FL, WA version 3, TX, NY version 4). Step 5.3
+adds to `CA.yaml` (version 4) `CA-ALTERED-IMAGE` (`check: compliance.altered-images`, blocker, primary: the AB 723
+bill page, B&P §10140.8 [P]; `applies_to.states: [CA]`, `pages: [all]`; params `label_phrases` ("virtually
+staged", "digitally altered": the label next to an altered image) and `original_link_words` ("original",
+"unaltered": the words that make an unmarked link the link to the original)) and the checklist-only
+`CA-AB723-EFFECTIVE-DATE` (`engine.checklist`, `unverified`, `info`; the effective date comes from a secondary
+source, plan A4).
 `test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
 
 ### Kind `mls-profile`
@@ -177,6 +183,10 @@ Step 4.4 (version 2) adds the Equal Housing Opportunity rule and three checklist
 Step 5.1 (version 3) adds `IDX-NO-COMPENSATION` (`compliance.idx`, blocker, primary: NNRMLS §6.B, §6.C, §12.G
 [P] and a summary of NAR's settlement FAQs [S]; `params.labels`: visible labels of a compensation offer in an
 IDX block, "buyer agent compensation", "co-op compensation" ...).
+
+Step 5.3 (version 4) adds `ALTERED-IMAGE` (`compliance.altered-images`, warn, primary: NAR SoP 12-10 [P];
+`applies_to.exclude_states: [CA]`, `pages: [all]`; the same `label_phrases` and `original_link_words` as
+`CA-ALTERED-IMAGE`, which is the California blocker).
 
 ### SMS consent
 

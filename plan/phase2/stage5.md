@@ -210,12 +210,45 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-altered.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh` → combined exit 0
+    (`# tests 36`, `# pass 36`, `# fail 0`; acceptance ends `ALL PASS`). `altered-ca-no-original` exits 1 with
+    only `CA-ALTERED-IMAGE` (no-original-link); `altered-tx-no-original` exits 0 with `warn: [ALTERED-IMAGE]`;
+    every other fixture unchanged (26/26 fixture tests). `compliance-altered.test.js` (10 tests): a labelled and
+    linked altered image passes for the CA and the TX client; a missing label, a mark without the words, a label
+    only in the footer (not adjacent), alt text alone, and a link to a missing file each fail; an unmarked
+    "Digitally altered" caption and an unmarked http(s) "Unaltered photo" link pass; `CA-AB723-EFFECTIVE-DATE` is
+    in `rules_to_confirm` for the CA site and not the TX site; a CA+TX site gets only the CA blocker; without
+    `--site` the CA rule is reported (fail closed); an unmarked built image (`412-heron-way-2.a1b2c3.webp`) is
+    altered when harbor's content image is `altered: true`, and a link to its `original_url` counts.
+  - Regression gate: `npm test` exit 0 (`# tests 702`, `# pass 701`, `# fail 0`, `# skipped 1`; was 690);
+    `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node packages/cli/bin/re-engine.js
+    data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0
+    (all files 99.70 lines / 94.12 branches / 98.92 functions; `altered-images.js` 100 / 88.62 / 97.50). No
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change; no dependency added.
+  - Files: `data/compliance/states/CA.yaml` (version 3 → 4: `CA-ALTERED-IMAGE` blocker, AB 723 bill page [P];
+    `CA-AB723-EFFECTIVE-DATE` checklist-only, unverified, [S] source), `data/compliance/federal.yaml` (version 3
+    → 4: `ALTERED-IMAGE` warn, SoP 12-10 [P], `exclude_states: [CA]`), new
+    `packages/cli/src/checks/compliance/altered-images.js` (registered in `compliance/index.js`),
+    `packages/cli/test/compliance-altered.test.js`, fixtures `test/fixtures/html/compliance/{altered-ca-no-original,
+    altered-tx-no-original}/` (ca-good and tx-good dists plus one listing page with a marked, labelled altered image
+    and no original link; images from `make-png.js`'s `makePng`). Docs: `docs/contracts/compliance-markup.md`
+    (§ Altered images), `check-plugins.md`, `data-files.md`, `data/README.md`, `CHANGELOG.md`.
+  - Existing tests updated (only because a plugin and rules were added; none weakened): `check-plugins.test.js`,
+    `validate-plugins.test.js`, `data-validate.test.js` (plugin lists gain `compliance.altered-images`),
+    `compliance-eho-consent.test.js` and `compliance-idx.test.js` (federal.yaml version 4). No existing
+    `expect.yaml` changed.
+- **Notes:** Choices: one rule per run, the CA blocker when it is in scope, so a CA+TX site is not reported twice;
+  a run without `--site` has every rule in scope and so reports the CA rule (fail closed). The plugin needs no
+  input (marks work without `--site`, like `compliance.idx`); content images are matched by file stem because
+  builds rename files. The label words are niche §4.8's "Virtually staged / digitally altered"; the words that
+  identify an unmarked original link ("original", "unaltered") are a detection heuristic, not a legal value.
+  No failed attempts beyond one test expectation (`rules_to_confirm` entries are keyed `id`, not `rule`).
 
 ## Step 5.4: Listing and statistic staleness check
 - **Goal:** `check --site` and `content validate` warn when an active or pending listing's status has
