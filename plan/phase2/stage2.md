@@ -42,14 +42,47 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     rule id the test names.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `npm run schemas:check` exits 0; `docs/contracts/data-files.md` updated
-  - [ ] Phase 1 acceptance A4b still passes for every bad fixture (old and new)
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
-- **Evidence:**
+  - [x] Test passes (pass signal observed)
+  - [x] `npm run schemas:check` exits 0; `docs/contracts/data-files.md` updated
+  - [x] Phase 1 acceptance A4b still passes for every bad fixture (old and new)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** (2026-12-15, Node 22.23.5)
+  - Action `node --test --import ./test/setup/no-network.js packages/schema/test/data-schemas.test.js
+    packages/cli/test/data-validate.test.js` → exit 0, `# tests 49 # pass 49 # fail 0`. The new CLI test runs
+    every `test/fixtures/data/good-*.yaml` (5, exit 0, no findings) and `bad-*.yaml` (17, exit 1) through
+    `runCli` and requires each bad fixture to be listed with its rule id: `bad-state-profile-unsupported-no-warning`
+    → DATA-SCHEMA (`/state/operator_warning`), `bad-mls-profile-missing-field` → DATA-SCHEMA (`/mls/refresh_hours`),
+    `bad-term-list-exhaustive` → DATA-SCHEMA (`/not_exhaustive`), `bad-term-list-meta-ref-source` →
+    DATA-SOURCES-MISSING (`/meta/sources/0`), `bad-mls-profile-engine-confidence` → DATA-CONFIDENCE-INVALID.
+  - `npm run schemas:export` wrote `data/schema/{data-file,state-profile,mls-profile,term-list}.schema.json`;
+    `npm run schemas:check` → exit 0, "JSON Schemas up to date (19 files)".
+  - Regression gate: `npm test` exit 0 (482 tests, 481 pass, 0 fail, 1 skipped: the existing root-only J1-19
+    test); `node packages/cli/bin/re-engine.js data validate` exit 0 ("Result: PASS (exit 0)");
+    `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`, with `PASS A4b:` for all 17 bad fixtures (12 old,
+    5 new); `npm run test:coverage` exit 0 (all files 99.62 lines / 96.92 branches / 98.71 functions;
+    `kinds.js` 100/100/100, `policy.js` 100/97.81/100). No dependency added (no `npm audit` needed); no
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change (plugin validate not required).
+  - Files: `packages/schema/src/data/kinds.js` (three kinds, `UNSUPPORTED_STATE_CODE`, `MLS_PROFILE_FIELDS`),
+    `packages/schema/src/data/policy.js` (`checkMetaPolicy`: compliance meta sources need url + retrieved),
+    `packages/schema/src/json-schema.js` (exports the three per-kind JSON Schemas),
+    `data/schema/*.schema.json` (data-file regenerated; state-profile, mls-profile, term-list new),
+    `test/fixtures/data/good-{state-profile,state-profile-unsupported,mls-profile,term-list}.yaml`,
+    `test/fixtures/data/bad-{state-profile-unsupported-no-warning,mls-profile-missing-field,mls-profile-engine-confidence,term-list-exhaustive,term-list-meta-ref-source}.yaml`,
+    `packages/schema/test/data-schemas.test.js`, `packages/schema/test/policy.test.js`,
+    `packages/cli/test/data-validate.test.js`, `docs/contracts/data-files.md` (three kinds, policy item 7),
+    `test/repo/json-schema-drift.test.js`.
+  - Phase 1 tests updated (not weakened): `data-schemas.test.js` "parseDataFile ... rejects unknown kinds"
+    used `term-list` as its unknown kind and asserted the kinds map is `['rules']`; it now uses `wordlist`
+    and asserts the four kinds (term-list is a kind now). `test/repo/json-schema-drift.test.js` lists the three
+    new generated schemas (drift count 16 → 19, J1-5 required-keys check covers them).
 - **Notes:**
+  - Header types chosen where the plan names only the field: `mls.listing_firm_attribution` is
+    `{ required, size_rule? }`; `mls_icon_url`, `copyright_notice`, `disclaimer_text` and `sold_display_years`
+    are nullable (every key stays required so a missing field is DATA-SCHEMA); `confidential_fields` may be
+    empty; term-list category ids must be unique; `operator_warning` needs at least 10 characters.
+  - Meta provenance rule applies to compliance files of every kind (rules files too), per the deliverable.
 
 ## Step 2.2: `applies_to` state exclusion and the out-of-scope finding policy
 - **Goal:** a rule can apply to every state except listed ones, `rules.appliesTo` honours it, and the

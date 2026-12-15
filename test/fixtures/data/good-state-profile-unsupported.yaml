@@ -1,0 +1,22 @@
+# Valid: kind state-profile for unsupported states (federal-only), with the operator warning.
+meta:
+  id: fixture-state-unsupported
+  title: Fixture unsupported-state profile (fictional test data)
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: secondary
+  sources:
+    - title: Trade press summary (fixture)
+      url: https://www.nar.realtor/
+      evidence_label: S
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+state:
+  code: _unsupported
+  name: Unsupported state (fixture)
+  regulator: The state's real estate licensing authority (fixture)
+  supported: false
+  operator_warning: Fixture warning; only federal rules are checked for this state.

@@ -166,13 +166,23 @@ export function checkKnowledgePolicy(fm, { now } = {}) {
 
 /**
  * File-level policy on a (raw) meta envelope: primary needs a P source, no future last_verified,
- * no `engine` confidence in the compliance domain.
+ * and in the compliance domain no `engine` confidence and only `url` sources with `retrieved`. A
+ * compliance file's header facts (a state profile's regulator, an MLS profile's display values, a term
+ * list's categories) carry no sources of their own: the `meta` provenance covers them, so it must be
+ * as checkable as a compliance rule's.
  */
 export function checkMetaPolicy(meta, { now } = {}) {
   const issues = [];
   if (!meta || typeof meta !== 'object') return issues;
   if (meta.domain === 'compliance' && meta.confidence === 'engine') {
     issues.push({ rule: 'DATA-CONFIDENCE-INVALID', path: ['confidence'], message: 'confidence engine is not allowed in the compliance domain' });
+  }
+  if (meta.domain === 'compliance' && validSources(meta.sources)) {
+    meta.sources.forEach((s, i) => {
+      if (!s.url || !s.retrieved) {
+        addMerged(issues, 'DATA-SOURCES-MISSING', ['sources', String(i)], `Compliance source ${i} needs a url and a retrieved date: the meta provenance covers the file's header facts (a ref may be added, not substituted)`);
+      }
+    });
   }
   if (meta.confidence === 'primary' && validSources(meta.sources) && !meta.sources.some((s) => s.evidence_label === 'P')) {
     addMerged(issues, 'DATA-SEVERITY-POLICY', ['sources'], 'confidence primary needs at least one P (primary) source');

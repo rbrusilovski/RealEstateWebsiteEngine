@@ -1,0 +1,38 @@
+# Valid: kind state-profile (supported state) with a header and one rule.
+meta:
+  id: fixture-state-tx
+  title: Fixture Texas state profile (fictional test data)
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: primary
+  sources:
+    - title: Texas Real Estate Commission rules
+      url: https://www.trec.texas.gov/
+      evidence_label: P
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+state:
+  code: TX
+  name: Texas
+  regulator: Texas Real Estate Commission
+  supported: true
+rules:
+  - id: FX-STATE-RULE
+    description: Fixture state rule FX-STATE-RULE used by data validate tests.
+    category: compliance
+    check: compliance.fixture
+    applies_to:
+      states: [TX]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: Texas Real Estate Commission rules
+        url: https://www.trec.texas.gov/
+        evidence_label: P
+        retrieved: 2026-12-01
+    last_verified: 2026-12-01
+    verify_note: Re-read the cited page and confirm the requirement still applies.
+    non_suppressible: true

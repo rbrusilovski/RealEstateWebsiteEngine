@@ -31,9 +31,73 @@ meta:
 rules: [ ... ]              # optional list of rules
 ```
 
-Kinds are a static, frozen map (`DATA_KINDS`, C2). Phase 1 has one kind, `rules`, which allows only
-`meta` and `rules`. Later phases add a kind by editing `kinds.js`. An unknown kind or an extra top-level
-key is `DATA-SCHEMA`. The rule registry collects `rules` from every loaded file regardless of kind.
+Kinds are a static, frozen map (`DATA_KINDS`, C2). Phase 1 added `rules`, which allows only `meta` and
+`rules`; Phase 2 adds `state-profile`, `mls-profile` and `term-list` (below). Later phases add a kind by
+editing `kinds.js`. An unknown kind or an extra top-level key (including another kind's header) is
+`DATA-SCHEMA`. Every kind may carry `rules`; the rule registry collects them from every loaded file
+regardless of kind. In the loaded `DataSet` a file's header is a key of its `body` (`body.state`,
+`body.mls`, `body.categories`), and `byKind('<kind>')` lists the files of one kind. Each kind has its own
+generated JSON Schema (`data/schema/<kind>.schema.json`; `data-file.schema.json` is the `rules` kind).
+
+### Kind `state-profile`
+
+One file per supported state (`data/compliance/states/<CODE>.yaml`) plus the federal-only profile for
+every other state (`states/_unsupported.yaml`, `meta.id: state-unsupported`).
+
+```yaml
+state:
+  code: TX                  # a state or territory code, or "_unsupported"
+  name: Texas
+  regulator: Texas Real Estate Commission
+  supported: true
+  operator_warning: "..."   # optional; required (at least 10 characters) when supported is false
+rules: [ ... ]              # optional
+```
+
+### Kind `mls-profile`
+
+One file per MLS (`data/compliance/mls/<name>.yaml`; `_strict-default.yaml` has `meta.id:
+strict-default`). The header is the niche §3.2 field set plus `example` and `label`; every key is
+required (use `null` where a value is not known), so an unknown key or a missing one is `DATA-SCHEMA`:
+
+```yaml
+mls:
+  listing_firm_attribution:
+    required: true
+    size_rule: "..."           # optional text
+  mls_icon_url: https://...    # https URL or relative path, or null
+  copyright_notice: "..."      # exact notice text, or null
+  disclaimer_text: "..."       # exact disclaimer text, or null
+  refresh_hours: 12            # integer >= 1
+  last_updated_display: true
+  sold_display_allowed: true
+  sold_display_years: 3        # integer >= 0, or null
+  confidential_fields: [showing_instructions]   # may be empty
+  compensation_display: false
+  avm_opt_out_supported: true
+  comments_opt_out_supported: true
+  example: false               # true for a profile that is one MLS's rules shown as an example
+  label: "..."
+rules: [ ... ]                 # optional
+```
+
+### Kind `term-list`
+
+Copy linter term lists (`data/compliance/fair-housing-terms.yaml`). A term list is never a complete list
+of problem words:
+
+```yaml
+not_exhaustive: true                 # literal true; false or absent is DATA-SCHEMA
+reviewed_by: "TODO: <who must review it>"   # or { name, date: YYYY-MM-DD } once a human has reviewed it
+categories:                          # min 1; ids unique within the file
+  - id: occupants                    # kebab-case
+    label: Describing preferred occupants
+    reason: "..."                    # at least 10 characters: why the terms are flagged
+    alternatives: [describe the rooms]   # min 1: property-focused alternatives
+    terms: [ideal for]               # min 1
+    guards: [family room]            # phrases that contain a term but are not flagged; may be empty
+rules: [ ... ]                       # optional
+```
 
 ## Source
 
@@ -75,6 +139,11 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 6. A rule with `category: compliance` must be in a file of `domain: compliance` (`DATA-SEVERITY-POLICY`
    otherwise), so a misfiled legal rule can never escape items 1 and 2. The reverse is allowed: a
    compliance-domain rule with another category is still policed by its domain.
+7. A compliance-domain file's header facts (a state profile's `state`, an MLS profile's `mls`, a term
+   list's `categories`) carry no sources of their own: its `meta` provenance covers them. So a
+   compliance-domain `meta` needs a confidence other than `engine` (`DATA-CONFIDENCE-INVALID`) and every
+   `meta.sources` entry needs a `url` and `retrieved` (`DATA-SOURCES-MISSING`, one finding per meta; a
+   `ref` may be added, not substituted). This applies to compliance files of every kind.
 
 All date comparisons use UTC calendar days: "today" is the UTC date of "now" (`RE_ENGINE_NOW` or the
 clock), and ages (`data stale`, `RELEASE-DATA-STALE`) count whole UTC days.

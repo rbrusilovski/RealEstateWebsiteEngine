@@ -1,0 +1,31 @@
+# Valid: kind term-list, not exhaustive, review pending as a TODO value.
+meta:
+  id: fixture-terms
+  title: Fixture term list (fictional test data)
+  kind: term-list
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: primary
+  sources:
+    - title: HUD advertising and marketing page
+      url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+      evidence_label: P
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+not_exhaustive: true
+reviewed_by: "TODO: a human reviewer has not read this fixture list"
+categories:
+  - id: fixture-occupants
+    label: Describing preferred occupants (fixture)
+    reason: Fixture reason; describe the property, not the people who should live there.
+    alternatives: [describe the rooms and the layout]
+    terms: [fixture-occupant-term]
+    guards: [fixture guard phrase]
+  - id: fixture-neighborhood
+    label: Neighborhood descriptors (fixture)
+    reason: Fixture reason; describe amenities, not who lives nearby.
+    alternatives: [name the nearby parks]
+    terms: [fixture-area-term]
+    guards: []

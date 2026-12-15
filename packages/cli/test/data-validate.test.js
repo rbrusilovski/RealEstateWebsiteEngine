@@ -6,6 +6,7 @@ import path from 'node:path';
 import { main } from '../src/main.js';
 import { loadData, loadCoreRules, loadEngineData, deepFreeze } from '../src/data/load-data.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { runCli } from '../../../test/helpers/run-cli.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const run = (args, env = {}) => main(args, { env: { ...ENV, ...env }, cwd: REPO_ROOT });
@@ -34,6 +35,12 @@ const BAD = {
   'bad-unknown-kind.yaml': ['DATA-SCHEMA'],
   'bad-compliance-category-outside-domain.yaml': ['DATA-SEVERITY-POLICY'], // J1-26
   'bad-future-retrieved.yaml': ['DATA-SEVERITY-POLICY'], // J2-7
+  // Phase 2 Step 2.1: state-profile, mls-profile and term-list kinds and the compliance meta provenance rule.
+  'bad-state-profile-unsupported-no-warning.yaml': ['DATA-SCHEMA'],
+  'bad-mls-profile-missing-field.yaml': ['DATA-SCHEMA'],
+  'bad-mls-profile-engine-confidence.yaml': ['DATA-CONFIDENCE-INVALID'],
+  'bad-term-list-exhaustive.yaml': ['DATA-SCHEMA'],
+  'bad-term-list-meta-ref-source.yaml': ['DATA-SOURCES-MISSING'],
 };
 
 for (const [file, expected] of Object.entries(BAD)) {
@@ -48,6 +55,34 @@ for (const [file, expected] of Object.entries(BAD)) {
     assert.ok(rep.findings[0].location.line >= 1);
   });
 }
+
+test('every good-*/bad-* data fixture through the CLI binary: good exit 0, bad exit 1 with its rule id', () => {
+  const dir = fixture('data');
+  const files = fs.readdirSync(dir).filter((f) => /^(good|bad)-.*\.yaml$/.test(f)).sort();
+  const good = files.filter((f) => f.startsWith('good-'));
+  const bad = files.filter((f) => f.startsWith('bad-'));
+  assert.deepEqual(bad, Object.keys(BAD).sort(), 'every bad data fixture has an expected rule id in BAD');
+  for (const k of ['good-state-profile.yaml', 'good-state-profile-unsupported.yaml', 'good-mls-profile.yaml', 'good-term-list.yaml']) assert.ok(good.includes(k), k);
+  for (const f of good) {
+    const r = runCli(['data', 'validate', `test/fixtures/data/${f}`, '--format', 'json']);
+    assert.equal(r.code, 0, `${f}: ${r.stdout}${r.stderr}`);
+    assert.deepEqual(r.json().findings, [], f);
+  }
+  for (const f of bad) {
+    const r = runCli(['data', 'validate', `test/fixtures/data/${f}`, '--format', 'json']);
+    assert.equal(r.code, 1, `${f}: ${r.stderr}`);
+    assert.deepEqual([...new Set(r.json().findings.map((x) => x.rule))].sort(), BAD[f], f);
+  }
+});
+
+test('new kinds load into the DataSet with their headers as body keys (Step 2.1)', () => {
+  const ds = loadData(['state-profile.yaml', 'state-profile-unsupported.yaml', 'mls-profile.yaml', 'term-list.yaml'].map((n) => fixture(`data/good-${n}`)), { engineRoot: REPO_ROOT, meta: loadCoreRules(REPO_ROOT), now: '2026-12-15' });
+  assert.deepEqual(ds.issues, []);
+  assert.deepEqual(ds.byKind('state-profile').map((f) => f.body.state.code).sort(), ['TX', '_unsupported']);
+  assert.equal(ds.byKind('mls-profile')[0].body.mls.refresh_hours, 12);
+  assert.equal(ds.byKind('term-list')[0].body.not_exhaustive, true);
+  assert.ok(ds.rules.has('FX-STATE-RULE'), 'rules in a state profile join the registry');
+});
 
 test('good compliance file and the engine core rules validate clean', async () => {
   for (const p of ['test/fixtures/data/good-compliance-rules.yaml', 'data/engine/core-rules.yaml']) {

@@ -12,7 +12,7 @@ import { SITE_LAYOUT } from '@website-engine/schema';
 const SCHEMA_FILES = [
   ...['site', 'person', 'listing', 'claim', 'review', 'neighborhood', 'post', 'market-report', 'intake', 'brief', 'suppressions']
     .map((n) => `packages/schema/json/${n}.schema.json`),
-  ...['data-file', 'rule', 'source', 'knowledge-frontmatter'].map((n) => `data/schema/${n}.schema.json`),
+  ...['data-file', 'state-profile', 'mls-profile', 'term-list', 'rule', 'source', 'knowledge-frontmatter'].map((n) => `data/schema/${n}.schema.json`),
   'packages/cli/schema/report.schema.json',
 ];
 const load = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8'));
@@ -20,7 +20,7 @@ const load = (rel) => JSON.parse(fs.readFileSync(path.join(REPO_ROOT, rel), 'utf
 test('schemas:check reports no drift', () => {
   const r = spawnSync(process.execPath, ['--import', NO_NETWORK, 'scripts/export-json-schemas.js', '--check'], { cwd: REPO_ROOT, encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /JSON Schemas up to date \(16 files\)/);
+  assert.match(r.stdout, /JSON Schemas up to date \(19 files\)/);
 });
 
 test('every generated schema compiles under Ajv strict mode and has a .invalid $id', () => {
@@ -108,6 +108,9 @@ function zodSchemasByFile() {
       'packages/schema/json/brief.schema.json': S.createBriefSchema(),
       'packages/schema/json/suppressions.schema.json': S.createSuppressionsSchema().file,
       'data/schema/data-file.schema.json': d.dataFile,
+      'data/schema/state-profile.schema.json': d.byKind['state-profile'],
+      'data/schema/mls-profile.schema.json': d.byKind['mls-profile'],
+      'data/schema/term-list.schema.json': d.byKind['term-list'],
       'data/schema/rule.schema.json': d.rule,
       'data/schema/source.schema.json': d.source,
       'data/schema/knowledge-frontmatter.schema.json': d.knowledgeFrontmatter,

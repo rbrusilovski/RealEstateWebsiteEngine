@@ -19,7 +19,10 @@
         "kind": {
           "type": "string",
           "enum": [
-            "rules"
+            "rules",
+            "state-profile",
+            "mls-profile",
+            "term-list"
           ]
         },
         "domain": {
