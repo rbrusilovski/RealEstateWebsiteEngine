@@ -286,3 +286,66 @@ test('J1-27: !!timestamp and a %YAML 1.1 directive in data -> DATA-YAML-PARSE', 
     }
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('J2-5: a symlinked data file in an explicit dir -> DATA-SCHEMA at the link (exit 1); link-only dir is exit 1, not 2', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-data-'));
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
+  try {
+    fs.copyFileSync(fixture('data/bad-missing-sources.yaml'), path.join(other, 'bad.yaml'));
+    fs.copyFileSync(fixture('data/good-compliance-rules.yaml'), path.join(dir, 'good-compliance-rules.yaml'));
+    fs.symlinkSync(path.join(other, 'bad.yaml'), path.join(dir, 'linked.yaml'));
+    const r = await run(['data', 'validate', dir, '--format', 'json']);
+    assert.equal(r.exitCode, 1, r.stdout + r.stderr);
+    const rep = JSON.parse(r.stdout);
+    assert.deepEqual(rep.findings.map((f) => f.rule), ['DATA-SCHEMA']);
+    assert.match(rep.findings[0].location.file, /linked\.yaml$/);
+    assert.match(rep.findings[0].message, /symbolic link; not read/i);
+    // a directory holding only the link: findings, not the J1-20 "nothing to validate" error
+    fs.rmSync(path.join(dir, 'good-compliance-rules.yaml'));
+    const only = await run(['data', 'validate', dir, '--format', 'json']);
+    assert.equal(only.exitCode, 1, only.stderr);
+    assert.deepEqual(JSON.parse(only.stdout).findings.map((f) => f.rule), ['DATA-SCHEMA']);
+    // an explicit file argument that is a link keeps J1-12 behaviour (followed, validated)
+    const explicit = await run(['data', 'validate', path.join(dir, 'linked.yaml'), '--format', 'json']);
+    assert.deepEqual(rulesOf(explicit), ['DATA-SOURCES-MISSING']);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+});
+
+test('J2-5: a symlinked rule file in engine data -> data validate exit 1, check exit 2 naming the file', async () => {
+  const root = tempEngine();
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
+  try {
+    fs.copyFileSync(fixture('data/good-compliance-rules.yaml'), path.join(other, 'rules.yaml'));
+    fs.mkdirSync(path.join(root, 'data', 'compliance'));
+    fs.symlinkSync(path.join(other, 'rules.yaml'), path.join(root, 'data', 'compliance', 'tx.yaml'));
+    const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
+    assert.equal(v.exitCode, 1, v.stderr);
+    const f = JSON.parse(v.stdout).findings;
+    assert.deepEqual(f.map((x) => [x.rule, x.severity, x.location.root, x.location.file]), [['DATA-SCHEMA', 'blocker', 'engine', 'data/compliance/tx.yaml']]);
+    const c = await run(['check', 'test/fixtures/html/minimal'], { RE_ENGINE_ROOT: root });
+    assert.equal(c.exitCode, 2);
+    assert.match(c.stderr, /DATA-SCHEMA in data\/compliance\/tx\.yaml/);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+});
+
+test('J2-5: a symlinked directory under the data root -> DATA-SCHEMA, its files not read', async () => {
+  const root = tempEngine();
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
+  try {
+    fs.copyFileSync(fixture('data/bad-missing-sources.yaml'), path.join(other, 'bad.yaml'));
+    fs.symlinkSync(other, path.join(root, 'data', 'compliance'));
+    const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
+    assert.equal(v.exitCode, 1, v.stderr);
+    const f = JSON.parse(v.stdout).findings;
+    assert.deepEqual(f.map((x) => [x.rule, x.location.file]), [['DATA-SCHEMA', 'data/compliance']]);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+    fs.rmSync(other, { recursive: true, force: true });
+  }
+});

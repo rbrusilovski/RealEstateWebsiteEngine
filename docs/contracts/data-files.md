@@ -7,8 +7,11 @@ Schemas: `packages/schema/src/data/*.js`. JSON Schemas: `data/schema/*.schema.js
 
 Every `data/**/*.yaml` except the engine's own `data/schema/` is a data file. A directory given to
 `data validate` or `data stale` is walked for `.yaml`, `.yml` and `.md` files (README.md skipped); only the
-engine's `data/schema/` is skipped, never another directory named `schema`. An explicit path that yields no
-such file exits 2 with "no data or knowledge files under <path>", so a command never passes on nothing:
+engine's `data/schema/` is skipped, never another directory named `schema`. A symbolic link found in that
+walk (to a `.yaml`, `.yml` or `.md` file, or to a directory) is never read or followed: it is a `DATA-SCHEMA`
+blocker "Symbolic link; not read" located at the link, so a symlink in the engine's own data stops `check`
+(exit 2) instead of silently dropping its rules. An explicit file argument that is a link is still read (the
+operator's choice). An explicit path that yields no such file (a reported link counts as one) exits 2 with "no data or knowledge files under <path>", so a command never passes on nothing:
 
 ```yaml
 meta:

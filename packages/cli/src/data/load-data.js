@@ -35,26 +35,39 @@ export function deepFreeze(value, seen = new WeakSet()) {
   return value;
 }
 
+/** True when the symbolic link at `abs` points at a directory (stat only; nothing is read). */
+function linksToDirectory(abs) {
+  try { return fs.statSync(abs).isDirectory(); } catch { return false; }
+}
+
 /**
- * List data (.yaml/.yml) and knowledge (.md) files under the given paths, sorted.
- * README.md files and anything under `<engineRoot>/data/schema/` are skipped.
+ * List data (.yaml/.yml) and knowledge (.md) files under the given paths, sorted, as `{ abs, symlink }`.
+ * README.md files and anything under `<engineRoot>/data/schema/` are skipped. J2-5: a symbolic link found
+ * by a directory walk (to a `.yaml`, `.yml` or `.md` file, or to a directory) is listed with
+ * `symlink: true` so the loader reports it instead of dropping it silently; it is never followed. An
+ * explicit file argument is listed as a plain entry even when it is a link (the operator's choice).
+ * @returns {Array<{ abs: string, symlink: boolean }>}
  */
 export function discover(paths, { engineRoot } = {}) {
-  const out = [];
+  const out = new Map();
   // J1-20: only the engine's generated-schema directory is skipped, not any directory named `schema`.
   const schemaDir = engineRoot ? path.join(engineRoot, 'data', 'schema') : null;
   for (const p of paths) {
     const st = fs.statSync(p);
-    if (st.isFile()) { out.push(p); continue; }
+    if (st.isFile()) { if (!out.has(p)) out.set(p, { abs: p, symlink: false }); continue; }
     for (const e of walk(p)) {
-      if (e.type !== 'file') continue;
       const base = path.basename(e.file);
       if (base === 'README.md') continue;
       if (schemaDir && isWithin(schemaDir, e.abs)) continue;
-      if (DATA_EXT.has(e.ext) || e.ext === '.md') out.push(e.abs);
+      const dataLike = DATA_EXT.has(e.ext) || e.ext === '.md';
+      if (e.type === 'symlink') {
+        if (dataLike || linksToDirectory(e.abs)) out.set(e.abs, { abs: e.abs, symlink: true });
+        continue;
+      }
+      if (e.type === 'file' && dataLike && !out.has(e.abs)) out.set(e.abs, { abs: e.abs, symlink: false });
     }
   }
-  return [...new Set(out)].sort();
+  return [...out.values()].sort((a, b) => (a.abs < b.abs ? -1 : a.abs > b.abs ? 1 : 0));
 }
 
 /**
@@ -103,9 +116,14 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     sources.forEach((s, i) => { if (s && typeof s === 'object') checkRef(abs, locate, [...base, 'sources', i, 'ref'], s.ref); });
   };
 
-  for (const abs of discover(paths, { engineRoot })) {
+  for (const { abs, symlink } of discover(paths, { engineRoot })) {
+    // J2-5: a symbolic link found in a walked data or knowledge tree is a blocker, never read or followed.
+    if (symlink) {
+      report('DATA-SCHEMA', abs, 'Symbolic link; not read (data and knowledge trees must hold regular files)', { location: { line: null }, key: 'read:symlink' });
+      continue;
+    }
     // J1-13: every data and knowledge file is read through the 5 MB cap; an oversize file is not parsed.
-    // discover() never yields a symbolic link from a directory walk; an explicit file argument may be one.
+    // An explicit file argument may be a symbolic link (followed: the operator's choice, J1-12).
     const read = readTextCapped(abs, { allowSymlink: true });
     if (!read.ok) {
       report('DATA-SCHEMA', abs, read.reason === 'oversize' ? oversizeMessage(read.size) : 'Not a regular file; it was not read', { location: { line: null }, key: `read:${read.reason}` });
