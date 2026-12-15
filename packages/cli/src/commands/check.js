@@ -23,8 +23,8 @@ export const checkCommand = {
   },
   optionHelp: [
     ['--site DIR', 'Client site directory (content, intake, brief, suppressions).'],
-    ['--only LIST', 'Comma-separated check plugin ids or tags to run.'],
-    ['--release', 'Also run release gates (requires --site).'],
+    ['--only LIST', 'Comma-separated check plugin ids or tags to run (not with --release).'],
+    ['--release', 'Also run release gates (requires --site; cannot be combined with --only).'],
     ['--no-browser', 'Skip browser checks (each reports BROWSER-SKIPPED, a blocker).'],
     ...REPORT_OPTION_HELP,
   ],
@@ -32,6 +32,8 @@ export const checkCommand = {
   async run({ positionals, values, io, env, cwd, plugins = defaultPlugins, getBrowser }) {
     checkFormat(values.format);
     if (values.release && !values.site) throw new UsageError('--release requires --site');
+    // J1-1: a release run is the full gate; selecting plugins would skip release gates silently.
+    if (values.release && values.only !== undefined) throw new UsageError('--release and --only cannot be combined: a release check runs every check plugin');
     const only = values.only === undefined ? [] : values.only.split(',').map((s) => s.trim()).filter(Boolean);
     if (values.only !== undefined && only.length === 0) throw new UsageError('--only needs at least one plugin id or tag');
     const distArg = positionals[0];

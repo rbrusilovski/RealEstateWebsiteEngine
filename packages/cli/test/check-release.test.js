@@ -76,3 +76,14 @@ test('site content problems are findings of the check run', async () => {
 test('fixtureFlags finds nested flags', () => {
   assert.deepEqual(fixtureFlags({ fixture: true, licenses: [{ fixture: true }, { fixture: false }] }), [['fixture'], ['licenses', 0, 'fixture']]);
 });
+
+test('J1-1: --release with --only is a usage error (exit 2, no report); --release alone still fails on FIXTURE-CONTENT', async () => {
+  const r = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--release', '--only', 'html'], { env: { RE_ENGINE_NOW: NOW }, cwd: REPO_ROOT });
+  assert.equal(r.exitCode, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /--release/);
+  assert.match(r.stderr, /--only/);
+  const full = await run(H, ['--release']);
+  assert.equal(full.exitCode, 1);
+  assert.deepEqual(open(full.report, 'blocker'), ['FIXTURE-CONTENT']);
+});

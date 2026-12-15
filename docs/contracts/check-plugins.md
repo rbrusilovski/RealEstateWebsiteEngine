@@ -62,7 +62,8 @@ getBrowser })` accept injected plugins and browser providers for tests.
 3. With `--site`: load the site (content, `intake.yaml`, `brief.yaml`); content, intake and brief
    problems become findings of the run. Load `suppressions.yaml` (file-level problems: exit 2).
 4. Select plugins: `commands` includes `check`; `--only` (ids or tags; matching nothing is exit 2);
-   `releaseOnly` plugins only with `--release`.
+   `releaseOnly` plugins only with `--release`. `--only` together with `--release` is a usage error
+   (exit 2): a release run always runs every plugin.
 5. For each plugin, in order: a missing input → status `skipped` with a reason plus one `CHECK-SKIPPED`
    (info); `needsBrowser` with `--no-browser` → skipped plus `BROWSER-SKIPPED` (blocker); `needsBrowser`
    without a runtime → skipped plus `BROWSER-UNAVAILABLE` (blocker) and an `errors[]` entry (exit 2);

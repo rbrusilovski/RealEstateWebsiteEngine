@@ -19,6 +19,8 @@ Notes:
 - `data validate` / `data stale` default paths are the engine's `data/` and `knowledge/`; a path may be a
   file or a directory. With default paths, rule producers and plugin-declared rules are cross-checked.
 - `check --release` requires `--site`. `--only` takes plugin ids or tags, comma-separated.
+- `check --release --only ...` is a usage error (exit 2, before any check runs): a release check always runs
+  every check plugin, so release gates can never be skipped by a plugin selection.
 - `--format` is `md` (default) or `json`; the report goes to stdout. `--out-dir` also writes `report.md`
   and `report.json`.
 - Not in Phase 1 (added by their phases, never stubbed): `new` (Phase 4), `screenshots` and
