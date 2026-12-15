@@ -44,7 +44,11 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), comma
     try {
       parsed = parseArgs({ args: rest, options: cmd.options, strict: true, allowPositionals: true });
     } catch (e) {
-      throw new UsageError(String(e.message).split('\n')[0].replace(/\. To specify a positional.*$/, ''));
+      // J1-24: for an option value Node's explanatory lines are kept ("… use '--days=-XYZ'"), so a value
+      // that starts with a dash says how to pass it; other parse errors keep their first line.
+      const lines = String(e.message).split('\n').filter((l) => l.trim() !== '');
+      const text = e.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE' ? lines.join(' ') : lines[0];
+      throw new UsageError(text.replace(/\. To specify a positional.*$/, ''));
     }
     const { min, max } = cmd.positionals;
     if (parsed.positionals.length < min) throw new UsageError(`missing ${cmd.positionals.names[parsed.positionals.length] ?? 'argument'}`);

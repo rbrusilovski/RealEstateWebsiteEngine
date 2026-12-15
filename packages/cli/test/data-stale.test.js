@@ -46,3 +46,14 @@ test('J1-2: data stale still reports engine-domain data (core-rules.yaml) with a
   const rep = JSON.parse(r.stdout);
   assert.ok(rep.findings.some((f) => f.rule === 'DATA-STALE' && f.location.file === 'data/engine/core-rules.yaml' && f.location.field === '/meta/last_verified'));
 });
+
+test('J1-24: data stale --days -3 exits 2 and says how to pass the value (--days=)', async () => {
+  const r = await run(['data', 'stale', '--days', '-3'], '2026-12-15');
+  assert.equal(r.exitCode, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /--days=/);
+  assert.match(r.stderr, /^re-engine: Option '--days' argument is ambiguous\..*\nUsage: re-engine data stale /);
+  const eq = await run(['data', 'stale', '--days=-3'], '2026-12-15');
+  assert.equal(eq.exitCode, 2);
+  assert.match(eq.stderr, /--days must be a whole number of days \(got "-3"\)/);
+});
