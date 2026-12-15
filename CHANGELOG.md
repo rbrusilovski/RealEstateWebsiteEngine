@@ -124,6 +124,13 @@
   data versions, every applicable compliance rule of severity `confirm` and every rule to confirm with its
   sources, verify note, findings and `site.yaml` acknowledgments, and a broker sign-off block. API:
   `check({ brokerChecklist })` and `writeBrokerChecklist`; MCP `check` tool: `broker_checklist`.
+- Release staleness scoped to the site (Step 6.2): `check --release` reports `RELEASE-DATA-STALE` only for
+  compliance data that applies to the site's license states and segment (`applies_to`): the rules that apply
+  and the `meta` of the files holding them (and of compliance files that hold no rules), so a stale CA-only
+  rule no longer blocks a TX release. The finding names the oldest applicable stale item (rule or file id,
+  file and date; evidence `oldest_kind`, `oldest_id`). `RELEASE-DATA-STALE` description and fix reworded;
+  core-rules version 8. New repo test `test/repo/release-clock.test.js`: every test file and acceptance
+  script that passes `--release` pins `RE_ENGINE_NOW` (or uses `runCli`).
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
@@ -132,7 +139,7 @@
 - `@website-engine/schema`: Zod factories (injectable `z` and `image`) for site content (8
   collections), intake, brief, suppressions and rule data files; `TODO:` convention; schema version 1.
 - Rule data format with provenance (`meta`, `sources`, evidence refs) and `data/engine/core-rules.yaml`
-  (46 engine rules as of core-rules version 7: the 42 of this foundation, including `CONTENT-FILE-TOO-LARGE` from the round-1 fixes and `REPORT-TRUNCATED` from the round-3 fixes, plus `MLS-PROFILE-UNKNOWN`, `INTAKE-STATE-UNSUPPORTED`, `INTAKE-SEGMENT-UNSUPPORTED` and `STATE-MANUAL-REVIEW` from Phase 2).
+  (46 engine rules as of core-rules version 8: the 42 of this foundation, including `CONTENT-FILE-TOO-LARGE` from the round-1 fixes and `REPORT-TRUNCATED` from the round-3 fixes, plus `MLS-PROFILE-UNKNOWN`, `INTAKE-STATE-UNSUPPORTED`, `INTAKE-SEGMENT-UNSUPPORTED` and `STATE-MANUAL-REVIEW` from Phase 2).
 - `re-engine` CLI: `data validate`, `data stale`, `intake validate`, `brief validate`,
   `content validate`, `check`, `help`; Markdown and JSON reports with stable finding ids.
 - Check runner with a plugin registry, core HTML checks (`core.html-basics`), site and release gates

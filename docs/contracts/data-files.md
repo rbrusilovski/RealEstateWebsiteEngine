@@ -394,11 +394,31 @@ rules), `fixture?`. A file without frontmatter is `KNOWLEDGE-FRONTMATTER`; missi
 ## Staleness
 
 `re-engine data stale [--days N]` (default 90) reports `DATA-STALE` (warn) for each file, rule (own
-`last_verified`) and knowledge note older than N days, in every domain. `check --release` blocks with
-`RELEASE-DATA-STALE` when engine data is older than 90 days. Only compliance-domain data can make a release
-stale: files of other domains (`engine`, `quality`, ...) and their rules are left out of that gate, because
-they hold engine reasoning or tunable proposals rather than legal facts that drift. Per-site `applies_to`
-scoping of the gate follows in Phase 2 (see the project's `process/CARRY-FORWARD.md`).
+`last_verified`) and knowledge note older than N days, in every domain.
+
+`check --release` (which requires `--site`) blocks with `RELEASE-DATA-STALE` when compliance data that
+applies to the site is older than 90 days (Phase 2 Step 6.2):
+
+- Only compliance-domain data can make a release stale: files of other domains (`engine`, `quality`, ...)
+  and their rules are left out of that gate, because they hold engine reasoning or tunable proposals rather
+  than legal facts that drift.
+- Only rules that apply to the site count: `applies_to` is matched against the site's license states and
+  segment (`identity.license_states` and `segment` in `content/site/site.yaml`), the same `appliesTo`
+  scope as findings and "Rules to confirm". A rule counts when its own `last_verified` is older than 90
+  days.
+- A file's `meta.last_verified` counts when the file holds at least one rule that applies to the site, or
+  when it holds no rules at all (MLS profile values, the federal-only profile `states/_unsupported.yaml`:
+  values the checks read that `applies_to` does not scope, so they are kept). A file whose rules all apply
+  elsewhere is left out: a stale CA-only rule or `states/CA.yaml` header does not block a TX site's release,
+  while a stale TX or federal rule does.
+- A site whose `site.yaml` did not validate has an empty scope, and every compliance rule counts.
+- The finding names the oldest applicable stale item (a rule id or a file's `meta.id`, its file and date; on
+  a tie the first in file order); its location is that item's file and `last_verified` field, and its
+  evidence holds `oldest`, `oldest_kind` (`rule` or `file`), `oldest_id`, `items` and `limit_days`.
+  `re-engine data stale` lists every stale item, scoped or not.
+- Tests and acceptance scripts that assert a `--release` result pin the clock (`RE_ENGINE_NOW`, or the
+  `runCli` helper's pinned default), since the repo's compliance data (2026-12-15) goes stale after 90 days;
+  `test/repo/release-clock.test.js` enforces it.
 
 ## Engine core rules
 

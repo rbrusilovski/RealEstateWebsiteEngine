@@ -144,6 +144,115 @@ test('J2-2: a stale quality-domain file never makes a release stale; data stale 
   } finally { removeEngineRoot(root); }
 });
 
+// Phase 2 Step 6.2: RELEASE-DATA-STALE is scoped to the compliance rules that apply to the site's license
+// states and segment (and the meta of the files holding them). Temporary engine roots add one fixture
+// compliance file under data/compliance/; at 2027-03-10 the copied repo compliance data (2026-12-15) is 85
+// days old, inside the 90-day limit, so only the fixture data can be stale.
+const LATER = '2027-03-10T12:00:00Z';
+
+/**
+ * YAML text of a fixture compliance file of checklist-only rules (producer engine.checklist).
+ * @param {string} metaDate the file's meta.last_verified
+ * @param {Array<{ id: string, date: string, applies_to?: object }>} rules
+ */
+function scopedComplianceYaml(metaDate, rules, id = 'fixture-scope') {
+  const src = (d) => ['      - title: Fixture source (fictional test data)', '        url: https://www.trec.texas.gov/', '        evidence_label: S', `        retrieved: ${d}`];
+  const lines = [
+    'meta:', `  id: ${id}`, '  title: Fixture scoped compliance rules (fictional test data)', '  kind: rules', '  domain: compliance',
+    '  version: 1', `  last_verified: ${metaDate}`, '  confidence: unverified', '  sources:',
+    '    - title: Fixture source (fictional test data)', '      url: https://www.trec.texas.gov/', '      evidence_label: S', `      retrieved: ${metaDate}`,
+    '  verify_note: Fixture file; nothing to verify.', '  fixture: true', 'rules:',
+  ];
+  for (const r of rules) {
+    lines.push(`  - id: ${r.id}`, `    description: Fixture checklist-only rule ${r.id} used by the scoped release-staleness tests.`,
+      '    category: compliance', '    check: engine.checklist');
+    if (r.applies_to) lines.push(`    applies_to: ${JSON.stringify(r.applies_to)}`);
+    lines.push('    severity: info', '    confidence: unverified', '    sources:', ...src(r.date), `    last_verified: ${r.date}`,
+      '    verify_note: Fixture rule; nothing to verify.', '    non_suppressible: true');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+async function releaseWith(yamlText, { site = H } = {}) {
+  const { makeEngineRoot, removeEngineRoot } = await import('../../../test/helpers/engine-root.js');
+  const root = makeEngineRoot({ 'compliance/fixture-scope.yaml': yamlText });
+  try {
+    const res = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--release', '--format', 'json'], { env: { RE_ENGINE_NOW: LATER, RE_ENGINE_ROOT: root }, cwd: REPO_ROOT });
+    const report = JSON.parse(res.stdout);
+    const stale = await main(['data', 'stale', '--format', 'json'], { env: { RE_ENGINE_NOW: LATER, RE_ENGINE_ROOT: root }, cwd: REPO_ROOT });
+    return { exitCode: res.exitCode, report, staleIds: JSON.parse(stale.stdout).findings.map((f) => f.location.file) };
+  } finally { removeEngineRoot(root); }
+}
+const releaseStale = (rep) => rep.findings.filter((f) => f.rule === 'RELEASE-DATA-STALE');
+
+test('Step 6.2: TX site with only a stale CA-only rule (and file) -> no RELEASE-DATA-STALE', async () => {
+  const r = await releaseWith(scopedComplianceYaml('2026-12-01', [{ id: 'CA-FIXTURE-STALE', date: '2026-12-01', applies_to: { states: ['CA'] } }]));
+  assert.deepEqual(releaseStale(r.report), []);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
+  // The data is stale all the same: data stale (every domain, unscoped) still lists the file and the rule.
+  assert.ok(r.staleIds.includes('data/compliance/fixture-scope.yaml'), JSON.stringify(r.staleIds));
+});
+
+test('Step 6.2: TX site with a stale federal rule -> one RELEASE-DATA-STALE blocker naming it', async () => {
+  // File meta fresh (2027-03-01), so the rule is the only stale item.
+  const r = await releaseWith(scopedComplianceYaml('2027-03-01', [{ id: 'FED-FIXTURE-STALE', date: '2026-12-01' }]));
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
+  const f = releaseStale(r.report);
+  assert.equal(f.length, 1);
+  assert.match(f[0].message, /oldest last verified 2026-12-01: rule FED-FIXTURE-STALE \(data\/compliance\/fixture-scope\.yaml\)/);
+  assert.deepEqual({ file: f[0].location.file, field: f[0].location.field }, { file: 'data/compliance/fixture-scope.yaml', field: '/rules/0/last_verified' });
+  assert.deepEqual({ oldest: f[0].evidence.oldest, kind: f[0].evidence.oldest_kind, id: f[0].evidence.oldest_id, items: f[0].evidence.items }, { oldest: '2026-12-01', kind: 'rule', id: 'FED-FIXTURE-STALE', items: 1 });
+});
+
+test('Step 6.2: TX site with a stale TX rule -> blocker; the finding names the oldest applicable item, not an older CA one', async () => {
+  const r = await releaseWith(scopedComplianceYaml('2027-03-01', [
+    { id: 'CA-FIXTURE-OLDER', date: '2026-11-01', applies_to: { states: ['CA'] } },
+    { id: 'TX-FIXTURE-STALE', date: '2026-12-01', applies_to: { states: ['TX'] } },
+  ]));
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
+  const [f] = releaseStale(r.report);
+  assert.equal(f.evidence.oldest_id, 'TX-FIXTURE-STALE');
+  assert.equal(f.evidence.oldest, '2026-12-01');
+  assert.equal(f.evidence.items, 1, 'the CA rule is not counted');
+  assert.equal(f.location.field, '/rules/1/last_verified', 'the pointer is the rule\'s place in the file');
+  assert.doesNotMatch(f.message, /CA-FIXTURE-OLDER/);
+});
+
+test('Step 6.2: a stale file header counts only when the file holds a rule for the site; segments scope too', async () => {
+  // Stale meta, fresh TX rule: the TX site counts the header (the file holds a rule that applies).
+  const tx = await releaseWith(scopedComplianceYaml('2026-12-01', [{ id: 'TX-FIXTURE-FRESH', date: '2027-03-01', applies_to: { states: ['TX'] } }]));
+  const [f] = releaseStale(tx.report);
+  assert.ok(f, JSON.stringify(tx.report.findings.map((x) => x.rule)));
+  assert.deepEqual({ kind: f.evidence.oldest_kind, id: f.evidence.oldest_id, field: f.location.field }, { kind: 'file', id: 'fixture-scope', field: '/meta/last_verified' });
+  assert.match(f.message, /oldest last verified 2026-12-01: file fixture-scope \(data\/compliance\/fixture-scope\.yaml\)/);
+  // A stale rule for the team segment only: harbor is solo_agent, so nothing applies and nothing blocks.
+  const team = await releaseWith(scopedComplianceYaml('2026-12-01', [{ id: 'FED-FIXTURE-TEAM', date: '2026-12-01', applies_to: { segments: ['team'] } }]));
+  assert.deepEqual(releaseStale(team.report), []);
+});
+
+test('Step 6.2: engineStale with applies keeps rule-less compliance files and the original rule indexes', async () => {
+  const { engineStale } = await import('../src/data/stale.js');
+  const now = new Date(LATER);
+  const meta = (id, d) => ({ id, domain: 'compliance', last_verified: d });
+  const ds = { files: [
+    { path: 'data/compliance/mls/x.yaml', meta: meta('x', '2026-12-01'), body: {} },
+    { path: 'data/compliance/ca.yaml', meta: meta('ca', '2026-11-01'), body: { rules: [{ id: 'CA-R', applies_to: { states: ['CA'] }, last_verified: '2026-11-01' }] } },
+    { path: 'data/compliance/mix.yaml', meta: meta('mix', '2027-03-01'), body: { rules: [{ id: 'CA-S', applies_to: { states: ['CA'] }, last_verified: '2026-10-01' }, { id: 'TX-S', applies_to: { states: ['TX'] }, last_verified: '2026-12-02' }] } },
+    { path: 'data/engine/core-rules.yaml', meta: { id: 'core-rules', domain: 'engine', last_verified: '2020-01-01' }, body: { rules: [] } },
+  ] };
+  const { appliesTo } = await import('../src/rules/registry.js');
+  const st = engineStale(ds, { now, applies: (r) => appliesTo(r, { states: ['TX'], segment: 'solo_agent' }) });
+  assert.deepEqual(st.items.map((i) => [i.kind, i.id, i.field]), [['file', 'x', '/meta/last_verified'], ['rule', 'TX-S', '/rules/1/last_verified']]);
+  assert.equal(st.oldest, '2026-12-01');
+  assert.equal(st.oldestItem.id, 'x');
+  // Without applies (the engine-wide summary) every compliance rule counts, the CA ones included.
+  const all = engineStale(ds, { now });
+  assert.equal(all.oldestItem.id, 'CA-S');
+  assert.equal(all.items.length, 5);
+  assert.deepEqual(engineStale({ files: [] }, { now }), { days: 90, oldest: null, stale: false, items: [], oldestItem: null });
+});
+
 test('site content problems are findings of the check run', async () => {
   const r = await variant((s) => editYaml(path.join(s, 'content/listings/412-heron-way.md'), (d) => d.setIn(['agent'], 'nobody')));
   assert.equal(r.exitCode, 1);

@@ -116,7 +116,10 @@ test('J1-9: architecture phases, fixture dirs, README --format sentence and repo
 test('J2-2: only compliance-domain data can make a release stale', () => {
   const doc = read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ');
   assert.ok(doc.includes('Only compliance-domain data can make a release stale'));
-  assert.ok(doc.includes('Per-site `applies_to` scoping of the gate follows in Phase 2'));
+  // Phase 2 Step 6.2 did the per-site scoping that Phase 1 announced here.
+  assert.ok(doc.includes('Only rules that apply to the site count: `applies_to` is matched against the site\'s license states and segment'));
+  assert.ok(doc.includes('a stale CA-only rule or `states/CA.yaml` header does not block a TX site\'s release'));
+  assert.ok(!doc.includes('scoping of the gate follows in Phase 2'), 'old "follows in Phase 2" sentence still present');
   assert.ok(!doc.includes('`compliance` and `quality` can make a release stale'), 'old quality-gate sentence still present');
 });
 

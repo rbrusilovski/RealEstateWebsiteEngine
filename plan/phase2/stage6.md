@@ -87,13 +87,19 @@ validate).
     blocker naming it; the clock audit finds no unpinned release assertion.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] FOLLOW-UPS item "Scope the RELEASE-DATA-STALE gate ..." marked done (step 6.2)
-  - [ ] No regressions: regression gate passes; Phase 1 A6e still shows only FIXTURE-CONTENT
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] FOLLOW-UPS item "Scope the RELEASE-DATA-STALE gate ..." marked done (step 6.2)
+  - [x] No regressions: regression gate passes; Phase 1 A6e still shows only FIXTURE-CONTENT
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/check-release.test.js test/repo/release-clock.test.js`: exit 0, `# tests 19 # pass 19 # fail 0`. At `RE_ENGINE_NOW=2027-03-10T12:00:00Z` (repo compliance data 85 days old) with one fixture file under `data/compliance/` in a temp engine root, harbor (TX, solo_agent) `check --release`: only a stale CA-only rule and file -> no `RELEASE-DATA-STALE` (blockers `[FIXTURE-CONTENT]`; `data stale` still lists the file); a stale federal rule -> exactly one `RELEASE-DATA-STALE` naming `rule FED-FIXTURE-STALE (data/compliance/fixture-scope.yaml)` at `/rules/0/last_verified`; a stale TX rule beside an older CA rule -> the finding names `TX-FIXTURE-STALE` (items 1), not the CA rule; a stale header counts when the file holds a TX rule; a stale team-segment rule does not block the solo_agent site. The clock audit finds no unpinned release run (4 known release test files and `phase-1.sh` recognised; self-test shows unpinned sources are flagged).
+  - Gate: `npm test` exit 0 (`# tests 737 # pass 736 # fail 0 # skipped 1`); `npm run schemas:check` exit 0; `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` exit 0, `PASS A6e`, `PASS A6e:blockers` (still only FIXTURE-CONTENT), `ALL PASS`; `npm run test:coverage` exit 0 (all files 99.71 / 94.28 / 98.95; `stale.js` 100 / 94.29 / 100, `site-gates.js` 100 / 92.50 / 100). No `.claude-plugin/`, `.mcp.json` or `packages/mcp` change (plugin validate not required). No dependency added.
+  - Files: `packages/cli/src/data/stale.js` (`engineStale(dataSet, { now, days, applies })`: optional rule filter, files kept when they hold an applicable rule or no rules, original rule indexes in field pointers, `oldestItem`), `packages/cli/src/checks/core/site-gates.js` (gate computed with `appliesTo(rule, ctx.scope)`, finding names the oldest applicable stale item; evidence adds `oldest_kind`, `oldest_id`), `data/engine/core-rules.yaml` (`RELEASE-DATA-STALE` description and fix reworded; version 7 -> 8; rule count unchanged at 46), `packages/cli/test/check-release.test.js` (5 new tests), new `test/repo/release-clock.test.js`, `docs/contracts/data-files.md` (Staleness section), `docs/contracts/check-plugins.md` (`engine.stale` row), `CHANGELOG.md`, `plan/FOLLOW-UPS.md`.
+  - Tests updated only for the core-rules bump or the finished scoping: `packages/cli/test/data-validate.test.js` (`data_versions['core-rules']` 7 -> 8), goldens `packages/cli/test/golden/broker-checklist-harbor-tx.md` and `broker-checklist-cove-team-ca.md` (data versions line `core-rules 7` -> `core-rules 8`, nothing else), Phase 1 `test/repo/docs.test.js` J2-2 (asserted the sentence "Per-site `applies_to` scoping of the gate follows in Phase 2", which this step replaces; it now asserts the new scoping sentences and that the old one is gone). No `expect.yaml` changed.
 - **Notes:**
+  - Design choices: compliance files with no rules (`mls/example-nnrmls.yaml`, `states/_unsupported.yaml`) still count for every site (their values are read by checks and not scoped by `applies_to`; conservative). `ctx.engine.stale` stays the engine-wide, unscoped summary (documented); only the gate is scoped. The message keeps Phase 1's "oldest last verified <date>" wording (J3-3 test) and appends the item (`rule <id>` or `file <meta.id>`) and its file.
+  - First run: the J3-3 test failed on a reworded message ("... ; oldest rule X (...), last verified ..."); the message was changed to keep "oldest last verified <date>" rather than editing that Phase 1 test.
 
 ## Step 6.3: Compliance data completeness tests
 - **Goal:** one repo test proves the compliance data covers every roadmap Phase 2 data item and keeps every

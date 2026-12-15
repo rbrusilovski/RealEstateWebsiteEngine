@@ -30,7 +30,7 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | `intake` | `{ file, data, raw, locate(path) }` (intake-validate plugins; `locate` gives `{ line, column }` of a path in the intake, Step 3.3) or null |
 | `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` (honours `segments`, `states` and `exclude_states`) |
 | `data` | the DataSet, deep-frozen (C2): `{ files: [{ path, root, meta, body }], byId(metaId), byKind(kind), rules, issues }`. Plugins read data only through it; any mutation throws |
-| `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }`; `oldest` is the earliest date over every compliance file's `meta.last_verified` and each of its rules' effective `last_verified` (J3-3) |
+| `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items, oldestItem } }`, the engine-wide (unscoped) summary; `oldest` is the earliest date over every compliance file's `meta.last_verified` and each of its rules' effective `last_verified` (J3-3). `core.site-gates` computes `RELEASE-DATA-STALE` from a site-scoped summary instead (`engineStale(data, { now, applies })`, Step 6.2; data-files contract, Staleness) |
 | `scope` | the run's `applies_to` scope, frozen: `{ segment?, states? }` from the loaded site's `site.yaml` (`segment`, `identity.license_states`), else from the intake in `intake validate`; empty with neither (or when `site.yaml` did not validate) |
 | `applies(ruleId)` | whether the rule applies to `scope` (`rules.appliesTo`); a plugin calls it before reporting a scoped rule |
 | `browser` | a browser handle for `needsBrowser` plugins when one is available (Phase 3) |

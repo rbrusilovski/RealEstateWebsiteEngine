@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 7
+  version: 8
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -349,7 +349,7 @@ rules:
     non_suppressible: true
     fix: "Replace fixture data with the real client data."
   - id: RELEASE-DATA-STALE
-    description: "In release mode, engine rule data was last verified more than 90 days ago."
+    description: "In release mode, compliance rule data that applies to the site (its license states and segment) was last verified more than 90 days ago."
     category: data
     check: core.site-gates
     severity: blocker
@@ -359,7 +359,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Re-verify the engine data (re-engine data stale) and update last_verified."
+    fix: "Re-verify the compliance data named in the message (re-engine data stale lists every stale item) and update last_verified."
   - id: DATA-YAML-PARSE
     description: "A data or knowledge file has a YAML or frontmatter syntax error, a duplicate key, an unknown tag or too many aliases."
     category: data
