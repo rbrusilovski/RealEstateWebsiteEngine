@@ -1,0 +1,9 @@
+# Defect: source.as_of removed (roadmap: statistic without source or as_of).
+schema_version: 1
+fixture: true
+kind: statistic
+label: Homes closed in 2025
+value: 31
+unit: homes
+source:
+  name: Client's closed-sales spreadsheet
