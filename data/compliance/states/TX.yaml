@@ -1,11 +1,11 @@
 # Texas state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (Texas, TREC). Step 3.4 adds the identity rules; Step 3.5 adds the required-link rules.
+# (Texas, TREC). Step 3.4 adds the identity rules; Step 3.5 adds the required-link and license-title rules.
 meta:
   id: state-tx
   title: Texas state compliance profile
   kind: state-profile
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -17,7 +17,15 @@ meta:
       url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
       evidence_label: P
       retrieved: 2026-12-15
-  verify_note: "Re-read 22 TAC §535.155 and the TREC advertising article (niche report §4.2, Texas bullet, and §9, Texas column); confirm the regulator and every rule below."
+    - title: "22 TAC §531.20, Information About Brokerage Services"
+      url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-20
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "22 TAC §531.18, Consumer Information"
+      url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-18
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read 22 TAC §535.155, §531.20, §531.18 and the TREC advertising article (niche report §4.2, Texas bullet, and §9, Texas column); confirm the regulator and every rule below."
 state:
   code: TX
   name: Texas
@@ -102,3 +110,155 @@ rules:
     verify_note: "Niche report §4.2, Texas bullet: \"broker's name at least half the size of the largest contact information for any agent/team (for a logo, the broker's name inside it)\" (also §9, Brokerage name row, Texas column, and §4.2 engine requirements: \"TX broker name ≥ 50% of largest agent/team contact text\"). Re-read 22 TAC §535.155."
     non_suppressible: true
     fix: "Render the broker's name at least half as large as the largest agent or team contact text (the template's compliance type tokens do this)."
+  - id: TX-IABS-LINK
+    title: Texas Information About Brokerage Services link
+    description: "A Texas website links from its homepage, in a readily noticeable place, to the Information About Brokerage Services notice, labelled exactly \"Texas Real Estate Commission Information About Brokerage Services\" or \"TREC Information About Brokerage Services\" (22 TAC §531.20)."
+    category: compliance
+    check: compliance.required-links
+    applies_to:
+      states: [TX]
+      pages: [home]
+    params:
+      placement: home
+      labels:
+        - Texas Real Estate Commission Information About Brokerage Services
+        - TREC Information About Brokerage Services
+      target: any
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §531.20, Information About Brokerage Services"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-20
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§531.20"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"homepage link in a readily noticeable place labelled 'Texas Real Estate Commission Information About Brokerage Services' (≥10 pt) or 'TREC Information About Brokerage Services' (≥12 pt)\" (also §9, Required homepage links/notices row, Texas column, §531.20). The label sizes are TX-IABS-LINK-SIZE (Phase 3). The link target is the client's or TREC's copy of the notice (§4.2 engine requirements: \"target URL supplied by client or regulator\"). Re-read 22 TAC §531.20."
+    non_suppressible: true
+    fix: "Add a link on the homepage (for example in the footer) labelled exactly \"Texas Real Estate Commission Information About Brokerage Services\" or \"TREC Information About Brokerage Services\" that opens the brokerage's completed Information About Brokerage Services form; confirm it with your broker of record."
+  - id: TX-CPN-LINK
+    title: Texas Consumer Protection Notice link
+    description: "A Texas website links from its homepage, in a readily noticeable place, to the Consumer Protection Notice, labelled exactly \"Texas Real Estate Commission Consumer Protection Notice\" or \"TREC Consumer Protection Notice\" (22 TAC §531.18)."
+    category: compliance
+    check: compliance.required-links
+    applies_to:
+      states: [TX]
+      pages: [home]
+    params:
+      placement: home
+      labels:
+        - Texas Real Estate Commission Consumer Protection Notice
+        - TREC Consumer Protection Notice
+      target: any
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §531.18, Consumer Information"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-18
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§531.18"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"same for 'Texas Real Estate Commission Consumer Protection Notice' (≥10 pt) or 'TREC Consumer Protection Notice' (≥12 pt)\" (also §9, Required homepage links/notices row, Texas column, §531.18). The label sizes are TX-CPN-LINK-SIZE (Phase 3). Re-read 22 TAC §531.18."
+    non_suppressible: true
+    fix: "Add a link on the homepage (for example in the footer) labelled exactly \"Texas Real Estate Commission Consumer Protection Notice\" or \"TREC Consumer Protection Notice\" that opens the Consumer Protection Notice; confirm it with your broker of record."
+  - id: TX-IABS-LINK-SIZE
+    title: Texas Information About Brokerage Services link label size
+    description: "The Information About Brokerage Services link label is at least 10 point when it reads \"Texas Real Estate Commission Information About Brokerage Services\" and at least 12 point when it reads \"TREC Information About Brokerage Services\" (22 TAC §531.20)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [TX]
+      pages: [home]
+    params:
+      min_sizes:
+        - label: Texas Real Estate Commission Information About Brokerage Services
+          min_pt: 10
+          min_px: 13.33
+        - label: TREC Information About Brokerage Services
+          min_pt: 12
+          min_px: 16
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §531.20, Information About Brokerage Services (label size)"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-20
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§531.20"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"'Texas Real Estate Commission Information About Brokerage Services' (≥10 pt) or 'TREC Information About Brokerage Services' (≥12 pt)\" (also §9, Texas column). CSS pixels are points x 4/3 (10 pt = 13.33 px, 12 pt = 16 px). Re-read 22 TAC §531.20."
+    non_suppressible: true
+    fix: "Render the link label at least 10 pt (13.33 px) for the long label or 12 pt (16 px) for the \"TREC\" label (the template's compliance type tokens do this)."
+  - id: TX-CPN-LINK-SIZE
+    title: Texas Consumer Protection Notice link label size
+    description: "The Consumer Protection Notice link label is at least 10 point when it reads \"Texas Real Estate Commission Consumer Protection Notice\" and at least 12 point when it reads \"TREC Consumer Protection Notice\" (22 TAC §531.18)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [TX]
+      pages: [home]
+    params:
+      min_sizes:
+        - label: Texas Real Estate Commission Consumer Protection Notice
+          min_pt: 10
+          min_px: 13.33
+        - label: TREC Consumer Protection Notice
+          min_pt: 12
+          min_px: 16
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §531.18, Consumer Information (label size)"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-531-18
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§531.18"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"'Texas Real Estate Commission Consumer Protection Notice' (≥10 pt) or 'TREC Consumer Protection Notice' (≥12 pt)\" (also §9, Texas column). CSS pixels are points x 4/3 (10 pt = 13.33 px, 12 pt = 16 px). Re-read 22 TAC §531.18."
+    non_suppressible: true
+    fix: "Render the link label at least 10 pt (13.33 px) for the long label or 12 pt (16 px) for the \"TREC\" label (the template's compliance type tokens do this)."
+  - id: TX-LICENSE-TITLE
+    title: Texas sales agent titles
+    description: "A Texas sales agent is not called \"broker\", and is not given a title such as owner, president or CEO that implies the sales agent runs the brokerage, on the site or in its URL (22 TAC §535.155; TREC advertising article)."
+    category: compliance
+    check: compliance.license-labels
+    applies_to:
+      states: [TX]
+      pages: [all]
+    params:
+      prohibited:
+        - label: broker
+          match: word
+          license_types: [sales_agent]
+        - label: owner
+          match: word
+          license_types: [sales_agent]
+        - label: president
+          match: word
+          license_types: [sales_agent]
+        - label: CEO
+          match: word
+          license_types: [sales_agent]
+      check_site_url: true
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155, Advertisements"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "TREC, TREC's advertising rules: what you need to know (titles)"
+        url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"Sales agents may not be called 'broker'; associated brokers should use 'associated broker'/'broker associate'; titles like owner/president/CEO implying a sales agent runs the brokerage are misleading, including in a URL\" (also §9, Agent name rules row, Texas column). The engine checks the sales-agent prohibitions; the associated-broker wording is a recommendation it does not check. Re-read 22 TAC §535.155 and the TREC article."
+    non_suppressible: true
+    fix: "Call a Texas sales agent a sales agent (not broker) and drop owner, president or CEO titles from the site and its domain; an associated broker uses \"associated broker\" or \"broker associate\". Confirm the wording with your broker of record."

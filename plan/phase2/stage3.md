@@ -386,10 +386,69 @@ deferred rules, `mls.profile`).
     `rules_to_confirm` for NY sites and absent for TX sites; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Label strings and sizes match niche §4.2/§9 character for character (asserted in the unit test)
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Label strings and sizes match niche §4.2/§9 character for character (asserted in the unit test)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-links-labels.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 28 / # pass 28 / # fail 0` (14 unit cases + 14 fixture cases); acceptance ends `ALL PASS` (incl.
+    `PASS A6a:minimal`, `PASS A6a:two-h1`, `PASS A6e`). Fixtures: `tx-missing-iabs` exits 1 with only
+    `TX-IABS-LINK` (homepage, `missing`); `tx-wrong-label` exits 1 with only `TX-CPN-LINK` (marked link
+    labelled "Consumer Protection Notice", `label`); new `ny-wrong-license-type` exits 1 with only
+    `NY-LICENSE-TYPE` ("Licensed Sales Agent"); `ca-good`, `tx-good`, `fl-good`, `ny-good`, `wa-good` exit 0;
+    `ny-missing-identity-on-search-page`, `ca-team-no-license`, `fl-team-banned-word`, `wa-realty-brand` still
+    fail only on their own rules. NY checklist-only rules (`NY-LICENSE-TYPE-WORDING`,
+    `NY-REASONABLE-ACCOMMODATION-LINK`, `NY-SOP-POSTING`) and the Phase 3 `NY-HOUSING-NOTICE-PLACEMENT` are in
+    `rules_to_confirm` for the NY client and absent for TX (TX lists `TX-BROKER-NAME-SIZE`, `TX-CPN-LINK-SIZE`,
+    `TX-IABS-LINK-SIZE`). The unit test reads `docs/research/niche.md` and asserts each TX label appears as
+    `"<label>" (≥N pt)` (§4.2) and `"<label>" ≥N pt` (§9) with N = the size rule's `min_pt` (10, 12),
+    `min_px` = N x 4/3 (13.33, 16), the TX title sentence and the NY prohibited-label sentence verbatim.
+  - Regression gate: `npm test` exit 0 (594 tests, 593 pass, 0 fail, 1 skipped: the pre-existing root-only
+    J1-19 skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate`
+    exit 0 (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0
+    (all files 99.68 lines / 95.16 branches / 99.05 functions; `required-links.js` 99.05 / 91.72 / 100,
+    `license-labels.js` 100 / 89.68 / 100). No `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so
+    `claude plugin validate .` was not required. No dependency added.
+  - Data (`TX.yaml`, `NY.yaml` `meta.version` 2 -> 3; meta sources gain 22 TAC §531.20/§531.18 and the DOS
+    guidance): `TX-IABS-LINK`, `TX-CPN-LINK` (blocker/primary, homepage, the two exact labels each, target must
+    open), `TX-LICENSE-TITLE` (blocker; `sales_agent` not called broker/owner/president/CEO, also in the domain),
+    deferred `TX-IABS-LINK-SIZE`, `TX-CPN-LINK-SIZE` (`browser.prominence`, phase 3; `min_sizes` 10 pt = 13.33 px,
+    12 pt = 16 px); `NY-HOUSING-NOTICE` (blocker, on the site, shown or linked), `NY-BROKER-SITE-LINK` (blocker,
+    homepage, to `identity.brokerage.website` when set), `NY-LICENSE-TYPE` (blocker; "sales associate",
+    "licensed sales agent", plain "broker" for an associate broker), deferred `NY-HOUSING-NOTICE-PLACEMENT`
+    (confirm/secondary [S], above the fold), checklist-only `NY-REASONABLE-ACCOMMODATION-LINK`, `NY-SOP-POSTING`
+    (info/unverified [S], A4) and `NY-LICENSE-TYPE-WORDING` (info/primary).
+  - Files: `data/compliance/states/{TX,NY}.yaml`; `packages/cli/src/checks/compliance/{required-links.js,
+    license-labels.js,index.js,markup.js}`; `packages/cli/test/compliance-links-labels.test.js`;
+    `test/fixtures/html/compliance/{tx-missing-iabs,tx-wrong-label,ny-wrong-license-type}/`; good fixtures:
+    `tx-good/dist/notices/*.pdf` (the TREC links now open real files of the built site),
+    `ny-good` and `ny-missing-identity-on-search-page` (marked notice link on every page, the notice file, the
+    broker-site link marked). Docs (Conventions): `docs/contracts/{compliance-markup,check-plugins,data-files,
+    content-model,intake-and-brief}.md`, `data/README.md`, `CHANGELOG.md`. No `expect.yaml` changed.
+  - Outside the deliverables (A10): `test/fixtures/html/minimal/index.html` and `test/fixtures/html/core/two-h1/
+    index.html` gained the two TREC links (unmarked, exact labels) and a `notices/` folder with the two files,
+    because Phase 1 A6a and `check-suppressions.test.js` check them against harbor and expect exit 0;
+    `packages/cli/test/compliance-markup.test.js` gained a case for the container-mark change below.
+  - Existing tests updated only because the new plugins and rules exist (none weakened):
+    `check-plugins.test.js` (default plugin list); `check-exit-codes.test.js` (two more `CHECK-SKIPPED` without
+    `--site`, named); `validate-plugins.test.js` (check-only plugin list); `data-validate.test.js` (cross-check
+    list names both producers); `rules-deferred.test.js` (the repo's TX later-phase rules now include the two
+    link-label sizes); `compliance-identity.test.js` (Step 3.4 test: its TX homepage fragment gains the two TREC
+    links with https targets so its exit-0 cases stay about identity; TX deferred list adds the two sizes, NY's
+    adds `NY-HOUSING-NOTICE-PLACEMENT`). No golden changed.
+- **Notes:** Readings: the niche report gives no exact NY link labels or accepted license-type wording (A3), so
+  `NY-HOUSING-NOTICE` is found by its mark or a link whose label contains "Housing and Anti-Discrimination
+  Notice", and the accuracy of a stated NY license type is the checklist-only `NY-LICENSE-TYPE-WORDING` (an
+  addition to the deliverable list, so the requirement is not silently unchecked); `NY-LICENSE-TYPE` checks
+  only the prohibited labels. "Prominently displayed on websites" [P] is checked as present on some page; the
+  [S] homepage/above-the-fold reading is the Phase 3 confirm. The NY broker link uses
+  `identity.brokerage.website` (the supervising broker's firm site). TX associated-broker wording ("should") is
+  not checked. "Including in a URL" is checked on the `site_url` host only when every TX licensee on the site is
+  a sales agent; page paths are not (topic pages such as `/owner-financing/` would be false hits). Label
+  comparison ignores case and white space. `markup.js` `requiredLinks` now takes a container mark's label and
+  target from its first visible `<a href>` (contract updated). The PDFs are text placeholders. One failed
+  attempt: the first full `npm test` run failed 24 tests (Phase 1 fixtures without the TREC links, then 7 list
+  assertions), fixed as listed above; the first unit-test run failed on finding order (sorted in the test).

@@ -3,8 +3,10 @@
 import { teamName } from './team-name.js';
 import { stateSupportPlugin } from './state-support.js';
 import { identity } from './identity.js';
+import { requiredLinksPlugin } from './required-links.js';
+import { licenseLabels } from './license-labels.js';
 
 /** @type {import('../../types.js').CheckPlugin[]} */
-const compliance = [teamName, stateSupportPlugin, identity];
+const compliance = [teamName, stateSupportPlugin, identity, requiredLinksPlugin, licenseLabels];
 
 export default compliance;

@@ -202,6 +202,9 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.state-support', rules: ['INTAKE-STATE-UNSUPPORTED', 'INTAKE-SEGMENT-UNSUPPORTED', 'STATE-MANUAL-REVIEW'] },
       // Step 3.4: the identity rules of the state profiles.
       { id: 'compliance.identity', rules: ['CA-IDENTITY', 'CA-LICENSE-NUMBER', 'CA-TEAM-LICENSE', 'FL-IDENTITY', 'NY-IDENTITY', 'TX-IDENTITY', 'WA-IDENTITY'] },
+      // Step 3.5: the required-link and license-label rules of the TX and NY profiles.
+      { id: 'compliance.required-links', rules: ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK'] },
+      { id: 'compliance.license-labels', rules: ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);

@@ -48,8 +48,9 @@ test('no plugin registered for a validate command -> no checks section, engine d
   // Step 3.2: the default plugins now include compliance.team-name (content-validate), so this case uses
   // plugins registered for check only.
   const checkOnly = defaultPlugins.filter((p) => !(p.commands ?? ['check']).some((c) => c !== 'check'));
-  // Step 3.4: compliance.identity is registered for check only.
-  assert.deepEqual(checkOnly.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.identity']);
+  // Step 3.4: compliance.identity is registered for check only; Step 3.5: so are compliance.required-links and
+  // compliance.license-labels.
+  assert.deepEqual(checkOnly.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels']);
   const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT, plugins: checkOnly });
   assert.deepEqual(JSON.parse(r.stdout).checks, []);
   const withDefaults = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });

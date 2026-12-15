@@ -1,0 +1,5 @@
+# tx-good with the marked Consumer Protection Notice link labelled "Consumer Protection Notice", which is
+# neither of the two exact labels (Step 3.5): fails only on TX-CPN-LINK.
+site: harbor-solo-tx
+exit: 1
+rules: [TX-CPN-LINK]

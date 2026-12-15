@@ -182,6 +182,40 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   identity rules for a set of states, for the Step 6.5 lookup tool) are exported. Size and prominence
   (TX broker-name ratio, FL team-name size, CA license-number size, CA broker prominence) are later-phase
   rules of `browser.prominence`.
+- `compliance.required-links` (`required-links.js`; inputs `dist` and `site`, so it runs only in `check
+  --site`; tags compliance, required-links; rules `TX-IABS-LINK`, `TX-CPN-LINK`, `NY-HOUSING-NOTICE`,
+  `NY-BROKER-SITE-LINK`, blockers in `data/compliance/states/{TX,NY}.yaml`). Candidates on a page are the
+  rule's `data-re-required-link` marks, else the visible links the params pick out (`labels`: an exact
+  label, case and white space ignored; `label_contains`: a label containing the text; `target:
+  brokerage-website`: a link to that host); `compliance-markup.md` § Required links gives the keys and when
+  a target opens. A candidate fails with `problems` from `label` (a marked link without an accepted label),
+  `target-missing`, `target-scheme`, `target-broken` and `target-not-brokerage-website`; `inline: true` lets
+  a marked element without a link count as the notice shown. `placement: home` (the TREC links, the broker
+  link): the homepage (page kind `home`) needs a candidate with no problem, else each failing candidate is
+  reported at its element (key page and ordinal) or, with none, one `missing` finding at the page; no
+  homepage gives one finding at the dist root. `placement: site` (the NY notice): one good candidate on any
+  page the rule covers is enough, else each failing candidate is reported, or one `missing` finding at the
+  dist root. Marked candidates with a problem are always reported. `evidence: { state, placement, labels,
+  page_kind, href, label, source, problems }`. `NY-BROKER-SITE-LINK` applies only when site.yaml has
+  `identity.brokerage.website`. `targetProblem(href, urlPath, files)`, `hostOf(url)` and
+  `requiredLinkRequirements(states, rules)` (for the Step 6.5 lookup tool) are exported. Label sizes
+  (`TX-IABS-LINK-SIZE`, `TX-CPN-LINK-SIZE`) and the NY notice above the fold
+  (`NY-HOUSING-NOTICE-PLACEMENT`) are later-phase rules of `browser.prominence`.
+- `compliance.license-labels` (`license-labels.js`; inputs `dist` and `site`; tags compliance,
+  license-labels; rules `TX-LICENSE-TITLE`, `NY-LICENSE-TYPE`, blockers). For each person licensed in the
+  rule's state (people files' `licenses[].state` and `type`), the `params.prohibited` entries that concern
+  them (no `license_types`, or one of their types) are matched (`labelMatches`: `word`, whole words
+  anywhere, case ignored, plural "s" too; `whole`, a segment of the text split on `,` `;` `|` `/` `·` and
+  brackets equal to the label) against their `role_title` (finding at `/role_title` of the people file,
+  root `site`), against the `license-type` parts the identity line ties to them and the visible text after
+  their name on every page the rule covers (`compliance-markup.md` § Required links, last paragraph; one
+  finding per page, person and label, `evidence: { state, person, license_types, label, match, found,
+  source }`), and, with `check_site_url`, against the words of `site_url`'s host when every such person is
+  of a covered type (finding at `/site_url`). TX: a `sales_agent` is not called broker, owner, president or
+  CEO; NY: "sales associate" and "licensed sales agent" for anyone, plain "broker" for an associate broker
+  (`associate_real_estate_broker`, `associate_broker`). Whether a NY label states the right type is the
+  checklist-only `NY-LICENSE-TYPE-WORDING`. `licenseLabelRequirements(states, rules)` is exported for the
+  Step 6.5 lookup tool.
 
 ## Producers
 

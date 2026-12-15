@@ -66,8 +66,18 @@ compliance.identity`; params `placement` (`every-page`, `home` or `contact-point
 California's `CA-LICENSE-NUMBER` (params `digits`) and `CA-TEAM-LICENSE` (params `digits`, `min_members`),
 and the later-phase size and prominence rules `TX-BROKER-NAME-SIZE`, `FL-TEAM-NAME-SIZE`,
 `CA-LICENSE-NUMBER-SIZE` and `CA-BROKER-PROMINENCE` (`check: browser.prominence`, `deferred: { phase: 3 }`,
-their ratios in `params` for Phase 3). `test/repo/compliance-provenance.test.js` checks every rule under
-`data/compliance/`.
+their ratios in `params` for Phase 3). Step 3.5 adds, in `TX.yaml` and `NY.yaml` (version 3), the
+required-link rules `TX-IABS-LINK`, `TX-CPN-LINK`, `NY-HOUSING-NOTICE` and `NY-BROKER-SITE-LINK` (`check:
+compliance.required-links`; params `placement` (`home` or `site`), `target` (`any` or
+`brokerage-website`), optional `labels` (exact labels, one of which a marked link must carry),
+`label_contains` (text an unmarked link's label must contain) and `inline` (a marked element without a link
+counts as the notice shown)), the license-label rules `TX-LICENSE-TITLE` and `NY-LICENSE-TYPE` (`check:
+compliance.license-labels`; params `prohibited`, a list of `{ label, match: word | whole, license_types? }`
+where `license_types` are people-file `licenses[].type` keys, and optional `check_site_url`), the
+later-phase rules `TX-IABS-LINK-SIZE` and `TX-CPN-LINK-SIZE` (params `min_sizes`: `{ label, min_pt, min_px }`
+per label) and `NY-HOUSING-NOTICE-PLACEMENT`, and the checklist-only rules `NY-LICENSE-TYPE-WORDING`,
+`NY-REASONABLE-ACCOMMODATION-LINK` and `NY-SOP-POSTING` (plan A4). `test/repo/compliance-provenance.test.js`
+checks every rule under `data/compliance/`.
 
 ### Kind `mls-profile`
 

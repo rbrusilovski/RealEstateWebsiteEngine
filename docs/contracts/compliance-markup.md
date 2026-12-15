@@ -109,14 +109,38 @@ expected values include the brokerage phone's usual spellings. No new mark was n
 ## Required links
 
 `data-re-required-link="<RULE-ID>"` marks the link a rule requires (e.g. `TX-IABS-LINK`), on the `<a>`
-itself or on a container holding it. The link's label is its visible text (with image `alt` text); its
-target is the `href` of the `<a>` (or of the first `<a href>` inside the container). Exact labels, targets
-and placement come from the rule's `params`.
+itself or on a container holding it. A mark on a container stands for the first visible `<a href>` inside
+it: the label is that link's visible text (with image `alt` text) and the target its `href`, so other text
+in the container (" (PDF)") is not part of the label. A container with no link has no target and its own
+text as label (a notice shown on the page, for rules that allow it). Exact labels, targets and placement
+come from the rule's `params`.
 
 `requiredLinks(page, { rule, labels })` returns the marks for `rule`. When none is marked for that rule, the
 heuristic returns the visible `<a href>` links whose label equals one of `labels` (case and white space
 ignored), so an unmarked page still passes with the exact label. A marked link with the wrong label is
 reported by the check, never replaced by a heuristic match.
+
+Required-link keys (Step 3.5, `compliance.required-links`; the rule data gives labels and placement):
+
+| Mark value | Where | Label | Target | Unmarked pages |
+|---|---|---|---|---|
+| `TX-IABS-LINK` | homepage | exactly "Texas Real Estate Commission Information About Brokerage Services" or "TREC Information About Brokerage Services" | opens (below) | a visible link with one of the labels |
+| `TX-CPN-LINK` | homepage | exactly "Texas Real Estate Commission Consumer Protection Notice" or "TREC Consumer Protection Notice" | opens | a visible link with one of the labels |
+| `NY-HOUSING-NOTICE` | any page | any (the mark identifies it); a marked element with no link is the notice shown inline | opens, or none when shown inline | a visible link whose label contains "Housing and Anti-Discrimination Notice" |
+| `NY-BROKER-SITE-LINK` | homepage, when `identity.brokerage.website` is set | any | a page on that website's host (`www.` ignored) | a visible link to that host |
+
+Labels are compared with case and white space ignored. A target **opens** when it is an `http(s)` or
+protocol-relative address, or a path (absolute or relative to the page, query and fragment dropped) that a
+file of the built site serves (`/x/` -> `x/index.html`; `/x` -> `x`, `x/index.html` or `x.html`); an empty
+or fragment-only `href`, another scheme (`mailto:`, `javascript:`) or a missing file does not. When marks
+exist for a rule on a page, only they count, and every marked link with a wrong label or target is
+reported; an unmarked candidate with a bad target is reported only when no candidate on that page (for
+`NY-HOUSING-NOTICE`: on the site) satisfies the rule. Label sizes and "above the fold" are Phase 3's.
+
+`compliance.license-labels` (Step 3.5) reads the identity line's `license-type` parts: each belongs to the
+nearest marked `licensee` before it in the same line (else the first after it). It also reads, on every
+page (fail closed), the visible text after a licensee's full name up to the end of the clause (`.`, `;`,
+`|`) or the next person's name, with the brokerage and team names taken out. No new mark was needed.
 
 ## Listing, IDX and image marks
 

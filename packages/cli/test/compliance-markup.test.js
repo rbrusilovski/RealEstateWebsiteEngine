@@ -255,6 +255,16 @@ test('requiredLinks: without a mark for the rule, the heuristic matches link lab
   assert.deepEqual(requiredLinks(p), []);
 });
 
+test('requiredLinks: a marked container stands for its first visible link (Step 3.5)', () => {
+  const p = page(`
+    <li data-re-required-link="TX-CPN-LINK"><a href="/h.pdf" hidden>Hidden</a><a href="/cpn.pdf">TREC Consumer Protection Notice</a> (PDF, 1 page)</li>
+    <section data-re-required-link="NY-HOUSING-NOTICE"><h2>Housing and Anti-Discrimination Notice</h2></section>`);
+  assert.deepEqual(requiredLinks(p).map((l) => [l.rule, l.href, l.label]), [
+    ['TX-CPN-LINK', '/cpn.pdf', 'TREC Consumer Protection Notice'],
+    ['NY-HOUSING-NOTICE', null, 'Housing and Anti-Discrimination Notice'],
+  ]);
+});
+
 // ---- marks, blocks and adjacency ----
 
 test('marked returns visible elements with a data-re attribute, optionally with a value', () => {

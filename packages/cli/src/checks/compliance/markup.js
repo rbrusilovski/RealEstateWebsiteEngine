@@ -289,30 +289,32 @@ function heuristicIdentity(page, expected) {
   return [...lines.values()].sort(byOffset);
 }
 
-const hrefOf = (el) => {
-  if (el.tagName === 'a') return attr(el, 'href') ?? null;
-  const a = [...elements(el)].find((c) => c.tagName === 'a' && hasAttr(c, 'href'));
-  return a ? attr(a, 'href') : null;
-};
+/** The link a required-link mark stands for: the `<a>` itself, else the first visible `<a href>` inside it. */
+const linkOf = (el) => (el.tagName === 'a' ? el : [...elements(el)].find((c) => c.tagName === 'a' && hasAttr(c, 'href') && !isHidden(c)) ?? null);
 
 /**
  * Required links. With `rule`: the visible elements marked `data-re-required-link="<rule>"`; when none is
  * marked for that rule, the heuristic returns the visible `<a href>` links whose label equals one of
  * `labels` (case and white space ignored; every visible link when `labels` is absent or empty). Without
- * `rule`: every visible marked required link.
+ * `rule`: every visible marked required link. A mark on a container stands for the first visible `<a href>`
+ * inside it: `href` and `label` are that link's (a container with no link has `href` null and its own text
+ * as `label`).
  * @param {any} page
  * @param {{ rule?: string, labels?: string[] }} [opts]
  * @returns {Array<{ element: any, rule: string|null, href: string|null, label: string, source: 'markup'|'heuristic', line: number|null, column: number|null }>}
  */
 export function requiredLinks(page, { rule, labels } = {}) {
-  const shape = (el, source) => ({
-    element: el,
-    rule: attr(el, 'data-re-required-link') ?? null,
-    href: hrefOf(el),
-    label: lineText(el),
-    source,
-    ...locationOf(el),
-  });
+  const shape = (el, source) => {
+    const link = linkOf(el);
+    return {
+      element: el,
+      rule: attr(el, 'data-re-required-link') ?? null,
+      href: link ? (attr(link, 'href') ?? null) : null,
+      label: lineText(link ?? el),
+      source,
+      ...locationOf(el),
+    };
+  };
   const marks = marked(page, 'required-link', rule);
   if (marks.length > 0 || !rule) return marks.map((el) => shape(el, 'markup'));
   const want = (labels ?? []).map(norm);

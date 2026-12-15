@@ -29,7 +29,9 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
   state's team-name rule (`compliance.team-name`, `docs/contracts/check-plugins.md`), and `check --site`
   checks the built pages against the brokerage identity, team and people's licenses in site content
   (`compliance.identity`, Step 3.4), including that each California licensee's license number in their
-  people file has eight digits.
+  people file has eight digits; Step 3.5 adds the state's required links (`compliance.required-links`; New
+  York's homepage link goes to `identity.brokerage.website` when set) and license-type labels
+  (`compliance.license-labels`: the people files' `role_title` and `licenses[].type`, and `site_url`).
 - Entry id = file name without extension; it must be lower-case words joined by hyphens.
 - Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
   file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).

@@ -28,6 +28,18 @@
   blockers. The size and prominence rules `TX-BROKER-NAME-SIZE`, `FL-TEAM-NAME-SIZE`,
   `CA-LICENSE-NUMBER-SIZE` and `CA-BROKER-PROMINENCE` are later-phase rules (`browser.prominence`, Phase 3)
   listed under "Rules to confirm". State profiles version 2.
+- Required links and license-type labels (Step 3.5): the plugin `compliance.required-links` (`check --site`)
+  reports `TX-IABS-LINK` and `TX-CPN-LINK` (the two TREC notice links on the homepage, each with one of its
+  two exact labels and a target that opens), `NY-HOUSING-NOTICE` (the Housing and Anti-Discrimination
+  Notice shown or linked on the site) and `NY-BROKER-SITE-LINK` (the homepage links to the supervising
+  broker's website when site.yaml names one); `compliance.license-labels` reports `TX-LICENSE-TITLE` (a
+  Texas sales agent called broker, owner, president or CEO on a page, in `role_title` or in the site's
+  domain) and `NY-LICENSE-TYPE` ("sales associate", "licensed sales agent", plain "broker" for an associate
+  broker); all blockers. `TX-IABS-LINK-SIZE`, `TX-CPN-LINK-SIZE` (10 pt / 12 pt label sizes) and
+  `NY-HOUSING-NOTICE-PLACEMENT` (above the fold, secondary, confirm) are later-phase rules
+  (`browser.prominence`, Phase 3); `NY-LICENSE-TYPE-WORDING`, `NY-REASONABLE-ACCOMMODATION-LINK` and
+  `NY-SOP-POSTING` are checklist-only. A `data-re-required-link` mark on a container now stands for the
+  first visible link inside it (label and target). TX and NY profiles version 3.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

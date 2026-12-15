@@ -83,10 +83,11 @@ test('data validate: checklist-only and later-phase rules pass; check --site lis
     assert.deepEqual(listed[1].sources, [{ title: 'Texas Real Estate Commission rules', url: 'https://www.trec.texas.gov/', evidence_label: 'P' }]);
     assert.ok(rep.findings.every((f) => !f.rule.startsWith('T-')), 'no finding carries a checklist-only or deferred rule id');
     assert.ok(rep.rules_to_confirm.every((e, i, a) => i === 0 || a[i - 1].id < e.id), 'sorted by id');
-    // Step 3.4: the repo's own later-phase rules for TX (TX-BROKER-NAME-SIZE) are listed with their reason too;
-    // every other entry is a plugin rule and carries none.
-    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), [['TX-BROKER-NAME-SIZE', 'checked from Phase 3']]);
-    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && e.id !== 'TX-BROKER-NAME-SIZE').every((e) => !('reason' in e)), 'plugin rules carry no reason');
+    // Step 3.4: the repo's own later-phase rules for TX (TX-BROKER-NAME-SIZE; Step 3.5 adds the two link-label
+    // sizes) are listed with their reason too; every other entry is a plugin rule and carries none.
+    const repoDeferred = ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE'];
+    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoDeferred.map((id) => [id, 'checked from Phase 3']));
+    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id)).every((e) => !('reason' in e)), 'plugin rules carry no reason');
 
     // Markdown shows the reason.
     const md = (await check(root, HARBOR, { format: 'md' })).stdout;

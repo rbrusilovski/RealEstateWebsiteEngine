@@ -1,0 +1,345 @@
+// Phase 2 Step 3.5: compliance.required-links (TX notice links with their exact labels, the NY Housing and
+// Anti-Discrimination Notice, the NY homepage link to the supervising broker's website) and
+// compliance.license-labels (TX sales-agent titles, NY prohibited license-type labels); the label strings and
+// sizes against the niche report; the Phase 3 size and placement rules and the NY checklist-only rules under
+// "Rules to confirm". Pages are written to temp dist folders and checked in process against the base clients.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { parse as parseYaml } from 'yaml';
+import { main } from '../src/main.js';
+import {
+  requiredLinksPlugin, requiredLinkRequirements, targetProblem, hostOf, REQUIRED_LINK_RULES, LINK_PLACEMENTS, LINK_TARGETS,
+} from '../src/checks/compliance/required-links.js';
+import {
+  licenseLabels, licenseLabelRequirements, labelMatches, LICENSE_LABEL_RULES, LABEL_MATCHES,
+} from '../src/checks/compliance/license-labels.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
+
+const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
+const TX = fixture('clients/harbor-solo-tx');
+const NY = fixture('clients/hudson-team-ny');
+const IDS = new Set([...REQUIRED_LINK_RULES, ...LICENSE_LABEL_RULES]);
+const NICHE = fs.readFileSync(path.join(REPO_ROOT, 'docs/research/niche.md'), 'utf8');
+const stateRules = (st) => parseYaml(fs.readFileSync(path.join(REPO_ROOT, `data/compliance/states/${st}.yaml`), 'utf8')).rules;
+const rule = (st, id) => stateRules(st).find((r) => r.id === id);
+
+const html = (body, kind) => `<!doctype html>\n<html lang="en-US">\n<head>\n<meta charset="utf-8">\n${kind ? `<meta name="re-page-kind" content="${kind}">\n` : ''}<title>Fixture</title>\n</head>\n<body>\n<h1>Fixture page</h1>\n${body}\n</body>\n</html>\n`;
+
+/**
+ * Check a temp dist against a site. `pages` maps a dist-relative file to a body fragment, [fragment, kind],
+ * or, for a non-HTML file, { raw: content }.
+ */
+async function checkPages(pages, site) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-links-'));
+  try {
+    for (const [file, v] of Object.entries(pages)) {
+      fs.mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
+      if (v && typeof v === 'object' && 'raw' in v) { fs.writeFileSync(path.join(dir, file), v.raw); continue; }
+      const [body, kind] = Array.isArray(v) ? v : [v, undefined];
+      fs.writeFileSync(path.join(dir, file), html(body, kind));
+    }
+    const r = await main(['check', dir, '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const report = JSON.parse(r.stdout);
+    const findings = report.findings.filter((f) => IDS.has(f.rule));
+    return { exit: r.exitCode, report, findings, ids: [...new Set(findings.map((f) => f.rule))].sort() };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const TX_ID = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC.</p>';
+const IABS = 'Texas Real Estate Commission Information About Brokerage Services';
+const CPN = 'Texas Real Estate Commission Consumer Protection Notice';
+const link = (label, href, ruleId) => `<a${ruleId ? ` data-re-required-link="${ruleId}"` : ''} href="${href}">${label}</a>`;
+const TX_FILES = { 'notices/iabs.pdf': { raw: 'fixture' }, 'notices/cpn.pdf': { raw: 'fixture' } };
+const txHome = (links) => ({ 'index.html': `${TX_ID}<footer><p>${links}</p></footer>`, ...TX_FILES });
+const GOOD_TX_LINKS = `${link(IABS, '/notices/iabs.pdf')} ${link(CPN, 'notices/cpn.pdf')}`;
+
+const NY_ID = '<footer><p>Albright Team at Kestrel Falls Realty LLC, 31 Mill Street, Kestrel Falls, NY 12999, (518) 555-0130.</p>';
+const NY_NOTICE = link('New York State Housing and Anti-Discrimination Notice', 'https://notices.albright-team.test/fhn.pdf');
+const NY_BROKER = link('Kestrel Falls Realty LLC', 'https://kestrel-falls-realty.test/');
+const nyPage = (extra = '') => `${NY_ID}<p>${extra}</p></footer>`;
+
+test('plugin shapes: inputs dist and site, check only, one params schema per rule, rules declared in data', () => {
+  for (const [p, id, rules] of [
+    [requiredLinksPlugin, 'compliance.required-links', ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK']],
+    [licenseLabels, 'compliance.license-labels', ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']],
+  ]) {
+    assert.equal(p.id, id);
+    assert.deepEqual(p.inputs, ['dist', 'site']);
+    assert.deepEqual(p.commands, ['check']);
+    assert.deepEqual(p.tags, ['compliance', id.split('.')[1]]);
+    assert.deepEqual(p.rules, rules);
+    assert.deepEqual(Object.keys(p.paramsSchemas).sort(), rules);
+    for (const r of rules) {
+      const data = rule(r.slice(0, 2), r);
+      assert.equal(data.check, id, r);
+      assert.equal(data.severity, 'blocker', r);
+      assert.equal(data.confidence, 'primary', r);
+    }
+  }
+  assert.deepEqual(LINK_PLACEMENTS, ['home', 'site']);
+  assert.deepEqual(LINK_TARGETS, ['any', 'brokerage-website']);
+  assert.deepEqual(LABEL_MATCHES, ['word', 'whole']);
+});
+
+test('label strings and sizes match niche §4.2/§9 character for character', () => {
+  const sizes = (id) => rule('TX', id).params.min_sizes;
+  for (const [linkId, sizeId, section] of [['TX-IABS-LINK', 'TX-IABS-LINK-SIZE', '§531.20'], ['TX-CPN-LINK', 'TX-CPN-LINK-SIZE', '§531.18']]) {
+    const labels = rule('TX', linkId).params.labels;
+    assert.equal(labels.length, 2);
+    assert.deepEqual(sizes(sizeId).map((s) => s.label), labels, 'the size rule covers the same two labels');
+    for (const s of sizes(sizeId)) {
+      // §4.2 (curly-free straight quotes) and §9 both give each label with its minimum size.
+      const quoted = `"${s.label}" ≥${s.min_pt} pt`;
+      const quoted42 = `"${s.label}" (≥${s.min_pt} pt)`;
+      assert.ok(NICHE.includes(quoted42), `niche §4.2 has ${quoted42}`);
+      assert.ok(NICHE.includes(quoted), `niche §9 has ${quoted}`);
+      assert.equal(s.min_px, Math.round((s.min_pt * 4 / 3) * 100) / 100, `${s.min_pt} pt in CSS px`);
+    }
+    assert.deepEqual(sizes(sizeId).map((s) => [s.min_pt, s.min_px]), [[10, 13.33], [12, 16]]);
+    assert.match(NICHE, new RegExp(`${section.replace('.', '\\.')}`));
+  }
+  assert.deepEqual(rule('TX', 'TX-IABS-LINK').params.labels, [IABS, 'TREC Information About Brokerage Services']);
+  assert.deepEqual(rule('TX', 'TX-CPN-LINK').params.labels, [CPN, 'TREC Consumer Protection Notice']);
+
+  const tx = rule('TX', 'TX-LICENSE-TITLE').params;
+  assert.deepEqual(tx.prohibited.map((e) => [e.label, e.match, e.license_types]), [
+    ['broker', 'word', ['sales_agent']], ['owner', 'word', ['sales_agent']], ['president', 'word', ['sales_agent']], ['CEO', 'word', ['sales_agent']],
+  ]);
+  assert.ok(NICHE.includes('Sales agents may not be called "broker"'));
+  assert.ok(NICHE.includes('titles like owner/president/CEO implying a sales agent runs the brokerage are misleading, including in a URL'));
+  assert.equal(tx.check_site_url, true);
+
+  const ny = rule('NY', 'NY-LICENSE-TYPE').params;
+  assert.deepEqual(ny.prohibited.map((e) => [e.label, e.match]), [['sales associate', 'word'], ['licensed sales agent', 'word'], ['broker', 'whole']]);
+  assert.ok(NICHE.includes('"sales associate," "licensed sales agent," or plain "broker" for an associate are prohibited'));
+  assert.deepEqual(rule('NY', 'NY-HOUSING-NOTICE').params.label_contains, ['Housing and Anti-Discrimination Notice']);
+  assert.ok(NICHE.includes('The NYS Housing and Anti-Discrimination Notice must be prominently displayed'));
+});
+
+test('NY: notice placement is a Phase 3 confirm; Reasonable Accommodation, SOP and license-type wording are checklist-only', () => {
+  const p = rule('NY', 'NY-HOUSING-NOTICE-PLACEMENT');
+  assert.deepEqual([p.check, p.deferred.phase, p.severity, p.confidence, p.sources[0].evidence_label], ['browser.prominence', 3, 'confirm', 'secondary', 'S']);
+  for (const id of ['NY-REASONABLE-ACCOMMODATION-LINK', 'NY-SOP-POSTING']) {
+    const r = rule('NY', id);
+    assert.deepEqual([r.check, r.severity, r.confidence, r.sources[0].evidence_label], ['engine.checklist', 'info', 'unverified', 'S'], id);
+  }
+  const w = rule('NY', 'NY-LICENSE-TYPE-WORDING');
+  assert.deepEqual([w.check, w.severity], ['engine.checklist', 'info']);
+  for (const id of ['TX-IABS-LINK-SIZE', 'TX-CPN-LINK-SIZE']) {
+    const r = rule('TX', id);
+    assert.deepEqual([r.check, r.deferred.phase, r.severity, r.applies_to.pages], ['browser.prominence', 3, 'blocker', ['home']], id);
+  }
+});
+
+test('targetProblem: web addresses and files of the built site open; empty, fragment, other schemes and missing files do not', () => {
+  const files = new Set(['index.html', 'notices/iabs.pdf', 'notices/cpn/index.html', 'about.html']);
+  const cases = [
+    ['https://www.trec.texas.gov/x.pdf', '/', null], ['http://a.test/', '/', null], ['//cdn.test/x.pdf', '/', null],
+    ['/notices/iabs.pdf', '/', null], ['notices/iabs.pdf', '/', null], ['../notices/iabs.pdf', '/about/', null],
+    ['iabs.pdf', '/notices/page.html', null], ['/notices/cpn/', '/', null], ['/notices/cpn', '/', null], ['/about', '/', null],
+    ['/notices/iabs.pdf?v=2#p1', '/', null], ['/notices/%69abs.pdf', '/', null], ['/', '/x/', null],
+    ['', '/', 'target-missing'], [null, '/', 'target-missing'], ['#iabs', '/', 'target-missing'],
+    ['javascript:void(0)', '/', 'target-scheme'], ['mailto:a@b.test', '/', 'target-scheme'], ['https://', '/', 'target-scheme'],
+    ['/notices/missing.pdf', '/', 'target-broken'], ['../../etc/passwd', '/', 'target-broken'], ['/%E0%A4%A', '/', 'target-broken'],
+  ];
+  for (const [href, from, want] of cases) assert.equal(targetProblem(href, from, files), want, `${href} from ${from}`);
+  assert.equal(hostOf('https://WWW.Kestrel-Falls-Realty.test/about'), 'kestrel-falls-realty.test');
+  assert.equal(hostOf('mailto:x@y.test'), null);
+  assert.equal(hostOf('not a url'), null);
+});
+
+test('labelMatches: word labels match whole words (plural too), whole labels match a whole segment', () => {
+  const w = (label) => ({ label, match: 'word' });
+  assert.ok(labelMatches(w('broker'), 'Maren Okafor, Broker'));
+  assert.ok(labelMatches(w('broker'), 'broker-associate'));
+  assert.ok(labelMatches(w('broker'), 'one of our brokers'));
+  assert.ok(!labelMatches(w('broker'), 'Tidewater brokerage'));
+  assert.ok(labelMatches(w('CEO'), 'founder & ceo'));
+  assert.ok(labelMatches(w('licensed sales agent'), 'Licensed   Sales Agent'));
+  assert.ok(!labelMatches(w('sales associate'), 'sales and associate'));
+  assert.ok(!labelMatches(w('owner'), 'TODO: role'));
+  const whole = { label: 'broker', match: 'whole' };
+  assert.ok(labelMatches(whole, 'Nora Albright, Broker.'));
+  assert.ok(labelMatches(whole, 'Broker (team lead)'));
+  assert.ok(!labelMatches(whole, 'Associate Real Estate Broker, team lead'));
+  assert.ok(!labelMatches(whole, ''));
+});
+
+test('TX: the two notice links with their exact labels on the homepage pass, marked or not, long or TREC labels', async () => {
+  assert.deepEqual((await checkPages(txHome(GOOD_TX_LINKS), TX)).ids, []);
+  const trec = await checkPages(txHome(`${link('  TREC   information about brokerage services ', 'https://trec.test/iabs.pdf', 'TX-IABS-LINK')} <span data-re-required-link="TX-CPN-LINK">${link('TREC Consumer Protection Notice', '/notices/cpn.pdf')} (PDF)</span>`), TX);
+  assert.deepEqual(trec.ids, [], 'case and white space are ignored; a marked container stands for its link');
+  assert.equal(trec.exit, 0);
+});
+
+test('TX: a missing, wrongly labelled, hidden, off-homepage or broken link fails its rule only', async () => {
+  const missing = await checkPages(txHome(link(CPN, '/notices/cpn.pdf')), TX);
+  assert.equal(missing.exit, 1);
+  assert.deepEqual(missing.findings.map((f) => [f.rule, f.severity, f.location.page, f.evidence.problems]), [['TX-IABS-LINK', 'blocker', '/', ['missing']]]);
+  assert.match(missing.findings[0].message, /does not show a link labelled "Texas Real Estate Commission Information About Brokerage Services" or "TREC Information About Brokerage Services", which TX requires on the homepage \(TX-IABS-LINK\)/);
+
+  // A marked link with another label fails, even with a correct unmarked link beside it.
+  const wrong = await checkPages(txHome(`${link(IABS, '/notices/iabs.pdf')} ${link('Consumer Protection Notice', '/notices/cpn.pdf', 'TX-CPN-LINK')} ${link(CPN, '/notices/cpn.pdf')}`), TX);
+  assert.deepEqual(wrong.findings.map((f) => [f.rule, f.evidence.label, f.evidence.source, f.evidence.problems]), [['TX-CPN-LINK', 'Consumer Protection Notice', 'markup', ['label']]]);
+  assert.ok(wrong.findings[0].location.line > 0);
+
+  // An unmarked near-miss label is not the link.
+  const near = await checkPages(txHome(`${link(IABS, '/notices/iabs.pdf')} ${link('TREC Consumer Protection Notices', '/notices/cpn.pdf')}`), TX);
+  assert.deepEqual(near.findings.map((f) => [f.rule, f.evidence.problems]), [['TX-CPN-LINK', ['missing']]]);
+
+  const hidden = await checkPages(txHome(`${link(IABS, '/notices/iabs.pdf')} <span hidden>${link(CPN, '/notices/cpn.pdf')}</span>`), TX);
+  assert.deepEqual(hidden.ids, ['TX-CPN-LINK']);
+
+  const elsewhere = await checkPages({ 'index.html': TX_ID, 'about/index.html': `<p>${GOOD_TX_LINKS}</p>`, ...TX_FILES }, TX);
+  assert.deepEqual(elsewhere.findings.map((f) => [f.rule, f.location.page]), [['TX-CPN-LINK', '/'], ['TX-IABS-LINK', '/']]);
+
+  const targets = await checkPages(txHome(`${link(IABS, '/notices/gone.pdf', 'TX-IABS-LINK')} ${link(CPN, '#cpn')}`), TX);
+  assert.deepEqual(targets.findings.map((f) => [f.rule, f.evidence.source, f.evidence.problems]), [
+    ['TX-CPN-LINK', 'heuristic', ['target-missing']], ['TX-IABS-LINK', 'markup', ['target-broken']],
+  ]);
+  assert.match(targets.findings[1].message, /points to a file the built site does not have/);
+
+  // A broken unmarked link is not reported when another link satisfies the rule on the page.
+  const second = await checkPages(txHome(`${GOOD_TX_LINKS} ${link(CPN, 'mailto:x@okafor-homes.test')}`), TX);
+  assert.deepEqual(second.ids, []);
+  const scheme = await checkPages(txHome(`${link(IABS, '/notices/iabs.pdf')} ${link(CPN, 'mailto:x@okafor-homes.test')}`), TX);
+  assert.deepEqual(scheme.findings.map((f) => f.evidence.problems), [['target-scheme']]);
+});
+
+test('TX: the meta decides the homepage; no homepage gives one finding per rule at the dist root', async () => {
+  const meta = await checkPages({ 'start/index.html': [`${TX_ID}<p>${link(IABS, 'https://n.test/i.pdf')} ${link(CPN, 'https://n.test/c.pdf')}</p>`, 'home'], 'index.html': ['<p>Hello.</p>', 'other'] }, TX);
+  assert.deepEqual(meta.ids, []);
+  const none = await checkPages({ 'about/index.html': `${TX_ID}<p>${GOOD_TX_LINKS}</p>`, ...TX_FILES }, TX);
+  assert.deepEqual(none.findings.map((f) => [f.rule, f.location.root, f.location.file]), [['TX-CPN-LINK', 'dist', null], ['TX-IABS-LINK', 'dist', null]]);
+  assert.match(none.findings[0].message, /No homepage was found/);
+});
+
+test('NY: the notice on any page and the broker-site link on the homepage pass, marked, unmarked or shown inline', async () => {
+  const ok = await checkPages({ 'index.html': nyPage(NY_BROKER), 'contact/index.html': nyPage(NY_NOTICE) }, NY);
+  assert.deepEqual(ok.ids, []);
+  assert.equal(ok.exit, 0);
+  const inline = await checkPages({
+    'index.html': nyPage(`<a data-re-required-link="NY-BROKER-SITE-LINK" href="https://www.kestrel-falls-realty.test/agents">Our broker</a>`),
+    'fair-housing/index.html': nyPage('<section data-re-required-link="NY-HOUSING-NOTICE"><h2>Notice</h2><p>Full text of the notice.</p></section>'),
+  }, NY);
+  assert.deepEqual(inline.ids, [], 'a marked element without a link is the notice shown; the broker link may open any page of that host');
+});
+
+test('NY: a missing notice, a missing or wrong broker-site link, and no website (no requirement)', async () => {
+  const none = await checkPages({ 'index.html': nyPage(NY_BROKER), 'search/index.html': [nyPage('<a href="/x/">Housing notice</a>'), 'listings-index'] }, NY);
+  assert.deepEqual(none.findings.map((f) => [f.rule, f.location.root, f.evidence.problems]), [['NY-HOUSING-NOTICE', 'dist', ['missing']]]);
+  assert.match(none.findings[0].message, /No page of the site shows the Housing and Anti-Discrimination Notice/);
+
+  const broken = await checkPages({ 'index.html': nyPage(`${NY_BROKER} ${link('Housing and Anti-Discrimination Notice', '/notices/fhn.pdf')}`) }, NY);
+  assert.deepEqual(broken.findings.map((f) => [f.rule, f.location.page, f.evidence.problems]), [['NY-HOUSING-NOTICE', '/', ['target-broken']]]);
+
+  const noBroker = await checkPages({ 'index.html': nyPage(NY_NOTICE), 'about/index.html': nyPage(NY_BROKER) }, NY);
+  assert.deepEqual(noBroker.findings.map((f) => [f.rule, f.location.page, f.evidence.problems]), [['NY-BROKER-SITE-LINK', '/', ['missing']]]);
+  assert.match(noBroker.findings[0].message, /does not show a link to the supervising broker's website/);
+
+  const other = await checkPages({ 'index.html': nyPage(`${NY_NOTICE} <a data-re-required-link="NY-BROKER-SITE-LINK" href="https://other-realty.test/">Our broker</a>`) }, NY);
+  assert.deepEqual(other.findings.map((f) => [f.rule, f.evidence.problems]), [['NY-BROKER-SITE-LINK', ['target-not-brokerage-website']]]);
+
+  const site = copyFixture(NY);
+  try {
+    editYaml(path.join(site, 'content/site/site.yaml'), (doc) => { doc.deleteIn(['identity', 'brokerage', 'website']); });
+    const r = await checkPages({ 'index.html': nyPage(NY_NOTICE) }, site);
+    assert.deepEqual(r.ids, []);
+  } finally { removeCopy(site); }
+});
+
+test('TX titles: a sales agent called broker, owner, president or CEO on a page, in role_title or in the domain', async () => {
+  const links = `<footer><p>${link(IABS, 'https://n.test/i.pdf')} ${link(CPN, 'https://n.test/c.pdf')}</p></footer>`;
+  const text = await checkPages({ 'index.html': `<p>Maren Okafor, Broker, with Tidewater Lane Realty LLC.</p>${links}`, 'about/index.html': '<p>Meet Maren Okafor - Owner and CEO.</p>' }, TX);
+  assert.deepEqual(text.findings.map((f) => [f.rule, f.location.page, f.evidence.label, f.evidence.source]).sort(), [
+    ['TX-LICENSE-TITLE', '/', 'broker', 'text'], ['TX-LICENSE-TITLE', '/about/', 'CEO', 'text'], ['TX-LICENSE-TITLE', '/about/', 'owner', 'text'],
+  ]);
+  assert.match(text.findings.find((f) => f.location.page === '/').message, /labels TX licensee Maren Okafor with "broker" \(", Broker, with"\), which TX does not allow for a sales_agent licensee \(TX-LICENSE-TITLE\)/);
+
+  const markedPage = await checkPages({ 'index.html': `<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="license-type">President</span>, <span data-re-identity="brokerage">Tidewater Lane Realty LLC</span></p>${links}` }, TX);
+  assert.deepEqual(markedPage.findings.map((f) => [f.evidence.label, f.evidence.source, f.location.line > 0]), [['president', 'markup', true]]);
+
+  // Not titles: the brokerage's own name, a sales agent working "with her broker" after the clause ends, another page's topic.
+  const fine = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Ask her broker anything.</p>${links}`, 'owner-financing/index.html': '<p>Owner financing explained.</p>' }, TX);
+  assert.deepEqual(fine.ids, []);
+
+  const site = copyFixture(TX);
+  try {
+    editYaml(path.join(site, 'content/people/maren-okafor.md'), (doc) => { doc.set('role_title', 'Owner, sales agent'); });
+    editYaml(path.join(site, 'content/site/site.yaml'), (doc) => {
+      doc.set('site_url', 'https://okafor-ceo.test');
+      doc.setIn(['identity', 'brokerage', 'licensed_name'], 'Tidewater Brokers LLC');
+    });
+    const r = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Brokers LLC.</p>${links}` }, site);
+    assert.deepEqual(r.findings.map((f) => [f.location.root, f.location.field, f.evidence.label, f.evidence.source]), [
+      ['site', '/role_title', 'owner', 'content'], ['site', '/site_url', 'CEO', 'site_url'],
+    ]);
+    assert.ok(r.findings.every((f) => f.location.line > 0));
+    // A broker on the site: the sales-agent prohibitions no longer cover the domain.
+    editYaml(path.join(site, 'content/people/maren-okafor.md'), (doc) => { doc.setIn(['licenses', 0, 'type'], 'broker'); });
+    const b = await checkPages({ 'index.html': `<p>Maren Okafor, Broker, with Tidewater Brokers LLC.</p>${links}` }, site);
+    assert.deepEqual(b.ids, []);
+  } finally { removeCopy(site); }
+});
+
+test('NY license types: prohibited labels flag, plain "broker" only for an associate broker', async () => {
+  const base = `${NY_NOTICE} ${NY_BROKER}`;
+  const line = (nora, desmond) => `<p data-re-identity="line"><span data-re-identity="brokerage">Kestrel Falls Realty LLC</span>, <span data-re-identity="broker-phone">(518) 555-0130</span>. <span data-re-identity="licensee">Nora Albright</span>, <span data-re-identity="license-type">${nora}</span>; <span data-re-identity="licensee">Desmond Pike</span>, <span data-re-identity="license-type">${desmond}</span>.</p>`;
+  const good = await checkPages({ 'index.html': nyPage(base) + line('Associate Real Estate Broker', 'Licensed Real Estate Salesperson') }, NY);
+  assert.deepEqual(good.ids, []);
+  const bad = await checkPages({ 'index.html': nyPage(base) + line('Broker', 'Licensed Sales Agent') }, NY);
+  assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.person, f.evidence.label, f.evidence.source]), [
+    ['NY-LICENSE-TYPE', 'nora-albright', 'broker', 'markup'], ['NY-LICENSE-TYPE', 'desmond-pike', 'licensed sales agent', 'markup'],
+  ]);
+  // Plain "broker" is prohibited for an associate; a salesperson's label is left to the broker's checklist.
+  const salesperson = await checkPages({ 'index.html': nyPage(base) + line('Assoc. RE Broker', 'Broker') }, NY);
+  assert.deepEqual(salesperson.ids, []);
+  const text = await checkPages({ 'index.html': nyPage(base), 'about/index.html': nyPage('Desmond Pike, sales associate, and Nora Albright, team lead.') }, NY);
+  assert.deepEqual(text.findings.map((f) => [f.evidence.person, f.evidence.source]), [['desmond-pike', 'text']]);
+
+  const site = copyFixture(NY);
+  try {
+    editYaml(path.join(site, 'content/people/desmond-pike.md'), (doc) => { doc.set('role_title', 'Sales Associate'); });
+    const r = await checkPages({ 'index.html': nyPage(base) }, site);
+    assert.deepEqual(r.findings.map((f) => [f.location.field, f.evidence.label]), [['/role_title', 'sales associate']]);
+  } finally { removeCopy(site); }
+});
+
+test('scope: NY checklist and placement rules are listed for NY sites only; a TX site gets no NY finding; skipped without --site', async () => {
+  const listed = async (site) => {
+    const out = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    return JSON.parse(out.stdout).rules_to_confirm.filter((e) => 'reason' in e).map((e) => [e.id, e.reason]);
+  };
+  const ny = await listed(NY);
+  for (const e of [['NY-HOUSING-NOTICE-PLACEMENT', 'checked from Phase 3'], ['NY-LICENSE-TYPE-WORDING', 'checklist-only'], ['NY-REASONABLE-ACCOMMODATION-LINK', 'checklist-only'], ['NY-SOP-POSTING', 'checklist-only']]) {
+    assert.ok(ny.some((x) => x[0] === e[0] && x[1] === e[1]), e[0]);
+  }
+  const tx = await listed(TX);
+  assert.ok(tx.every(([id]) => !id.startsWith('NY-')), 'no NY rule for a TX site');
+  assert.deepEqual(tx.map(([id]) => id), ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE']);
+
+  const r = await checkPages({ 'index.html': '<p>Maren Okafor, Broker.</p>' }, TX);
+  assert.ok(r.findings.every((f) => f.rule.startsWith('TX-')));
+
+  const bare = JSON.parse((await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env: ENV, cwd: REPO_ROOT })).stdout);
+  for (const id of ['compliance.required-links', 'compliance.license-labels']) assert.equal(bare.checks.find((c) => c.id === id).status, 'skipped');
+});
+
+test('requirement lookups list each state\'s link and label rules with their params', () => {
+  const rules = ['CA', 'TX', 'FL', 'NY', 'WA'].flatMap(stateRules);
+  assert.deepEqual(requiredLinkRequirements(['tx'], rules).map((r) => [r.rule, r.pages, r.params.placement, r.params.target]), [
+    ['TX-CPN-LINK', ['home'], 'home', 'any'], ['TX-IABS-LINK', ['home'], 'home', 'any'],
+  ]);
+  assert.deepEqual(requiredLinkRequirements(['NY'], rules).map((r) => [r.rule, r.params.placement, r.params.target]), [
+    ['NY-BROKER-SITE-LINK', 'home', 'brokerage-website'], ['NY-HOUSING-NOTICE', 'site', 'any'],
+  ]);
+  assert.deepEqual(licenseLabelRequirements(['NY', 'TX'], rules).map((r) => r.rule), ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']);
+  assert.deepEqual(requiredLinkRequirements(['CA', 'FL', 'WA', 'OR'], rules), []);
+  assert.deepEqual(licenseLabelRequirements(null, { all: () => rules }), []);
+});
