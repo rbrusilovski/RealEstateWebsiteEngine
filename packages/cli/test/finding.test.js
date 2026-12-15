@@ -81,3 +81,18 @@ test('J1-10: finalizeFindings is idempotent (existing ids kept)', async () => {
   const twice = finalizeFindings([a, c, b]);
   assert.deepEqual(twice.filter((f) => f.rule === 'X-RULE').map((f) => f.id), once);
 });
+
+test('J1-25: truncation never leaves a lone surrogate (498 a + two emoji, and excerpts)', () => {
+  const LONE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+  for (let pad = 495; pad <= 500; pad += 1) {
+    const f = makeFinding(rule, { message: `${'a'.repeat(pad)}😀😀` });
+    assert.doesNotMatch(f.message, LONE, `pad ${pad}`);
+    assert.ok(f.message.length <= MAX_MESSAGE);
+    assert.ok(findingSchema.safeParse(f).success);
+  }
+  const f = makeFinding(rule, { message: `${'a'.repeat(498)}😀😀` });
+  assert.equal(f.message, `${'a'.repeat(498)}…`);
+  const ex = makeFinding(rule, { message: 'm', location: { ...loc, excerpt: `${'b'.repeat(78)}😀😀` } });
+  assert.doesNotMatch(ex.location.excerpt, LONE);
+  assert.equal(ex.location.excerpt, `${'b'.repeat(78)}…`);
+});

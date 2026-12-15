@@ -59,7 +59,17 @@ export const findingSchema = z.strictObject({
   })),
 });
 
-const truncate = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+/**
+ * Cut `s` to at most `n` UTF-16 code units, ending in "…" when cut. The cut never splits a surrogate
+ * pair (J1-25): a high surrogate left at the end is dropped too.
+ */
+export function truncate(s, n) {
+  if (s.length <= n) return s;
+  let end = n - 1;
+  const last = s.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end -= 1;
+  return `${s.slice(0, end)}…`;
+}
 
 /** Normalise a location: every key present, null when unknown. */
 export function normalizeLocation(loc = {}) {
