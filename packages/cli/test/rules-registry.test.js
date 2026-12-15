@@ -25,6 +25,7 @@ const PLAN_RULES = {
   'DATA-UNKNOWN-REF': ['blocker', false], 'KNOWLEDGE-FRONTMATTER': ['blocker', false], 'DATA-STALE': ['warn', false],
   'SUPPRESSION-INVALID': ['blocker', false], 'SUPPRESSION-NOT-ALLOWED': ['warn', false],
   'SUPPRESSION-UNUSED': ['info', false], 'ACK-UNUSED': ['info', false],
+  'REPORT-TRUNCATED': ['warn', false], // J3-1
 };
 
 test('core-rules.yaml defines exactly the plan 6.6 rule ids with their severities', () => {

@@ -30,6 +30,6 @@ export const intakeValidateCommand = {
     // C12: plugins registered for intake-validate run when the intake parsed and validated.
     const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw }) : null;
     const extra = await runValidatePlugins({ engineRoot: run.root, now: run.now, command: 'intake-validate', inputs: { intake }, plugins, getBrowser });
-    return finishValidate({ kind: 'intake-validate', now: run.now, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
+    return finishValidate({ kind: 'intake-validate', now: run.now, rules: run.rules, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
   },
 };

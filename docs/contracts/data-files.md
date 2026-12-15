@@ -95,6 +95,11 @@ everything else is `DATA-SCHEMA`.
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
 registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).
 
+Data and knowledge findings use the same bucket cap as check findings (J3-1): at most 100 findings of
+one rule per file, then one overflow finding located at the file that says how many more were left out
+(so a note with thousands of unknown `rule_ids` gives 100 `DATA-UNKNOWN-REF` findings and one overflow).
+The report caps of `findings-and-reports.md` apply to `data validate` and `data stale` reports too.
+
 Every rule needs a registered producer: `check` and the validate commands that run plugins enforce the
 same producer cross-check when they load engine data, and stop with exit 2 (naming the rule and its
 `check`, and pointing to `re-engine data validate`) when a rule's producer is not registered (J1-3).

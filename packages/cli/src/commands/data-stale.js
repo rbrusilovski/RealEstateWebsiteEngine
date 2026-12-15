@@ -39,6 +39,7 @@ export const dataStaleCommand = {
       options: { days },
       findings,
       dataVersions: ds.versions,
+      rules: run.meta,
     });
     io.stdout(emitReport(report, { format: values.format, outDir: values['out-dir'], cwd, display: { target: run.display } }));
     return report.result.exit_code;

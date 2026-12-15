@@ -11,6 +11,7 @@ import { isWithin, toPosixRel } from '../util/paths.js';
 import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
 import { makeFinding } from '../model/finding.js';
+import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { createRuleRegistry, effectiveRule, ENGINE_PRODUCERS } from '../rules/registry.js';
 
 const schemas = createDataSchemas();
@@ -105,10 +106,18 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   const where = (abs) => (isWithin(engineRoot, abs)
     ? { root: 'engine', file: toPosixRel(engineRoot, abs) }
     : { root: 'input', file: toPosixRel(cwd, abs) });
+  // J3-1: the bucket cap (100 findings of one rule per file, then one overflow finding) applies to data and
+  // knowledge findings too. `extra.location` may be a function, so a dropped finding's position is never
+  // computed.
+  const capped = cappedAdder(issues, (ruleId, location, message) => makeFinding(meta.get(ruleId), { message, location, key: OVERFLOW_KEY }));
   const report = (ruleId, abs, message, extra = {}) => {
     const rule = meta.get(ruleId);
     if (!rule) throw new EngineError(`rule ${ruleId} is missing from the engine core rules`);
-    issues.push(makeFinding(rule, { message, location: { ...where(abs), ...extra.location }, evidence: extra.evidence, key: extra.key, fix: extra.fix }));
+    const base = where(abs);
+    capped(ruleId, base, () => {
+      const loc = typeof extra.location === 'function' ? extra.location() : extra.location;
+      return makeFinding(rule, { message, location: { ...base, ...loc }, evidence: extra.evidence, key: extra.key, fix: extra.fix });
+    });
   };
   const at = (locate, p) => {
     const { line, column } = locate(p);
@@ -125,7 +134,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     if (typeof ref !== 'string') return;
     const target = path.resolve(engineRoot, refFile(ref));
     if (!isWithin(engineRoot, target) || !fs.existsSync(target)) {
-      report('DATA-UNKNOWN-REF', abs, `ref "${ref}" does not resolve to a file inside the engine`, { location: at(locate, p), key: p.join('.') });
+      report('DATA-UNKNOWN-REF', abs, `ref "${ref}" does not resolve to a file inside the engine`, { location: () => at(locate, p), key: p.join('.') });
     }
   };
   const checkSourceRefs = (abs, locate, base, sources) => {
@@ -166,11 +175,11 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
           const k = `${id}:${issuePath(iss)}`;
           if (seen.has(k)) continue;
           seen.add(k);
-          report(id, abs, `${issuePath(iss) || 'frontmatter'}: ${iss.message}`, { location: at(fm.yaml.locate, iss.path), key: k });
+          report(id, abs, `${issuePath(iss) || 'frontmatter'}: ${iss.message}`, { location: () => at(fm.yaml.locate, iss.path), key: k });
         }
       }
       for (const p of checkKnowledgePolicy(value, { now })) {
-        report(p.rule, abs, p.message, { location: at(fm.yaml.locate, p.path), key: `policy:${p.rule}` });
+        report(p.rule, abs, p.message, { location: () => at(fm.yaml.locate, p.path), key: `policy:${p.rule}` });
       }
       checkSourceRefs(abs, fm.yaml.locate, [], value?.sources);
       knowledge.push({ abs, value, locate: fm.yaml.locate, valid: r.success, ...where(abs) });
@@ -193,14 +202,14 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
         const k = `${id}:${scope(iss.path)}`;
         if (seen.has(k)) continue;
         seen.add(k);
-        report(id, abs, `${issuePath(iss) || 'file'}: ${iss.message}`, { location: at(y.locate, iss.path), key: k });
+        report(id, abs, `${issuePath(iss) || 'file'}: ${iss.message}`, { location: () => at(y.locate, iss.path), key: k });
       }
     }
     const rawMeta = doc && typeof doc === 'object' ? doc.meta : undefined;
     for (const p of checkMetaPolicy(rawMeta, { now })) {
       if (seen.has(`${p.rule}:meta`)) continue;
       seen.add(`${p.rule}:meta`);
-      report(p.rule, abs, `meta: ${p.message}`, { location: at(y.locate, ['meta', ...p.path]), key: `meta:${p.rule}` });
+      report(p.rule, abs, `meta: ${p.message}`, { location: () => at(y.locate, ['meta', ...p.path]), key: `meta:${p.rule}` });
     }
     if (rawMeta && typeof rawMeta === 'object') checkSourceRefs(abs, y.locate, ['meta'], rawMeta.sources);
     const rawRules = Array.isArray(doc?.rules) ? doc.rules : [];
@@ -208,7 +217,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
       for (const p of checkRulePolicy(rule, rawMeta, { now })) {
         if (seen.has(`${p.rule}:rules.${i}`)) continue;
         seen.add(`${p.rule}:rules.${i}`);
-        report(p.rule, abs, `rule ${rule?.id ?? i}: ${p.message}`, { location: at(y.locate, ['rules', i, ...p.path]), key: `rule:${i}:${p.rule}` });
+        report(p.rule, abs, `rule ${rule?.id ?? i}: ${p.message}`, { location: () => at(y.locate, ['rules', i, ...p.path]), key: `rule:${i}:${p.rule}` });
       }
       if (rule && typeof rule === 'object') {
         checkSourceRefs(abs, y.locate, ['rules', i], rule.sources);
@@ -234,13 +243,13 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   const metaSeen = new Map();
   for (const f of files) {
     if (metaSeen.has(f.meta.id)) {
-      report('DATA-DUPLICATE-ID', f.abs, `meta.id "${f.meta.id}" is also used by ${metaSeen.get(f.meta.id)}`, { location: at(f.locate, ['meta', 'id']), key: `meta:${f.meta.id}` });
+      report('DATA-DUPLICATE-ID', f.abs, `meta.id "${f.meta.id}" is also used by ${metaSeen.get(f.meta.id)}`, { location: () => at(f.locate, ['meta', 'id']), key: `meta:${f.meta.id}` });
     } else metaSeen.set(f.meta.id, f.path);
   }
   const ruleSeen = new Map();
   for (const r of rules) {
     if (ruleSeen.has(r.rule.id)) {
-      report('DATA-DUPLICATE-ID', r.abs, `rule id ${r.rule.id} is defined more than once (first in ${ruleSeen.get(r.rule.id)})`, { location: at(r.locate, ['rules', r.index, 'id']), key: `rule:${r.rule.id}:${r.index}` });
+      report('DATA-DUPLICATE-ID', r.abs, `rule id ${r.rule.id} is defined more than once (first in ${ruleSeen.get(r.rule.id)})`, { location: () => at(r.locate, ['rules', r.index, 'id']), key: `rule:${r.rule.id}:${r.index}` });
     } else ruleSeen.set(r.rule.id, r.rule.file);
   }
   const registry = createRuleRegistry(rules.map((r) => r.rule));
@@ -250,7 +259,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     const ids = Array.isArray(k.value?.rule_ids) ? k.value.rule_ids : [];
     ids.forEach((id, i) => {
       if (!registry.has(id) && !referenceRules?.has(id)) {
-        report('DATA-UNKNOWN-REF', k.abs, `rule_ids: ${id} is not defined in the loaded rule data`, { location: at(k.locate, ['rule_ids', i]), key: `rule_ids:${id}` });
+        report('DATA-UNKNOWN-REF', k.abs, `rule_ids: ${id} is not defined in the loaded rule data`, { location: () => at(k.locate, ['rule_ids', i]), key: `rule_ids:${id}` });
       }
     });
   }
@@ -261,7 +270,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     for (const r of rules) {
       const c = r.rule.check;
       if (!ENGINE_PRODUCERS.includes(c) && !pluginIds.has(c)) {
-        report('DATA-UNKNOWN-REF', r.abs, `rule ${r.rule.id}: check "${c}" is not a known engine producer or registered check plugin`, { location: at(r.locate, ['rules', r.index, 'check']), key: `check:${r.rule.id}` });
+        report('DATA-UNKNOWN-REF', r.abs, `rule ${r.rule.id}: check "${c}" is not a known engine producer or registered check plugin`, { location: () => at(r.locate, ['rules', r.index, 'check']), key: `check:${r.rule.id}` });
       }
     }
     for (const p of crossCheck.plugins) {

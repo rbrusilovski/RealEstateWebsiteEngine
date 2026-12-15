@@ -41,13 +41,20 @@ a line is added above: `core.html-basics` keys HTML-PARSE-ERROR by the parse5 co
 code on the page, and body TODOs are keyed by a hash of the trimmed line text plus its ordinal among
 identical lines (J1-21).
 
-Findings cap (J2-11): `report()` keeps at most 100 findings of one rule per file (`location.root` plus
-`location.file`). Further reports of that rule in that file are not built; instead the report holds one
-overflow finding of the same rule (so the same severity) and file, with a fixed key (a stable id), whose
-message says how many more were left out (`evidence: { left_out, limit }`). The cap is applied when the
-finding is reported, so before suppressions and acknowledgments: a suppression or acknowledgment aimed at
-a dropped finding matches nothing and gives `SUPPRESSION-UNUSED` (or `ACK-UNUSED`). The site finding sink
-(content, intake and brief findings) applies the same cap.
+Findings cap (J2-11, J3-1): `report()` keeps at most 100 findings of one rule per bucket, the bucket
+being (rule, `location.root`, `location.file`, `location.page`), each `null` when absent: per rule per
+file and page. Further reports into that bucket are not built; instead the report holds one overflow
+finding of the same rule (so the same severity) with a fixed key (a stable id), located at the bucket
+only (`root`, `file`, `page`; `line`, `column`, `field`, `selector`, `excerpt` null), whose message says
+how many more were left out (`evidence: { left_out, limit }`). The cap is applied when the finding is
+reported, so before suppressions and acknowledgments: a `file` or `page` target (or acknowledgment glob)
+matches an overflow exactly when it matches every member of its bucket; a `selector` target never matches
+an overflow, which stays open (fail closed; use a `file` or `page` target); and a suppression or
+acknowledgment aimed only at a dropped finding matches nothing and gives `SUPPRESSION-UNUSED` (or
+`ACK-UNUSED`). The site finding sink (content, intake and brief findings) and the data loader apply the
+same cap. The report caps (1 000 findings per rule, 10 000 in total, then one `REPORT-TRUNCATED`
+finding) act later, in `buildReport`, after suppressions and acknowledgments, and never change `summary`
+or the exit code (see `findings-and-reports.md`).
 
 ## Registration
 

@@ -140,5 +140,5 @@ test('J2-11: cappedAdder keeps exactly the limit and counts the rest in one over
   const one = [];
   const add1 = cappedAdder(one, (rule, location, message) => ({ message }), 0);
   add1('R', null, () => ({}));
-  assert.equal(one[0].message, '1 more R finding in this input was left out (at most 0 findings of one rule per file are reported)');
+  assert.equal(one[0].message, '1 more R finding in this input was left out (at most 0 findings of one rule per file and page are reported)');
 });

@@ -80,7 +80,7 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
     }
     const own = [];
     let crash = null;
-    // J2-11: at most 100 findings of one rule per file, then one overflow finding (before suppressions).
+    // J2-11, J3-1: at most 100 findings of one rule per file and page, then one overflow finding (before suppressions).
     const add = cappedAdder(own, (ruleId, location, message) => makeFinding(rules.get(ruleId), { message, location, key: OVERFLOW_KEY, check: plugin.id }));
     ctx.report = (ruleId, f) => {
       if (!plugin.rules.includes(ruleId)) {
@@ -203,6 +203,7 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
     rulesToConfirm: run.rulesToConfirm,
     dataVersions: data.versions,
     errors: run.errors,
+    rules,
   });
 }
 

@@ -26,6 +26,6 @@ export const contentValidateCommand = {
     const { findings, site } = validateContent(abs, { rules: run.rules });
     // C12: plugins registered for content-validate run with the loaded site model.
     const extra = await runValidatePlugins({ engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site }, plugins, getBrowser });
-    return finishValidate({ kind: 'content-validate', now: run.now, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
+    return finishValidate({ kind: 'content-validate', now: run.now, rules: run.rules, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
   },
 };

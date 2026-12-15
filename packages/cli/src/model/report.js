@@ -1,6 +1,7 @@
 // Report model and exit codes (plan 6.3). The JSON Schema of the report is generated from `reportSchema`.
 import { z, ENGINE_VERSION } from '@website-engine/schema';
-import { findingSchema, finalizeFindings } from './finding.js';
+import { findingSchema, finalizeFindings, makeFinding, compareFindings, MAX_EVIDENCE_BYTES } from './finding.js';
+import { EngineError } from '../util/errors.js';
 
 export const REPORT_VERSION = 1;
 export const REPORT_KINDS = Object.freeze(['check', 'data-validate', 'data-stale', 'intake-validate', 'brief-validate', 'content-validate']);
@@ -70,13 +71,97 @@ export function summarize(findings) {
 /** errors -> 2; open blocker or open confirm -> 1; else 0. */
 export function exitCodeFor(report) {
   if (report.errors.length > 0) return 2;
-  const open = report.findings.filter((f) => f.status === 'open');
-  if (open.some((f) => f.severity === 'blocker' || f.severity === 'confirm')) return 1;
+  for (const f of report.findings) {
+    if (f.status === 'open' && (f.severity === 'blocker' || f.severity === 'confirm')) return 1;
+  }
   return 0;
 }
 
+// Report caps (J3-1): at report time, after acknowledgments and suppressions. Summary and exit code are
+// computed over every finding of the run first, so a cut never changes them.
+export const MAX_REPORT_FINDINGS_PER_RULE = 1000;
+export const MAX_REPORT_FINDINGS = 10000;
+export const TRUNCATED_RULE = 'REPORT-TRUNCATED';
+export const TRUNCATED_KEY = 'report-truncated';
+const MAX_BY_RULE = 10;
+
+const isOpenBlockerOrConfirm = (f) => f.status === 'open' && (f.severity === 'blocker' || f.severity === 'confirm');
+
+/** `1000` -> `1 000` (the report's thousands separator in messages). */
+export function groupDigits(n) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
 /**
- * @param {{ kind: string, now: Date, inputs?: object, options?: object, checks?: any[], findings?: any[], rulesToConfirm?: any[], dataVersions?: Record<string, number>, errors?: any[] }} p
+ * Cut a finalized (sorted) finding list to at most `perRule` findings of one rule and `total` in all.
+ * Selection order: open before suppressed/acknowledged, then compareFindings; the kept findings keep the
+ * input (compareFindings) order. Returns `{ kept, left }` (left in input order).
+ */
+export function cutFindings(findings, { perRule = MAX_REPORT_FINDINGS_PER_RULE, total = MAX_REPORT_FINDINGS } = {}) {
+  const byRule = new Map();
+  for (const f of findings) byRule.set(f.rule, (byRule.get(f.rule) ?? 0) + 1);
+  let needed = findings.length > total;
+  for (const n of byRule.values()) if (n > perRule) needed = true;
+  if (!needed) return { kept: findings, left: [] };
+  // Selection order: a stable partition of the (already compareFindings-sorted) list, open first.
+  const order = [];
+  for (const f of findings) if (f.status === 'open') order.push(f);
+  for (const f of findings) if (f.status !== 'open') order.push(f);
+  const keep = new Set();
+  const perCount = new Map();
+  for (const f of order) {
+    if (keep.size >= total) break;
+    const n = perCount.get(f.rule) ?? 0;
+    if (n >= perRule) continue;
+    perCount.set(f.rule, n + 1);
+    keep.add(f);
+  }
+  const kept = [];
+  const left = [];
+  for (const f of findings) (keep.has(f) ? kept : left).push(f);
+  return { kept, left };
+}
+
+/** Evidence of the truncation finding; `by_rule` at most 10 entries, the rest in `other_rules`. */
+export function truncationEvidence(left, { perRule, total }) {
+  const stats = new Map();
+  let openBC = 0;
+  for (const f of left) {
+    let s = stats.get(f.rule);
+    if (!s) { s = { rule: f.rule, severity: f.severity, left_out: 0, open: 0, openBC: 0 }; stats.set(f.rule, s); }
+    s.left_out += 1;
+    if (f.status === 'open') s.open += 1;
+    if (isOpenBlockerOrConfirm(f)) { s.openBC += 1; openBC += 1; }
+  }
+  const sorted = [...stats.values()].sort((a, b) => ((b.openBC > 0) - (a.openBC > 0))
+    || (b.left_out - a.left_out) || (a.rule < b.rule ? -1 : a.rule > b.rule ? 1 : 0));
+  const entry = (s) => ({ rule: s.rule, severity: s.severity, left_out: s.left_out, open: s.open });
+  const build = (n) => {
+    const rest = sorted.slice(n);
+    const ev = {
+      left_out: left.length,
+      open_blocker_or_confirm: openBC,
+      limit_per_rule: perRule,
+      limit_total: total,
+      by_rule: sorted.slice(0, n).map(entry),
+    };
+    if (rest.length > 0) {
+      ev.other_rules = { rules: rest.length, left_out: rest.reduce((a, s) => a + s.left_out, 0), open: rest.reduce((a, s) => a + s.open, 0) };
+    }
+    return ev;
+  };
+  // Stay under MAX_EVIDENCE_BYTES (long rule ids): move entries into other_rules until it fits.
+  let n = Math.min(MAX_BY_RULE, sorted.length);
+  let ev = build(n);
+  while (n > 0 && Buffer.byteLength(JSON.stringify(ev), 'utf8') > MAX_EVIDENCE_BYTES) { n -= 1; ev = build(n); }
+  return ev;
+}
+
+/**
+ * @param {{ kind: string, now: Date, inputs?: object, options?: object, checks?: any[], findings?: any[], rulesToConfirm?: any[],
+ *   dataVersions?: Record<string, number>, errors?: any[], rules?: { get(id: string): any },
+ *   limits?: { perRule?: number, total?: number } }} p
+ *   `rules` holds REPORT-TRUNCATED (the engine core rules); it is needed only when the report is cut.
  */
 export function buildReport(p) {
   const findings = finalizeFindings(p.findings ?? []);
@@ -95,7 +180,33 @@ export function buildReport(p) {
     data_versions: p.dataVersions ?? {},
     errors: p.errors ?? [],
   };
+  // Summary and exit code over every finding of the run, before any cut (J3-1).
   const code = exitCodeFor(report);
   report.result = { status: code === 0 ? 'pass' : code === 1 ? 'fail' : 'error', exit_code: code };
+
+  const perRule = p.limits?.perRule ?? MAX_REPORT_FINDINGS_PER_RULE;
+  const total = p.limits?.total ?? MAX_REPORT_FINDINGS;
+  const { kept, left } = cutFindings(findings, { perRule, total });
+  if (left.length > 0) {
+    const rule = p.rules?.get(TRUNCATED_RULE);
+    if (!rule) throw new EngineError(`rule ${TRUNCATED_RULE} is missing from the engine core rules`);
+    const evidence = truncationEvidence(left, { perRule, total });
+    const t = makeFinding(rule, {
+      message: `${groupDigits(left.length)} finding${left.length === 1 ? ' was' : 's were'} left out of this report (at most ${groupDigits(perRule)} per rule and ${groupDigits(total)} in total); ${groupDigits(evidence.open_blocker_or_confirm)} of them ${evidence.open_blocker_or_confirm === 1 ? 'is an open blocker or confirm finding' : 'are open blocker or confirm findings'}; the summary and exit code count every finding`,
+      location: { root: 'engine' },
+      evidence,
+      key: TRUNCATED_KEY,
+    });
+    // After the cut, in compareFindings order with the kept findings; counted in summary.warn (or its severity).
+    const out = [];
+    let placed = false;
+    for (const f of kept) {
+      if (!placed && compareFindings(t, f) < 0) { out.push(t); placed = true; }
+      out.push(f);
+    }
+    if (!placed) out.push(t);
+    report.findings = out;
+    if (t.status === 'open') report.summary[t.severity] += 1;
+  }
   return report;
 }

@@ -29,6 +29,7 @@ export const dataValidateCommand = {
       options: {},
       findings,
       dataVersions,
+      rules: run.meta,
     });
     io.stdout(emitReport(report, { format: values.format, outDir: values['out-dir'], cwd, display: { target: run.display } }));
     return report.result.exit_code;

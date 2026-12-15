@@ -27,7 +27,7 @@ const DIR_TO_COLLECTION = new Map(Object.entries(SITE_LAYOUT).map(([name, def]) 
  */
 export function findingSink(rules, root = 'site') {
   const findings = [];
-  // J2-11: at most 100 findings of one rule per file, then one overflow finding.
+  // J2-11, J3-1: at most 100 findings of one rule per file and page, then one overflow finding.
   const capped = cappedAdder(findings, (ruleId, location, message) => makeFinding(rules.get(ruleId), { message, location, key: OVERFLOW_KEY }));
   const add = (ruleId, f) => {
     const rule = rules.get(ruleId);

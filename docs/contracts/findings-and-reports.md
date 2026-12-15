@@ -45,19 +45,54 @@ report: `packages/cli/schema/report.schema.json` (generated from `reportSchema`)
 
 Findings are sorted by severity (blocker, confirm, warn, info), rule, file, line, column, id.
 
-At most 100 findings of one rule per file are reported (J2-11; `location.root` plus `location.file`, for
-check plugins and for content, intake and brief findings). After the 100th, one overflow finding of the
-same rule, severity and file, with a fixed fingerprint key (so a stable id), says how many more were left
-out (`evidence: { left_out, limit }`). The cap is applied before suppressions and acknowledgments, so a
-suppression aimed at a dropped finding is `SUPPRESSION-UNUSED`. A large number of findings never crashes
-the CLI.
+Findings caps (J2-11, J3-1). Two bounds keep every report finite; neither can turn a failing run into a
+passing one.
+
+- *Bucket cap, when a finding is produced.* A bucket is one rule in one place: (rule, `location.root`,
+  `location.file`, `location.page`), each `null` when absent, so the bucket is per rule per file and page.
+  At most 100 findings of a bucket are built. The 101st adds one overflow finding of the same rule (so
+  the same severity) with a fixed fingerprint key (a stable id), located at the bucket only (`root`,
+  `file` and `page` of the bucket; `line`, `column`, `field`, `selector` and `excerpt` null), with
+  `evidence: { left_out, limit }` and the message "N more RULE findings in <file, else page, else this
+  input> were left out (at most 100 findings of one rule per file and page are reported)". Dropped
+  findings are never built. The bucket cap is used by a plugin's `report()`, the site finding sink
+  (content, intake and brief findings) and the data loader (data and knowledge findings); the other
+  engine findings (`DIST-*`, `SUPPRESSION-*`, `ACK-*`, `DATA-STALE`) are bounded by the report caps
+  below. Because the cap acts before suppressions and acknowledgments:
+  - a `file` or `page` suppression target, or an acknowledgment glob, matches an overflow exactly when
+    it matches every member of its bucket (they share file and page);
+  - a `selector` target never matches an overflow (its selector is null), so the overflow stays open:
+    this fails closed; to cover a saturated bucket, use a `file` or `page` target;
+  - a suppression (or acknowledgment) aimed only at a finding dropped by the bucket cap matches nothing
+    and is `SUPPRESSION-UNUSED` (or `ACK-UNUSED`).
+- *Report caps, when the report is built.* `buildReport` (every report-producing command) first
+  finalizes the full finding list (sort and id suffixes), then computes `summary` and `result` over that
+  full list, after acknowledgments and suppressions; only then does it cut `findings[]` to at most
+  1 000 findings of one rule and 10 000 in total (bucket overflows count as findings). Findings are kept
+  in this selection order: `open` before `suppressed` and `acknowledged`, then the sort order above; the
+  kept findings are listed in sort order and their ids never change. When anything was cut, one finding
+  of the core rule `REPORT-TRUNCATED` is added (severity `warn`, category `engine`, check
+  `engine.runner`, `non_suppressible`, located at `root: engine`, fixed key): "N findings were left out
+  of this report (at most 1 000 per rule and 10 000 in total); M of them are open blocker or confirm
+  findings; the summary and exit code count every finding", with `evidence: { left_out,
+  open_blocker_or_confirm, limit_per_rule, limit_total, by_rule, other_rules? }`; `by_rule` holds at most
+  10 entries `{ rule, severity, left_out, open }` (rules with open blocker or confirm findings left out
+  first, then by count) and `other_rules` sums the rest (`{ rules, left_out, open }`). It is counted in
+  `summary.warn`; a suppression naming it is `SUPPRESSION-NOT-ALLOWED`. Since `summary` and `result`
+  count every finding of the run, including those left out of `findings[]`, a truncated report has the
+  same result and summary (apart from the truncation finding's own `warn`) as the same run uncut.
+
+Only the `--format` written to stdout is rendered; both formats are rendered only with `--out-dir`. A
+report too large to render is an engine error (exit 2) "report too large to render (N findings)", never
+an internal error. A large number of findings never crashes the CLI.
 
 ## Report JSON (`report_version: 1`)
 
 Top-level keys: `report_version`, `kind` (`check`, `data-validate`, `data-stale`, `intake-validate`,
 `brief-validate`, `content-validate`), `tool { name, version }`, `generated_at`, `inputs { dist, site,
 files }` (absolute paths), `options { release, only, browser, days }`, `result { status: pass|fail|error,
-exit_code }`, `summary` (open findings per severity plus `suppressed` and `acknowledged` totals),
+exit_code }`, `summary` (open findings per severity plus `suppressed` and `acknowledged` totals, counted
+over every finding of the run, including findings the report caps left out of `findings[]`),
 `checks[]` (`{ id, title, status: ran|skipped|crashed, reason, findings, duration_ms }`), `findings[]`,
 `rules_to_confirm[]` (rules of plugins that ran whose confidence is `unverified` or `secondary`),
 `data_versions` (`meta.id` -> `version`), `errors[]` (`{ code, message }`, causes of exit 2).

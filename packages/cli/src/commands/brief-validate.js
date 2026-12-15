@@ -29,6 +29,6 @@ export const briefValidateCommand = {
     const run = prepareValidate({ values, env });
     const abs = requirePath(cwd, positionals[0]);
     const { findings } = validateBrief(abs, { rules: run.rules, cwd });
-    return finishValidate({ kind: 'brief-validate', now: run.now, files: [abs], findings, values, io, cwd, display: positionals[0] });
+    return finishValidate({ kind: 'brief-validate', now: run.now, rules: run.rules, files: [abs], findings, values, io, cwd, display: positionals[0] });
   },
 };

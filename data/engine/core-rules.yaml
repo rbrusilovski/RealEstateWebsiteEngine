@@ -120,6 +120,18 @@ rules:
     last_verified: 2026-12-15
     non_suppressible: true
     fix: "Fix the check plugin; the error message names the cause."
+  - id: REPORT-TRUNCATED
+    description: "The report holds more findings than it can list (more than 1 000 of one rule or 10 000 in total); some were left out of findings[], but the summary and exit code count every finding of the run."
+    category: engine
+    check: engine.runner
+    severity: warn
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Fix the cause of the most frequent findings (often one template) and run again; narrow with --only to see one rule's findings"
   - id: BROWSER-SKIPPED
     description: "A browser-based check was selected but --no-browser was given, so it did not run."
     category: engine
