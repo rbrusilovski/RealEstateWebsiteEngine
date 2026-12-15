@@ -103,3 +103,21 @@ test('J2-2: only compliance-domain data can make a release stale', () => {
   assert.ok(doc.includes('Per-site `applies_to` scoping of the gate follows in Phase 2'));
   assert.ok(!doc.includes('`compliance` and `quality` can make a release stale'), 'old quality-gate sentence still present');
 });
+
+test('J2-3: architecture.md says where test/browser, test/e2e and test/template run', () => {
+  const arch = read('docs', 'architecture.md').replace(/\s+/g, ' ');
+  assert.ok(arch.includes('`test/browser` runs under `npm run test:browser`, `test/e2e` under `npm run test:e2e`'));
+  assert.ok(arch.includes('Phase 4 must wire `test/template` into one of the three DoD scripts (`test`, `test:browser`, `test:e2e`)'));
+  assert.ok(!arch.includes('they get their own scripts'), 'old sentence still present');
+});
+
+test('J2-4: rule counts in architecture.md and the Phase 1 CHANGELOG entry match core-rules.yaml', async () => {
+  const { parse } = await import('yaml');
+  const n = parse(read('data', 'engine', 'core-rules.yaml')).rules.length;
+  const counts = (text) => [...text.replace(/\s+/g, ' ').matchAll(/(\d+) (?:engine )?rules/g)].map((m) => Number(m[1]));
+  const changelog = read('CHANGELOG.md');
+  const phase1 = changelog.slice(changelog.indexOf('Phase 1'), (changelog.indexOf('\n## ', changelog.indexOf('Phase 1')) + 1 || changelog.length + 1) - 1);
+  const inChangelog = counts(phase1);
+  assert.ok(inChangelog.length > 0, 'CHANGELOG Phase 1 entry states no rule count');
+  for (const c of [...inChangelog, ...counts(read('docs', 'architecture.md'))]) assert.equal(c, n);
+});

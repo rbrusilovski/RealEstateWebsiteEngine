@@ -7,7 +7,7 @@
 - `@website-engine/schema`: Zod factories (injectable `z` and `image`) for site content (8
   collections), intake, brief, suppressions and rule data files; `TODO:` convention; schema version 1.
 - Rule data format with provenance (`meta`, `sources`, evidence refs) and `data/engine/core-rules.yaml`
-  (40 engine rules).
+  (41 engine rules, including `CONTENT-FILE-TOO-LARGE` from the round-1 fixes).
 - `re-engine` CLI: `data validate`, `data stale`, `intake validate`, `brief validate`,
   `content validate`, `check`, `help`; Markdown and JSON reports with stable finding ids.
 - Check runner with a plugin registry, core HTML checks (`core.html-basics`), site and release gates

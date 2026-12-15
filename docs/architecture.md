@@ -9,7 +9,7 @@ Phase 1. Items marked *(Phase N)* do not exist yet; nothing later is stubbed in 
 website-engine/
   .claude-plugin/plugin.json      plugin manifest (validated by `claude plugin validate .`)
   data/
-    engine/core-rules.yaml        metadata for every rule the CLI emits (40 rules)
+    engine/core-rules.yaml        metadata for every rule the CLI emits
     schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
     compliance/                   (Phase 2) compliance rule data
     quality/                      (Phase 3) quality rule data
@@ -39,7 +39,8 @@ website-engine/
 `npm test` (and `npm run test:coverage`) runs `packages/*/test/**/*.test.js` and `test/repo/**/*.test.js`
 only, always with the `test/setup/no-network.js` hook; the workspace `test` scripts run their own
 package's tests with the same hook. `test/browser`, `test/template` and `test/e2e` (later phases) are not
-part of `npm test`; they get their own scripts.
+part of `npm test`: `test/browser` runs under `npm run test:browser`, `test/e2e` under `npm run test:e2e`, and
+Phase 4 must wire `test/template` into one of the three DoD scripts (`test`, `test:browser`, `test:e2e`).
 
 Client sites live outside the engine repo; the harbor fixture under `test/fixtures/clients/` mirrors the
 site layout that `re-engine new` *(Phase 4)* will write.
