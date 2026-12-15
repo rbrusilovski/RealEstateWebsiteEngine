@@ -7,12 +7,13 @@ import path from 'node:path';
 import { engineRoot as findEngineRoot, toPosixRel } from './util/paths.js';
 import { UsageError, EngineError } from './util/errors.js';
 import { now as clockNow } from './util/clock.js';
-import { loadCoreRules, loadData, defaultDataPaths, discover } from './data/load-data.js';
+import { loadCoreRules, loadData, loadEngineData, defaultDataPaths, discover } from './data/load-data.js';
 import { staleItems, DEFAULT_STALE_DAYS } from './data/stale.js';
 import { buildReport } from './model/report.js';
 import { makeFinding } from './model/finding.js';
 import { findingSink, loadSite, loadSiteDoc, reportIssues } from './site/load-site.js';
 import { documentTodos } from './site/todo.js';
+import { docsNamingMlsProfile, reportUnknownMlsProfiles } from './site/mls-profile.js';
 import { toPointer } from './util/pointer.js';
 import { runChecks, runValidatePlugins } from './checks/runner.js';
 import { defaultPlugins } from './checks/index.js';
@@ -86,6 +87,17 @@ function reportTodoDrafts(add, doc) {
       key: t.inBody ? t.key : undefined, // J1-21: line-independent
     });
   }
+}
+
+/**
+ * Step 2.5: MLS-PROFILE-UNKNOWN for documents naming an `mls.profile` that is not loaded engine data.
+ * Engine data is loaded only when some document names a profile (an absent profile means
+ * `strict-default`), so validate runs without one behave as in Phase 1; invalid engine data exits 2.
+ */
+function checkMlsProfiles(add, docs, run) {
+  const naming = docsNamingMlsProfile(docs);
+  if (naming.length === 0) return;
+  reportUnknownMlsProfiles(add, naming, loadEngineData(run.root, { now: run.now, cwd: run.cwd }));
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -206,6 +218,7 @@ export async function intakeValidate(opts = {}) {
   if (doc.error) add('INTAKE-SCHEMA', { message: doc.error.message, location: { file: doc.file, line: doc.error.line, column: doc.error.column } });
   reportIssues(add, 'INTAKE-SCHEMA', doc.file, doc.locate, doc.issues);
   if (doc.raw !== undefined) reportTodoDrafts(add, doc);
+  checkMlsProfiles(add, [doc], run);
   // C12: plugins registered for intake-validate run when the intake parsed and validated.
   const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw }) : null;
   const extra = await runValidatePlugins({
@@ -245,6 +258,7 @@ export async function contentValidate(opts = {}) {
   const site = loadSite(run.abs, { rules: run.rules });
   const { findings, add } = findingSink(run.rules, 'site');
   for (const list of site.entries.values()) for (const e of list) if (e.raw !== undefined) reportTodoDrafts(add, e);
+  checkMlsProfiles(add, site.entries.get('site'), run);
   // C12: plugins registered for content-validate run with the loaded site model.
   const extra = await runValidatePlugins({
     engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site },

@@ -52,7 +52,7 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
 
 | Collection | Fields | Cross-field rules (enforced by Zod and the CLI) |
 |---|---|---|
-| site | schema_version*, fixture, locale, site_url*, segment* (7 values), display_name*, identity* (brokerage, team, license_states, primary_people), is_realtor_member*, mls*, listing_mode*, texts_leads*, ccpa*, nap*, contact*, markets*, profiles (default []), brokerage_constraints, analytics*, compliance.acknowledged | team segment needs identity.team; idx_vendor needs MLS names and vendor; no duplicate license states; analytics `ad_pixels` may only be `false` and unknown analytics keys (such as a pixel id) are rejected (N46); web-vitals needs an endpoint |
+| site | schema_version*, fixture, locale, site_url*, segment* (7 values), display_name*, identity* (brokerage, team, license_states, primary_people), is_realtor_member*, mls* (names, idx_vendor, profile), listing_mode*, texts_leads*, ccpa*, nap*, contact*, markets*, profiles (default []), brokerage_constraints, analytics*, compliance.acknowledged | team segment needs identity.team; idx_vendor needs MLS names and vendor; no duplicate license states; analytics `ad_pixels` may only be `false` and unknown analytics keys (such as a pixel id) are rejected (N46); web-vitals needs an endpoint |
 | people | schema_version*, fixture, full_name*, display_name, role_title, is_licensed*, licenses, headshot* (or TODO), contact, languages, designations, interview, order | licensed person needs a license; headshot needs credit and real-photo provenance |
 | listings | schema_version*, fixture, address*, display_address, status*, status_date, client_role* (`listing`, `buyer`, `both`), prior_firm_name, agent* (person id), neighborhood (neighborhood id), seller_authorization*, photo_rights*, rights_note, source, price, facts*, images, mls_number | closed/sold need status_date; active/pending must be the agent's own listing, need seller_authorization true, a price and an image, and may not set prior_firm_name; photo_rights mls needs rights_note |
 | claims | schema_version*, fixture, kind*, label*, value*, unit, source* (name, as_of, url), method_note, person | statistics need a source with as_of (N08) |
@@ -70,6 +70,17 @@ place (owned or licensed rights; no stock, illustration or AI provenance).
 References checked by `content validate` and `check --site` (`CONTENT-REF`): listing `agent` and
 `neighborhood`, post and market-report `author`, claim and review `person`, site
 `identity.primary_people[]` and `identity.team.members[]`.
+
+## MLS profile (`mls.profile`, Phase 2)
+
+`site.yaml` `mls.profile` (optional) names the MLS profile the site's listings follow: the kebab-case
+`meta.id` of an `mls-profile` data file under `data/compliance/mls/` (`docs/contracts/data-files.md`).
+Absent means `strict-default`, the id of `data/compliance/mls/_strict-default.yaml` (exported as
+`DEFAULT_MLS_PROFILE` by `@website-engine/schema`). The schema checks the id's shape (`CONTENT-SCHEMA`);
+`content validate`, `intake validate` (for `intake.yaml` `mls.profile`) and `check --site` (for
+`site.yaml` and the site's `intake.yaml`) report a named id that is not the `meta.id` of a loaded
+`mls-profile` file as `MLS-PROFILE-UNKNOWN` (blocker, non-suppressible) at `/mls/profile`. The validate
+commands load engine data only when a profile is named, so invalid engine data then exits 2 as in `check`.
 
 Local paths (`src`, and `original_url` when it is not a URL) are checked in this order (C9): lexical
 containment in the site root (`CONTENT-PATH-ESCAPE`), existence (`CONTENT-IMAGE-MISSING`), then real-path

@@ -68,3 +68,17 @@ test('compliance acknowledgments and brokerage constraints', () => {
   assert.equal(S.safeParse(site({ brokerage_constraints: { required_colors: [{ name: 'navy', value: '#001f3f' }], notes: 'Logo top-left' } })).success, true);
   assert.deepEqual(paths(site({ locale: 'english!' })), ['locale']);
 });
+
+test('mls.profile: optional kebab-case profile id; absent means strict-default (Step 2.5)', async () => {
+  const { DEFAULT_MLS_PROFILE } = await import('../src/index.js');
+  assert.equal(DEFAULT_MLS_PROFILE, 'strict-default');
+  assert.equal(S.parse(site()).mls.profile, undefined);
+  for (const id of ['test-mls', 'strict-default', 'example-nnrmls']) {
+    assert.equal(S.parse(site({ mls: { names: ['X MLS'], profile: id } })).mls.profile, id);
+  }
+  for (const bad of ['_strict-default', 'Test-MLS', 'test_mls', '', 'x'.repeat(65), 7]) {
+    assert.deepEqual(paths(site({ mls: { names: ['X MLS'], profile: bad } })), ['mls.profile'], String(bad));
+  }
+  const msg = flattenIssues(S.safeParse(site({ mls: { profile: '_strict-default' } })).error.issues)[0].message;
+  assert.match(msg, /MLS profile id/);
+});

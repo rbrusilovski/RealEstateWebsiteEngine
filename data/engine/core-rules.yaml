@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 4
+  version: 5
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -204,6 +204,18 @@ rules:
     last_verified: 2026-12-15
     non_suppressible: true
     fix: "Create the referenced entry or correct the id."
+  - id: MLS-PROFILE-UNKNOWN
+    description: "site.yaml or intake.yaml names an mls.profile that is not the meta.id of a loaded mls-profile data file (data/compliance/mls/)."
+    category: engine
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 2 compliance rules data and compliance checks"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Use the meta.id of an mls-profile file under data/compliance/mls/, or remove mls.profile to use strict-default."
   - id: CONTENT-IMAGE-MISSING
     description: "A local image path (src or original_url) points to a file that does not exist."
     category: content

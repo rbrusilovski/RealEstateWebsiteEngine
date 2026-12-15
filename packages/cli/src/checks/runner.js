@@ -4,7 +4,8 @@ import { ENGINE_VERSION } from '@website-engine/schema';
 import { loadEngineData, deepFreeze } from '../data/load-data.js';
 import { engineStale } from '../data/stale.js';
 import { loadDist } from '../dist/load-dist.js';
-import { loadSite } from '../site/load-site.js';
+import { findingSink, loadSite } from '../site/load-site.js';
+import { docsNamingMlsProfile, reportUnknownMlsProfiles } from '../site/mls-profile.js';
 import { loadSuppressions, applySuppressions } from '../suppressions/apply.js';
 import { applyAcknowledgments } from '../acknowledgments/apply.js';
 import { makeFinding, finalizeFindings } from '../model/finding.js';
@@ -241,6 +242,10 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   if (opts.site) {
     site = loadSite(opts.site, { rules, docs: true });
     for (const f of site.issues) findings.push(f);
+    // Step 2.5: an mls.profile in site.yaml (or the site's intake.yaml) must be a loaded mls-profile id.
+    const mls = findingSink(rules, 'site');
+    reportUnknownMlsProfiles(mls.add, docsNamingMlsProfile([site.entries.get('site')[0], site.intakeDoc]), data);
+    for (const f of mls.findings) findings.push(f);
     supp = loadSuppressions(site.suppressionsFile, { realRoot: site.realRoot });
   }
 

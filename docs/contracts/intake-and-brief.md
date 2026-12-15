@@ -9,7 +9,7 @@ Fields (* required): schema_version*, fixture, segment*, display_name*, brokerag
 assumed_names, license_number, phone, address, website, supervising_broker), team (name, registered,
 registration_id; required for the team segment), people* (id, full_name, display_name, is_licensed, licenses, role_title, contact; unique ids;
 licensed people need a license), license_states*, is_realtor_member*, mls* (names, idx_vendor,
-display_rules_received), listing_mode*, texts_leads*, ccpa* (meets_thresholds,
+display_rules_received, profile), listing_mode*, texts_leads*, ccpa* (meets_thresholds,
 sells_or_shares_personal_info), markets*, contact*, site_url, raw_material* (interview, headshots,
 reviews, closed_deals, statistics, neighborhoods, photos: each `collected`, `requested` or
 `not_applicable`), acknowledgments, operator, notes.
@@ -22,7 +22,10 @@ Booleans may be `TODO: ...` during intake (the error message says `Expected a bo
 missing>" value`, C7).
 
 `re-engine intake validate <file>`: schema issues are `INTAKE-SCHEMA` blockers with file:line; TODO
-values are `CONTENT-TODO-DRAFT` warnings. Phase 1 is schema only; Phase 2 adds the compliance plugin
+values are `CONTENT-TODO-DRAFT` warnings. `mls.profile` (optional, Phase 2) names the MLS profile the
+client's listings follow, as in `site.yaml` (absent means `strict-default`); an id that is not the
+`meta.id` of a loaded `mls-profile` data file is `MLS-PROFILE-UNKNOWN` (blocker) at `/mls/profile`
+(`docs/contracts/content-model.md`, "MLS profile"). Phase 1 is schema only; Phase 2 adds the compliance plugin
 (team names, state support) through the C12 plugin step (`docs/contracts/check-plugins.md`).
 
 `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for

@@ -26,6 +26,7 @@ const PLAN_RULES = {
   'SUPPRESSION-INVALID': ['blocker', false], 'SUPPRESSION-NOT-ALLOWED': ['warn', false],
   'SUPPRESSION-UNUSED': ['info', false], 'ACK-UNUSED': ['info', false],
   'REPORT-TRUNCATED': ['warn', false], // J3-1
+  'MLS-PROFILE-UNKNOWN': ['blocker', false], // Phase 2 Step 2.5
 };
 
 test('core-rules.yaml defines exactly the plan 6.6 rule ids with their severities', () => {

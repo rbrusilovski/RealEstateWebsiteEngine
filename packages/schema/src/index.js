@@ -8,6 +8,7 @@ export {
   TODO_RE, isTodo, flattenIssues, safeParseBounded, longestList, issuePath, normalizePhone, STATE_CODES, SEGMENTS, PROFILE_PLATFORMS, SLUG_RE, CHECK_ID_RE, RULE_ID_RE,
 } from './primitives.js';
 export { createContentSchemas } from './content/index.js';
+export { DEFAULT_MLS_PROFILE } from './content/shared.js';
 export { createIntakeSchema } from './intake.js';
 export { createBriefSchema, DIRECTIONS, SITE_JOBS } from './brief.js';
 export { createSuppressionsSchema, BRIEF_REF_RE } from './suppressions.js';

@@ -342,14 +342,52 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     in content validate, intake validate and check; an absent profile is valid.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `npm run schemas:check` exits 0; contracts and rule counts updated (`test/repo/docs.test.js` passes)
-  - [ ] FOLLOW-UPS item "Add optional mls.profile" marked done (step 2.5)
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] `npm run schemas:check` exits 0; contracts and rule counts updated (`test/repo/docs.test.js` passes)
+  - [x] FOLLOW-UPS item "Add optional mls.profile" marked done (step 2.5)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/schema/test/site.test.js
+    packages/schema/test/intake.test.js packages/cli/test/content-validate.test.js`: exit 0, `# tests 45 # pass 45
+    # fail 0`. Temp engine root with `compliance/mls/test-mls.yaml` (the good mls-profile fixture, `meta.id:
+    test-mls`): harbor copy with `mls.profile: test-mls` in site.yaml and intake.yaml -> content validate,
+    intake validate and `check html/minimal --site` exit 0 with no MLS finding; absent profile exit 0;
+    `mls.profile: nope` -> exit 1 in all three with `MLS-PROFILE-UNKNOWN` (blocker) at `/mls/profile`
+    (content validate: root site, `content/site/site.yaml`; intake validate: root input; check: site.yaml
+    and the site's intake.yaml), message `no mls-profile data file has meta.id "nope" (loaded profiles:
+    test-mls)`, Markdown shows the rule and its fix. A non-profile meta id (`core-rules`) is unknown; a root
+    with no profile says `loaded profiles: none`; schema rejects `_strict-default`, `Test-MLS`, `test_mls`, the empty string,
+    65 chars, numbers (`CONTENT-SCHEMA`/`INTAKE-SCHEMA` at `mls.profile`).
+  - Regression gate: `npm test` exit 0 (`# tests 517 # pass 516 # fail 0 # skipped 1`, the pre-existing J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node
+    packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` ends `ALL
+    PASS`; `npm run test:coverage` exit 0 (all files lines 99.66, branches 96.77, functions 98.73;
+    `site/mls-profile.js` 100/100/100, `api.js` 100/100/100, `runner.js` 100/94.16/100). `claude plugin
+    validate .` not required (no `.claude-plugin/`, `.mcp.json` or `packages/mcp` change).
+  - Files: `packages/schema/src/content/shared.js` (`mlsProfile`, `mls.profile`, `DEFAULT_MLS_PROFILE`),
+    `packages/schema/src/intake.js`, `packages/schema/src/index.js` (export), `packages/schema/json/{site,intake}.schema.json`
+    (regenerated), `packages/cli/src/site/mls-profile.js` (new), `packages/cli/src/api.js` (content and intake
+    validate), `packages/cli/src/checks/runner.js` (check --site), `data/engine/core-rules.yaml`
+    (`MLS-PROFILE-UNKNOWN`, version 4 -> 5), `CHANGELOG.md` (Phase 2 section; Phase 1 entry count 42 -> 43),
+    `docs/contracts/{content-model,intake-and-brief,data-files,cli}.md`, `test/repo/docs.test.js` (Step 2.5
+    test), `packages/schema/test/{site,intake}.test.js`, `packages/cli/test/content-validate.test.js`,
+    `plan/FOLLOW-UPS.md`, `plan/phase2/PLAN.md`.
+  - Phase 1 tests updated (not weakened): `packages/cli/test/rules-registry.test.js` (the exact core rule id
+    list gains `MLS-PROFILE-UNKNOWN`, blocker, non-suppressible); `packages/cli/test/data-validate.test.js`
+    (`--out-dir` test reads `data_versions['core-rules']` 5 instead of 4 after the bump).
 - **Notes:**
+  - `MLS-PROFILE-UNKNOWN` uses producer `engine.content` (category engine), like `CONTENT-REF`; it is reported
+    by the engine, not by a plugin, so it needs no registration.
+  - Known profiles are the `meta.id`s of loaded files with `meta.kind: mls-profile` (`data.byKind`), not any
+    `byId` hit, so a rules file's id never counts as a profile.
+  - `content validate` and `intake validate` load engine data only when a document names a profile, so runs
+    without one keep Phase 1 behaviour; with one, invalid engine data exits 2 as in `check`. The repo has no
+    mls-profile file until Step 5.1, so any named profile is unknown on the repo root today; absent (the
+    `strict-default` meaning) is always valid.
+  - `architecture.md` states no rule count (only the CHANGELOG Phase 1 entry does), so only the CHANGELOG
+    count changed; `docs/contracts/cli.md` exit-code rows were updated for the two validate commands.
 
 ## Step 2.6: Core-rules overflow fix lines
 - **Goal:** the fix line of every rule that can carry the "too many schema errors" overflow tells the

@@ -9,6 +9,8 @@ import { copyFixture, removeCopy, editYaml, setBody } from '../../../test/helper
 import { findTodos, findBodyTodos } from '../src/site/todo.js';
 import { imagePaths } from '../src/site/images.js';
 import { resolvePattern } from '../src/site/refs.js';
+import { mlsProfileId, docsNamingMlsProfile, DEFAULT_MLS_PROFILE } from '../src/site/mls-profile.js';
+import { makeEngineRoot, removeEngineRoot } from '../../../test/helpers/engine-root.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const HARBOR = fixture('clients/harbor-solo-tx');
@@ -327,4 +329,104 @@ test('J2-6: symlinked content/site/site.yaml -> CONTENT-PATH-ESCAPE, no CONTENT-
     assert.deepEqual(escapes(rep).map((f) => f.location.file), ['content/site']);
     assert.ok(!rep.findings.some((f) => f.rule === 'CONTENT-LAYOUT-SITE-MISSING'));
   }
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// Phase 2 Step 2.5: mls.profile in site.yaml and intake.yaml must name a loaded mls-profile data file.
+
+const TEST_MLS = fs.readFileSync(fixture('data/good-mls-profile.yaml'), 'utf8').replace('id: fixture-mls', 'id: test-mls');
+
+/** content validate, intake validate and check --site on a harbor copy whose site.yaml and intake.yaml name `profile`. */
+async function mlsCase(root, profile, { files = ['content/site/site.yaml', 'intake.yaml'] } = {}) {
+  const site = copyFixture(HARBOR);
+  try {
+    for (const rel of files) editYaml(path.join(site, rel), (d) => (profile === undefined ? d.deleteIn(['mls', 'profile']) : d.setIn(['mls', 'profile'], profile)));
+    const env = { ...ENV, RE_ENGINE_ROOT: root };
+    const json = async (args) => {
+      const r = await main([...args, '--format', 'json'], { env, cwd: REPO_ROOT });
+      return { exit: r.exitCode, rep: r.stdout ? JSON.parse(r.stdout) : null, stderr: r.stderr };
+    };
+    return {
+      cv: await json(['content', 'validate', site]),
+      iv: await json(['intake', 'validate', path.join(site, 'intake.yaml')]),
+      ck: await json(['check', 'test/fixtures/html/minimal', '--site', site]),
+      ckMd: (await main(['check', 'test/fixtures/html/minimal', '--site', site], { env, cwd: REPO_ROOT })).stdout,
+    };
+  } finally { removeCopy(site); }
+}
+const mlsFindings = (rep) => rep.findings.filter((f) => f.rule === 'MLS-PROFILE-UNKNOWN');
+
+test('Step 2.5: mls.profile naming a loaded mls-profile validates in content validate, intake validate and check', async () => {
+  const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS });
+  try {
+    const r = await mlsCase(root, 'test-mls');
+    for (const [name, x] of Object.entries({ cv: r.cv, iv: r.iv, ck: r.ck })) {
+      assert.equal(x.exit, 0, `${name}: ${JSON.stringify(x.rep.findings)}`);
+      assert.deepEqual(mlsFindings(x.rep), [], name);
+    }
+    const absent = await mlsCase(root, undefined);
+    for (const x of [absent.cv, absent.iv, absent.ck]) assert.equal(x.exit, 0, JSON.stringify(x.rep.findings));
+  } finally { removeEngineRoot(root); }
+});
+
+test('Step 2.5: an unknown mls.profile is MLS-PROFILE-UNKNOWN at /mls/profile (exit 1) in all three commands', async () => {
+  const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS });
+  try {
+    const r = await mlsCase(root, 'nope');
+    const where = (rep) => mlsFindings(rep).map((f) => `${f.location.root}|${f.location.file}|${f.location.field}|${f.severity}`).sort();
+    assert.equal(r.cv.exit, 1);
+    assert.deepEqual(where(r.cv.rep), ['site|content/site/site.yaml|/mls/profile|blocker']);
+    assert.equal(r.iv.exit, 1);
+    assert.equal(mlsFindings(r.iv.rep).length, 1);
+    assert.equal(mlsFindings(r.iv.rep)[0].location.root, 'input');
+    assert.equal(mlsFindings(r.iv.rep)[0].location.field, '/mls/profile');
+    assert.equal(r.ck.exit, 1);
+    // check --site reads the site's intake.yaml too, so both documents are reported.
+    assert.deepEqual(where(r.ck.rep), ['site|content/site/site.yaml|/mls/profile|blocker', 'site|intake.yaml|/mls/profile|blocker']);
+    const f = mlsFindings(r.cv.rep)[0];
+    assert.ok(f.location.line > 1);
+    assert.match(f.message, /no mls-profile data file has meta\.id "nope" \(loaded profiles: test-mls\)/);
+    assert.match(r.ckMd, /MLS-PROFILE-UNKNOWN/);
+    assert.match(r.ckMd, /remove mls\.profile to use strict-default/);
+    for (const x of [r.cv, r.iv, r.ck]) assert.equal(x.rep.findings.filter((g) => g.rule !== 'MLS-PROFILE-UNKNOWN' && g.severity === 'blocker').length, 0);
+  } finally { removeEngineRoot(root); }
+});
+
+test('Step 2.5: only mls-profile files count; a root with none reports "loaded profiles: none"', async () => {
+  // The repo's own engine data has no mls-profile file until Step 5.1; a rules file's meta.id is not a profile.
+  const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS });
+  try {
+    const r = await mlsCase(root, 'core-rules', { files: ['content/site/site.yaml'] });
+    assert.equal(r.cv.exit, 1);
+    assert.equal(mlsFindings(r.cv.rep).length, 1);
+  } finally { removeEngineRoot(root); }
+  const bare = makeEngineRoot();
+  try {
+    const r = await mlsCase(bare, 'test-mls', { files: ['content/site/site.yaml'] });
+    assert.equal(r.cv.exit, 1);
+    assert.match(mlsFindings(r.cv.rep)[0].message, /loaded profiles: none/);
+    assert.equal(r.iv.exit, 0, 'intake.yaml names no profile');
+  } finally { removeEngineRoot(bare); }
+});
+
+test('Step 2.5: engine data is loaded only when a profile is named (invalid engine data exits 2 then)', async () => {
+  const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS, 'broken.yaml': 'meta:\n  id: broken\n' });
+  try {
+    const none = await mlsCase(root, undefined, { files: ['content/site/site.yaml'] });
+    assert.equal(none.cv.exit, 0, 'no profile named: Phase 1 behaviour, engine data not loaded');
+    assert.equal(none.iv.exit, 0);
+    const named = await mlsCase(root, 'test-mls', { files: ['content/site/site.yaml'] });
+    assert.equal(named.cv.exit, 2);
+    assert.match(named.cv.stderr, /engine rule data invalid/);
+    assert.equal(none.ck.exit, 2, 'check always loads engine data');
+  } finally { removeEngineRoot(root); }
+});
+
+test('Step 2.5: helpers mlsProfileId and docsNamingMlsProfile', () => {
+  assert.equal(DEFAULT_MLS_PROFILE, 'strict-default');
+  assert.equal(mlsProfileId({ mls: { names: [] } }), 'strict-default');
+  assert.equal(mlsProfileId(null), 'strict-default');
+  assert.equal(mlsProfileId({ mls: { profile: 'test-mls' } }), 'test-mls');
+  const a = { file: 'a', data: { mls: { profile: 'x' } } };
+  assert.deepEqual(docsNamingMlsProfile([a, null, undefined, { file: 'b', data: null }, { file: 'c', data: { mls: {} } }]), [a]);
 });

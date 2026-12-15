@@ -116,7 +116,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 2.2 [x] `applies_to` state exclusion and the out-of-scope finding policy
 - Step 2.3 [x] Compliance markup contract, page kinds and markup helpers
 - Step 2.4 [x] Checklist-only and later-phase rules
-- Step 2.5 [ ] `mls.profile` in site and intake
+- Step 2.5 [x] `mls.profile` in site and intake
 - Step 2.6 [ ] Core-rules overflow fix lines
 - Step 3.1 [ ] Per-state client fixtures and the compliance fixture runner
 - Step 3.2 [ ] State profiles and team-name validation

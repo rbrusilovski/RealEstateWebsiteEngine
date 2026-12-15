@@ -44,6 +44,7 @@ export function createIntakeSchema({ z = defaultZ } = {}) {
       names: z.array(orTodo(z, z.string().min(1), 'an MLS name')),
       idx_vendor: orTodo(z, z.string().min(1), 'an IDX vendor name').optional(),
       display_rules_received: z.boolean().default(false),
+      profile: shared.mlsProfile.optional(),
     }),
     listing_mode: z.enum(['none', 'manual', 'idx_vendor']),
     texts_leads: B('a boolean'),

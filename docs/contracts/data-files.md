@@ -58,7 +58,9 @@ rules: [ ... ]              # optional
 
 One file per MLS (`data/compliance/mls/<name>.yaml`; `_strict-default.yaml` has `meta.id:
 strict-default`). The header is the niche §3.2 field set plus `example` and `label`; every key is
-required (use `null` where a value is not known), so an unknown key or a missing one is `DATA-SCHEMA`:
+required (use `null` where a value is not known), so an unknown key or a missing one is `DATA-SCHEMA`.
+Sites and intakes select a profile by this `meta.id` in `mls.profile` (absent means `strict-default`;
+an id with no loaded `mls-profile` file is `MLS-PROFILE-UNKNOWN`, `docs/contracts/content-model.md`):
 
 ```yaml
 mls:

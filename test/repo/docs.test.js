@@ -193,3 +193,14 @@ test('Step 2.4: contracts document checklist-only and later-phase rules, the res
   assert.ok(doc('findings-and-reports.md').includes('`checklist-only` or `checked from Phase N`'));
   assert.ok(!doc('check-plugins.md').includes('Phase 2 defines how rules whose producer arrives in a later phase'), 'old Phase 2 promise still present');
 });
+
+test('Step 2.5: content model and intake contracts document mls.profile and MLS-PROFILE-UNKNOWN', () => {
+  const doc = (f) => read('docs', 'contracts', f).replace(/\s+/g, ' ');
+  assert.match(read('docs', 'contracts', 'content-model.md'), /^## MLS profile \(`mls\.profile`, Phase 2\)$/m);
+  for (const f of ['content-model.md', 'intake-and-brief.md']) {
+    for (const s of ['`mls.profile`', '`strict-default`', '`MLS-PROFILE-UNKNOWN`', '`/mls/profile`']) assert.ok(doc(f).includes(s), `${f}: ${s} missing`);
+  }
+  assert.ok(doc('content-model.md').includes('mls* (names, idx_vendor, profile)'));
+  assert.ok(doc('intake-and-brief.md').includes('mls* (names, idx_vendor, display_rules_received, profile)'));
+  assert.ok(doc('data-files.md').includes('Sites and intakes select a profile by this `meta.id` in `mls.profile`'));
+});

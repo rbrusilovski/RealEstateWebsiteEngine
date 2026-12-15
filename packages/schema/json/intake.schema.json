@@ -572,6 +572,11 @@
         "display_rules_received": {
           "default": false,
           "type": "boolean"
+        },
+        "profile": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
         }
       },
       "required": [
