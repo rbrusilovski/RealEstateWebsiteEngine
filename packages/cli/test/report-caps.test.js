@@ -336,7 +336,8 @@ test('J3-1 T4(e): buildReport with injected limits keeps findings in selection o
   assert.deepEqual(cut.findings.map((f) => f.id), [...fullOpen('A-BLOCK', 5), ...fullOpen('B-CONFIRM', 4), ...cut.findings.filter((f) => f.rule === 'REPORT-TRUNCATED' || f.rule === 'C-WARN').map((f) => f.id)]);
   const t = cut.findings.find((f) => f.rule === 'REPORT-TRUNCATED');
   assert.equal(t.status, 'open');
-  assert.equal(t.fix, "Fix the cause of the most frequent findings (often one template) and run again; narrow with --only to see one rule's findings");
+  assert.equal(t.fix, 'Fix the cause of the most frequent findings (evidence.by_rule lists them; often one template) and run again; the left-out findings are listed once fewer remain.');
+  assert.ok(!t.fix.includes('--only'), 'REPORT-TRUNCATED fix must not advise --only (J4-1)');
   assert.ok(!('truncated' in t.evidence), 'evidence was replaced by the size guard');
   assert.ok(Buffer.byteLength(JSON.stringify(t.evidence)) <= MAX_EVIDENCE_BYTES);
   assert.equal(t.evidence.left_out, 27);

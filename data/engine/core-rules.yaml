@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -131,7 +131,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Fix the cause of the most frequent findings (often one template) and run again; narrow with --only to see one rule's findings"
+    fix: "Fix the cause of the most frequent findings (evidence.by_rule lists them; often one template) and run again; the left-out findings are listed once fewer remain."
   - id: BROWSER-SKIPPED
     description: "A browser-based check was selected but --no-browser was given, so it did not run."
     category: engine
