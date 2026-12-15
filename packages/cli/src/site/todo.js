@@ -1,4 +1,5 @@
 // TODO detection (C7): every string value of entries, intake and brief, plus Markdown bodies.
+import { createHash } from 'node:crypto';
 
 /** A `TODO:` marker followed by text, anywhere in a string (not inside a longer word). */
 export const TODO_TEXT_RE = /(?:^|[^A-Za-z0-9_])TODO:\s*\S/;
@@ -34,9 +35,30 @@ export function findBodyTodos(body, startLine = 1) {
   return out;
 }
 
-/** TODOs of a loaded site document `{ raw, body?, bodyStartLine?, locate }`. */
+/**
+ * Fingerprint key of a body TODO (J1-21): a hash of the trimmed line text plus its ordinal among
+ * identical lines of the same body, so the id survives lines added above it.
+ */
+function bodyTodoKeys(todos) {
+  const seen = new Map();
+  return todos.map((t) => {
+    const n = (seen.get(t.text) ?? 0) + 1;
+    seen.set(t.text, n);
+    return `body:${createHash('sha256').update(t.text).digest('hex').slice(0, 12)}:${n}`;
+  });
+}
+
+/**
+ * TODOs of a loaded site document `{ raw, body?, bodyStartLine?, locate }`. Body TODOs carry `key`,
+ * the line-independent fingerprint key to report them with.
+ */
 export function documentTodos(doc) {
   const values = findTodos(doc.raw).map((t) => ({ ...t, ...doc.locate(t.path) }));
-  const body = doc.body !== undefined ? findBodyTodos(doc.body, doc.bodyStartLine).map((t) => ({ path: [], value: t.text, line: t.line, column: null, inBody: true })) : [];
+  let body = [];
+  if (doc.body !== undefined) {
+    const found = findBodyTodos(doc.body, doc.bodyStartLine);
+    const keys = bodyTodoKeys(found);
+    body = found.map((t, i) => ({ path: [], value: t.text, line: t.line, column: null, inBody: true, key: keys[i] }));
+  }
   return [...values, ...body];
 }

@@ -182,3 +182,57 @@ test('J1-17: a backtracking-prone file target against a 40-character directory f
     assert.equal(byRule(r.report, 'SUPPRESSION-UNUSED').length, 1);
   } finally { fs.rmSync(dist, { recursive: true, force: true }); }
 });
+
+test('J1-21: parse-error and body-TODO ids survive a blank line inserted above; identical parse errors stay distinct', async () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-ids-'));
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    const page = path.join(dist, 'index.html');
+    const html = fs.readFileSync(path.join(REPO_ROOT, 'test/fixtures/html/core/parse-error/index.html'), 'utf8')
+      .replace('<div id="a" id="b">Duplicate attribute</div>', '<div id="a" id="b">One</div>\n<div id="c" id="d">Two</div>');
+    fs.writeFileSync(page, html);
+    const post = path.join(site, 'content/posts/winter-market-notes.md');
+    fs.writeFileSync(post, `${fs.readFileSync(post, 'utf8')}\nTODO: add the December numbers\n\nTODO: add the December numbers\n`);
+    const ids = async () => {
+      const r = await main(['check', dist, '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+      const rep = JSON.parse(r.stdout);
+      const cv = JSON.parse((await main(['content', 'validate', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT })).stdout);
+      return {
+        parse: rep.findings.filter((f) => f.rule === 'HTML-PARSE-ERROR').map((f) => [f.id, f.location.line]),
+        todo: rep.findings.filter((f) => f.rule === 'CONTENT-TODO' && f.location.field === null).map((f) => [f.id, f.location.line]),
+        draft: cv.findings.filter((f) => f.rule === 'CONTENT-TODO-DRAFT' && f.location.field === null).map((f) => [f.id, f.location.line]),
+      };
+    };
+    const before = await ids();
+    assert.equal(before.parse.length, 2);
+    assert.notEqual(before.parse[0][0], before.parse[1][0], 'identical parse errors get distinct ids');
+    assert.equal(before.todo.length, 2);
+    assert.notEqual(before.todo[0][0], before.todo[1][0], 'identical TODO lines get distinct ids');
+    assert.equal(before.draft.length, 2);
+    // Insert a blank line above everything that is reported.
+    fs.writeFileSync(page, html.replace('<body>', '<body>\n'));
+    fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('---\nInventory', '---\n\nInventory'));
+    const after = await ids();
+    for (const k of ['parse', 'todo', 'draft']) {
+      assert.deepEqual(after[k].map(([id]) => id), before[k].map(([id]) => id), `${k} ids unchanged`);
+      assert.deepEqual(after[k].map(([, line]) => line), before[k].map(([, line]) => line + 1), `${k} lines moved`);
+    }
+  } finally { fs.rmSync(dist, { recursive: true, force: true }); removeCopy(site); }
+});
+
+test('J1-21: a target.finding suppression of a parse error still matches after a line is inserted above it', async () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-ids-'));
+  try {
+    const page = path.join(dist, 'index.html');
+    const html = fs.readFileSync(path.join(REPO_ROOT, 'test/fixtures/html/core/parse-error/index.html'), 'utf8');
+    fs.writeFileSync(page, html);
+    const first = await main(['check', dist, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const id = JSON.parse(first.stdout).findings.find((f) => f.rule === 'HTML-PARSE-ERROR').id;
+    fs.writeFileSync(page, html.replace('<body>', '<body>\n<p>New paragraph above.</p>\n'));
+    const supp = `schema_version: 1\nsuppressions:\n  - rule: HTML-PARSE-ERROR\n    target:\n      finding: "${id}"\n    justification: Brief signature move, the tide-table widget markup repeats an attribute by design.\n    brief_ref: signature_move\n    added_by: Fixture Operator\n    date: 2026-12-15\n`;
+    const r = await withSuppressions(supp, dist);
+    const pe = byRule(r.report, 'HTML-PARSE-ERROR');
+    assert.deepEqual(pe.map((f) => [f.id, f.status, f.location.line]), [[id, 'suppressed', 11]]);
+    assert.equal(byRule(r.report, 'SUPPRESSION-UNUSED').length, 0);
+  } finally { fs.rmSync(dist, { recursive: true, force: true }); }
+});

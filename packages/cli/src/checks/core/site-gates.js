@@ -31,7 +31,7 @@ export const siteGates = {
         ctx.report('CONTENT-TODO', {
           message: t.inBody ? `TODO in the Markdown body: ${t.value}` : `${t.path.join('.')}: ${t.value}`,
           location: { root: 'site', file: doc.file, line: t.line, column: t.column, field: t.inBody ? null : toPointer(t.path) },
-          key: t.inBody ? `body:${t.line}` : undefined,
+          key: t.inBody ? t.key : undefined, // J1-21: line-independent
         });
       }
     }

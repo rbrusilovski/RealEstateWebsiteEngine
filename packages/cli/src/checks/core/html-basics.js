@@ -48,13 +48,17 @@ export const htmlBasics = {
           evidence: { mode: doc.mode },
         });
       }
+      const ordinals = new Map();
       for (const e of page.parseErrors()) {
         if (quirks && DOCTYPE_CODE.test(e.code)) continue;
+        // J1-21: the key is the parse5 code plus its ordinal on the page, so ids survive edits above.
+        const n = (ordinals.get(e.code) ?? 0) + 1;
+        ordinals.set(e.code, n);
         ctx.report('HTML-PARSE-ERROR', {
           message: `HTML parse error ${e.code} at line ${e.line}, column ${e.col}`,
           location: { ...base, line: e.line, column: e.col },
           evidence: { code: e.code, line: e.line, col: e.col },
-          key: `${e.code}:${e.line}:${e.col}`,
+          key: `${e.code}:${n}`,
         });
       }
       const all = [...elements(doc)];

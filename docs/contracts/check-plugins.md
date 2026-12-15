@@ -35,8 +35,11 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | `report(ruleId, { message, location?, fix?, evidence?, key? })` | records a finding built from the rule's metadata; severity always comes from the rule (K6) |
 
 `location.root` defaults to `dist` for plugins with a `dist` input, else `site`. A plugin that can report
-one rule more than once for the same (file, page, selector, field) passes a deterministic `key` such as
-an element index or `code:line:col` (C23), so ids differ and stay stable across runs.
+one rule more than once for the same (file, page, selector, field) passes a deterministic `key` (C23), so
+ids differ and stay stable across runs. The key must not contain a line or column, or the id changes when
+a line is added above: `core.html-basics` keys HTML-PARSE-ERROR by the parse5 code plus the ordinal of that
+code on the page, and body TODOs are keyed by a hash of the trimmed line text plus its ordinal among
+identical lines (J1-21).
 
 ## Registration
 

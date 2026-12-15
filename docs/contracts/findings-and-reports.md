@@ -35,7 +35,8 @@ report: `packages/cli/schema/report.schema.json` (generated from `reportSchema`)
 - `message` is at most 500 characters; `evidence` at most 2 KB of JSON.
 - `id` = `<rule>#` + the first 10 hex digits of sha256 over rule, root, file, page, selector, field and an
   optional check-supplied `key`. Line and column are excluded, so ids survive unrelated edits. A check
-  that can report one rule more than once for the same location passes a deterministic `key` (C23).
+  that can report one rule more than once for the same location passes a deterministic, line-independent
+  `key` (C23; see `check-plugins.md`).
   Remaining collisions within a run get `-2`, `-3` suffixes in sort order.
 - `status`: `open`, `suppressed` (with `suppression: { justification, brief_ref, added_by, date,
   expires }`) or `acknowledged` (with `acknowledgment: { by, role, date, note }`). Suppressed and
