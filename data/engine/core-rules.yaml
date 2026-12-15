@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -205,7 +205,7 @@ rules:
     non_suppressible: true
     fix: "Add the image file or correct the path."
   - id: CONTENT-PATH-ESCAPE
-    description: "A referenced path resolves outside the site directory, directly or through a symbolic link."
+    description: "A referenced path resolves outside the site directory, directly or through a symbolic link; or a site file or directory (content/, an entry or directory under it, intake.yaml, brief.yaml) is a symbolic link or has a real path outside the site, so it was not read."
     category: content
     check: engine.content
     severity: blocker
@@ -215,7 +215,19 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Keep every referenced file inside the site directory."
+    fix: "Keep every referenced file inside the site directory, and replace symbolic links under the site with regular files and directories."
+  - id: CONTENT-FILE-TOO-LARGE
+    description: "A site content file is larger than the 5 MB limit for text inputs, so it was not parsed or validated."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Roadmap, Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Split the file or move large data out of the content entry; content files must be under 5 MB."
   - id: CONTENT-TODO-DRAFT
     description: "A TODO value is still present in content, intake or brief; drafts may contain TODOs but release builds may not."
     category: content

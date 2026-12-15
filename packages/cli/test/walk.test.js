@@ -39,7 +39,12 @@ test('readTextCapped refuses symlinks and oversize files', () => {
   const t = tree();
   try {
     assert.deepEqual(readTextCapped(path.join(t.root, 'index.html')), { ok: true, text: '<!doctype html>' });
-    assert.deepEqual(readTextCapped(path.join(t.root, 'big.css'), { maxBytes: 100 }), { ok: false, reason: 'oversize' });
+    const big = readTextCapped(path.join(t.root, 'big.css'), { maxBytes: 100 });
+    assert.equal(big.ok, false);
+    assert.equal(big.reason, 'oversize');
+    assert.ok(big.size > 100); // J1-13: the size is reported for the message
     assert.deepEqual(readTextCapped(path.join(t.root, 'link.html')), { ok: false, reason: 'symlink' });
+    assert.equal(readTextCapped(path.join(t.root, 'link.html'), { allowSymlink: true }).ok, true);
+    assert.deepEqual(readTextCapped(t.root), { ok: false, reason: 'not-file' });
   } finally { t.cleanup(); }
 });

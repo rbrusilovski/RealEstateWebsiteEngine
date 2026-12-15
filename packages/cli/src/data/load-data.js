@@ -6,7 +6,7 @@ import {
 } from '@website-engine/schema';
 import { parseYamlText } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
-import { walk } from '../io/walk.js';
+import { walk, readTextCapped, oversizeMessage } from '../io/walk.js';
 import { isWithin, toPosixRel } from '../util/paths.js';
 import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
@@ -98,7 +98,14 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   };
 
   for (const abs of discover(paths)) {
-    const text = fs.readFileSync(abs, 'utf8');
+    // J1-13: every data and knowledge file is read through the 5 MB cap; an oversize file is not parsed.
+    // discover() never yields a symbolic link from a directory walk; an explicit file argument may be one.
+    const read = readTextCapped(abs, { allowSymlink: true });
+    if (!read.ok) {
+      report('DATA-SCHEMA', abs, read.reason === 'oversize' ? oversizeMessage(read.size) : 'Not a regular file; it was not read', { location: { line: null }, key: `read:${read.reason}` });
+      continue;
+    }
+    const { text } = read;
     if (abs.endsWith('.md')) {
       const fm = parseFrontmatter(text);
       if (!fm.hasFrontmatter) {
@@ -122,7 +129,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
         }
       }
       checkSourceRefs(abs, fm.yaml.locate, [], value?.sources);
-      knowledge.push({ abs, value, locate: fm.yaml.locate, valid: r.success });
+      knowledge.push({ abs, value, locate: fm.yaml.locate, valid: r.success, ...where(abs) });
       continue;
     }
 
@@ -224,7 +231,15 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   }
 
   const dataFiles = files.map(({ path: p, root, meta: m, body }) => ({ path: p, root, meta: m, body }));
-  return makeDataSet(dataFiles, registry, issues, versions);
+  const ds = makeDataSet(dataFiles, registry, issues, versions);
+  // Knowledge notes with a valid last_checked (CODE-19: `data stale` uses these, never re-reads files).
+  ds.knowledge = [];
+  for (const k of knowledge) {
+    const d = k.value?.last_checked;
+    const date = d instanceof Date ? d.toISOString().slice(0, 10) : d;
+    if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) ds.knowledge.push({ path: k.file, root: k.root, last_checked: date });
+  }
+  return ds;
 }
 
 /** Build a DataSet value (frozen file list, lookup helpers). */
@@ -252,7 +267,9 @@ export function defaultDataPaths(engineRoot) {
 export function loadCoreRules(engineRoot, { now = new Date() } = {}) {
   const file = path.join(engineRoot, 'data', 'engine', 'core-rules.yaml');
   if (!fs.existsSync(file)) throw new EngineError(`engine core rules not found at ${file}`);
-  const y = parseYamlText(fs.readFileSync(file, 'utf8'));
+  const read = readTextCapped(file, { allowSymlink: true });
+  if (!read.ok) throw new EngineError(`engine core rules at ${file} cannot be read (${read.reason})`);
+  const y = parseYamlText(read.text);
   const r = y.ok ? schemas.parseDataFile(y.value) : null;
   if (!r || !r.success) {
     throw new EngineError('engine rule data invalid (data/engine/core-rules.yaml); run re-engine data validate data/engine/core-rules.yaml');

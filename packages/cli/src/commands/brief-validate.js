@@ -7,7 +7,7 @@ import { toPosixRel } from '../util/paths.js';
 /** Validate one direction brief; returns its findings. */
 export function validateBrief(abs, { rules, cwd }) {
   const { findings, add } = findingSink(rules, 'input');
-  const doc = loadSiteDoc(abs, 'brief', toPosixRel(cwd, abs));
+  const doc = loadSiteDoc(abs, 'brief', toPosixRel(cwd, abs), { allowSymlink: true });
   if (doc.error) add('BRIEF-SCHEMA', { message: doc.error.message, location: { file: doc.file, line: doc.error.line, column: doc.error.column } });
   reportIssues(add, 'BRIEF-SCHEMA', doc.file, doc.locate, doc.issues);
   const raw = doc.raw;

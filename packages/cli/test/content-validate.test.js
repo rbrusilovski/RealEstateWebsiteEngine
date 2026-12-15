@@ -175,3 +175,73 @@ test('helpers: findTodos, findBodyTodos, imagePaths, resolvePattern', () => {
   assert.deepEqual([...resolvePattern({ a: [{ b: 'x' }, { b: 'y' }] }, ['a', '*', 'b'])].map(([p, v]) => `${p.join('.')}=${v}`), ['a.0.b=x', 'a.1.b=y']);
   assert.deepEqual([...resolvePattern({ a: 1 }, ['a', '*'])], []);
 });
+
+// J1-12: site files and directories are never read through a symbolic link or from outside the site.
+const MARKER = 'OUTSIDE-MARKER-7f3c9a';
+async function escapeCase(setup) {
+  const site = copyFixture(HARBOR);
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-outside-'));
+  try {
+    setup(site, outside);
+    const cv = await main(['content', 'validate', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const cvMd = await main(['content', 'validate', site], { env: ENV, cwd: REPO_ROOT });
+    const ck = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const ckMd = await main(['check', 'test/fixtures/html/minimal', '--site', site], { env: ENV, cwd: REPO_ROOT });
+    for (const r of [cv, cvMd, ck, ckMd]) assert.ok(!`${r.stdout}${r.stderr}`.includes(MARKER), 'outside content leaked into a report');
+    return { cv, ck, cvRep: cv.stdout ? JSON.parse(cv.stdout) : null, ckRep: ck.stdout ? JSON.parse(ck.stdout) : null };
+  } finally { removeCopy(site); fs.rmSync(outside, { recursive: true, force: true }); }
+}
+const escapes = (rep) => rep.findings.filter((f) => f.rule === 'CONTENT-PATH-ESCAPE');
+
+test('J1-12: symlinked content/ -> CONTENT-PATH-ESCAPE, nothing under it read', async () => {
+  const r = await escapeCase((site, outside) => {
+    fs.cpSync(path.join(site, 'content'), path.join(outside, 'content'), { recursive: true });
+    fs.writeFileSync(path.join(outside, 'content/claims/marker.yaml'), `schema_version: 1\nfixture: true\nkind: award\nlabel: "TODO: ${MARKER}"\nvalue: x\n`);
+    fs.rmSync(path.join(site, 'content'), { recursive: true });
+    fs.symlinkSync(path.join(outside, 'content'), path.join(site, 'content'));
+  });
+  for (const [code, rep] of [[r.cv.exitCode, r.cvRep], [r.ck.exitCode, r.ckRep]]) {
+    assert.equal(code, 1);
+    assert.deepEqual(escapes(rep).map((f) => [f.location.file, f.severity, f.non_suppressible]), [['content', 'blocker', true]]);
+    assert.ok(!rep.findings.some((f) => f.rule === 'CONTENT-LAYOUT-SITE-MISSING'), 'one root cause, one finding');
+  }
+});
+
+for (const name of ['intake.yaml', 'brief.yaml']) {
+  test(`J1-12: symlinked ${name} -> CONTENT-PATH-ESCAPE in check --site, not read`, async () => {
+    const r = await escapeCase((site, outside) => {
+      const text = fs.readFileSync(path.join(site, name), 'utf8').replace(/^schema_version: 1$/m, `schema_version: 1\nnotes: "TODO: ${MARKER}"`);
+      fs.writeFileSync(path.join(outside, name), text);
+      fs.rmSync(path.join(site, name));
+      fs.symlinkSync(path.join(outside, name), path.join(site, name));
+    });
+    assert.equal(r.ck.exitCode, 1);
+    assert.deepEqual(escapes(r.ckRep).map((f) => f.location.file), [name]);
+  });
+}
+
+test('J1-12: symlinked suppressions.yaml -> check exits 2 without reading it', async () => {
+  const r = await escapeCase((site, outside) => {
+    fs.writeFileSync(path.join(outside, 'suppressions.yaml'), `schema_version: 1\nsuppressions:\n  - rule: HTML-ONE-H1\n    target: { page: "/" }\n    justification: ${MARKER} brief signature move repeated heading by design.\n    brief_ref: signature_move\n    added_by: Fixture Operator\n    date: 2026-12-15\n`);
+    fs.symlinkSync(path.join(outside, 'suppressions.yaml'), path.join(site, 'suppressions.yaml'));
+  });
+  assert.equal(r.ck.exitCode, 2);
+  assert.match(r.ck.stderr, /suppressions\.yaml is a symbolic link/);
+  assert.equal(r.cv.exitCode, 0, 'content validate does not use suppressions.yaml');
+});
+
+test('J1-12 / SEC-9(b): a symlinked content entry -> CONTENT-PATH-ESCAPE from the walk, not read', async () => {
+  const r = await escapeCase((site, outside) => {
+    const text = fs.readFileSync(path.join(site, 'content/people/maren-okafor.md'), 'utf8').replace('full_name: Maren Okafor', `full_name: "TODO: ${MARKER}"`);
+    fs.writeFileSync(path.join(outside, 'x.md'), text);
+    fs.symlinkSync(path.join(outside, 'x.md'), path.join(site, 'content/people/x.md'));
+  });
+  for (const [code, rep] of [[r.cv.exitCode, r.cvRep], [r.ck.exitCode, r.ckRep]]) {
+    assert.equal(code, 1);
+    const [f] = escapes(rep);
+    assert.equal(escapes(rep).length, 1);
+    assert.equal(f.location.file, 'content/people/x.md');
+    // The message of the walk's symlink branch (load-site.js); the read-time guard words it differently.
+    assert.equal(f.message, 'content/people/x.md is a symbolic link; it was not read (content files and directories must be regular files inside the site)');
+  }
+});

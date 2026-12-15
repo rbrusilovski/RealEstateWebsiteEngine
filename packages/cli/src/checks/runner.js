@@ -165,7 +165,7 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   if (opts.site) {
     site = loadSite(opts.site, { rules, docs: true });
     findings.push(...site.issues);
-    supp = loadSuppressions(site.suppressionsFile);
+    supp = loadSuppressions(site.suppressionsFile, { realRoot: site.realRoot });
   }
 
   const selected = selectPlugins(registry.all(), { only, release, command: 'check' });

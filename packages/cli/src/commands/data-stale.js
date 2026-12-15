@@ -1,14 +1,10 @@
 // `re-engine data stale [paths...] [--days N]` (plan 6.1).
-import fs from 'node:fs';
 import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
 import { prepareDataRun, loadForRun, parseDays } from './data-shared.js';
 import { staleItems, DEFAULT_STALE_DAYS } from '../data/stale.js';
 import { buildReport } from '../model/report.js';
 import { makeFinding } from '../model/finding.js';
 import { emitReport } from '../reporters/emit.js';
-import { discover } from '../data/load-data.js';
-import { parseFrontmatter } from '../io/frontmatter.js';
-import { isWithin, toPosixRel } from '../util/paths.js';
 
 export const dataStaleCommand = {
   name: 'data stale',
@@ -21,17 +17,9 @@ export const dataStaleCommand = {
     const days = parseDays(values.days) ?? DEFAULT_STALE_DAYS;
     const run = prepareDataRun({ positionals, values, env, cwd });
     const ds = loadForRun(run, { cwd });
-    const where = (abs) => (isWithin(run.root, abs) ? { root: 'engine', file: toPosixRel(run.root, abs) } : { root: 'input', file: toPosixRel(cwd, abs) });
 
-    // Knowledge notes with a valid date (invalid ones are already reported by the loader).
-    const knowledge = [];
-    for (const abs of discover(run.paths)) {
-      if (!abs.endsWith('.md')) continue;
-      const fm = parseFrontmatter(fs.readFileSync(abs, 'utf8'));
-      const d = fm.yaml?.ok ? fm.yaml.value?.last_checked : undefined;
-      const date = d instanceof Date ? d.toISOString().slice(0, 10) : d;
-      if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) knowledge.push({ path: where(abs).file, last_checked: date, root: where(abs).root });
-    }
+    // Knowledge notes with a valid date, as loaded (and size-capped) by loadData (CODE-19).
+    const { knowledge } = ds;
     const roots = new Map([...ds.files.map((f) => [f.path, f.root]), ...knowledge.map((k) => [k.path, k.root])]);
     const rule = run.meta.get('DATA-STALE');
     const findings = [...ds.issues];

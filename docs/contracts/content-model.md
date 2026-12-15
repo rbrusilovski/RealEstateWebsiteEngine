@@ -30,7 +30,17 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
 - Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
   file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).
 - Unknown files or directories under `content/`, nested directories inside a collection, wrong
-  extensions, symbolic links and invalid ids are `CONTENT-LAYOUT` (warn; the file is not loaded).
+  extensions and invalid ids are `CONTENT-LAYOUT` (warn; the file is not loaded).
+- Site files are never read through a symbolic link or from a real path outside the site (J1-12):
+  `content/` itself, every entry and directory under it, `intake.yaml` and `brief.yaml` that are
+  symbolic links (or resolve outside the site) are `CONTENT-PATH-ESCAPE` (blocker, non-suppressible; the
+  file is not read, because Astro would still build a skipped entry); such a `suppressions.yaml` stops
+  `check` with exit 2. A path given as a command's own argument (`intake validate <file>`) is the
+  operator's choice and may be a link.
+- Every text input (content, intake, brief, suppressions, data, knowledge) is capped at 5 MB and an
+  oversize file is not parsed (J1-13): a content entry is `CONTENT-FILE-TOO-LARGE` (blocker,
+  non-suppressible), intake and brief are `INTAKE-SCHEMA` / `BRIEF-SCHEMA`, data and knowledge files
+  `DATA-SCHEMA`, and `suppressions.yaml` exits 2.
 - Astro reads the same layout with `glob()` loaders (ADR-0004).
 
 ## Collections (required fields marked *)

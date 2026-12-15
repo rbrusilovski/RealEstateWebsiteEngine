@@ -40,13 +40,21 @@ export function walk(root, { maxTextBytes = MAX_TEXT_BYTES, textExtensions = TEX
 }
 
 /**
- * Read a text file with a size cap; returns `{ ok: true, text }` or `{ ok: false, reason }`.
+ * Read a text file with a size cap; returns `{ ok: true, text }` or `{ ok: false, reason, size? }` with
+ * reason `symlink`, `not-file` or `oversize` (the file is then never read). `allowSymlink` follows a
+ * symbolic link (only for a path the operator gave explicitly).
  * @param {string} abs
- * @param {{ maxBytes?: number }} [opts]
+ * @param {{ maxBytes?: number, allowSymlink?: boolean }} [opts]
  */
-export function readTextCapped(abs, { maxBytes = MAX_TEXT_BYTES } = {}) {
-  const st = fs.lstatSync(abs);
+export function readTextCapped(abs, { maxBytes = MAX_TEXT_BYTES, allowSymlink = false } = {}) {
+  const st = allowSymlink ? fs.statSync(abs) : fs.lstatSync(abs);
   if (st.isSymbolicLink()) return { ok: false, reason: 'symlink' };
-  if (st.size > maxBytes) return { ok: false, reason: 'oversize' };
+  if (!st.isFile()) return { ok: false, reason: 'not-file' };
+  if (st.size > maxBytes) return { ok: false, reason: 'oversize', size: st.size };
   return { ok: true, text: fs.readFileSync(abs, 'utf8') };
+}
+
+/** Message for a text file over the cap (J1-13). */
+export function oversizeMessage(size, maxBytes = MAX_TEXT_BYTES) {
+  return `File is ${size} bytes, larger than the ${Math.round(maxBytes / 1048576)} MB limit for text inputs; it was not parsed`;
 }

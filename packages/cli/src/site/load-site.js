@@ -7,8 +7,8 @@ import {
 } from '@website-engine/schema';
 import { parseYamlText } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
-import { walk } from '../io/walk.js';
-import { toPosixRel } from '../util/paths.js';
+import { walk, readTextCapped, oversizeMessage } from '../io/walk.js';
+import { toPosixRel, isWithin } from '../util/paths.js';
 import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
 import { makeFinding } from '../model/finding.js';
@@ -51,13 +51,36 @@ export function reportIssues(add, ruleId, file, locate, issues) {
   }
 }
 
+/** lstat that answers null for a path that does not exist (a dangling symlink still exists). */
+export function lstatOrNull(abs) {
+  try { return fs.lstatSync(abs); } catch (e) {
+    if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
+    throw e;
+  }
+}
+
 /**
- * Parse one YAML document or Markdown frontmatter file.
- * @returns {{ ok: boolean, raw: any, locate: Function, body?: string, bodyStartLine?: number, error?: { message: string, line: number|null, column: number|null } }}
+ * Parse one YAML document or Markdown frontmatter file. The file is read through the 5 MB cap (J1-13)
+ * and, unless `allowSymlink` (an explicit command argument), never through a symbolic link or from a
+ * real path outside `realRoot` (J1-12).
+ * @param {string} abs
+ * @param {{ allowSymlink?: boolean, realRoot?: string }} [opts]
+ * @returns {{ ok: boolean, raw: any, locate: Function, body?: string, bodyStartLine?: number, tooLarge?: boolean, escape?: boolean, error?: { message: string, line: number|null, column: number|null } }}
  */
-export function parseDocumentFile(abs) {
-  const text = fs.readFileSync(abs, 'utf8');
+export function parseDocumentFile(abs, { allowSymlink = false, realRoot } = {}) {
   const noLocate = () => ({ line: null, column: null });
+  const read = readTextCapped(abs, { allowSymlink });
+  if (!read.ok && read.reason === 'oversize') {
+    return { ok: false, raw: undefined, locate: noLocate, tooLarge: true, error: { message: oversizeMessage(read.size), line: null, column: null } };
+  }
+  if (!read.ok && read.reason === 'symlink') {
+    return { ok: false, raw: undefined, locate: noLocate, escape: true, error: { message: 'File is a symbolic link; it was not read', line: null, column: null } };
+  }
+  if (!read.ok) throw new EngineError(`not a regular file: ${abs}`);
+  if (realRoot && !isWithin(realRoot, fs.realpathSync(abs))) {
+    return { ok: false, raw: undefined, locate: noLocate, escape: true, error: { message: 'File resolves outside the site directory; it was not read', line: null, column: null } };
+  }
+  const { text } = read;
   if (abs.endsWith('.md')) {
     const fm = parseFrontmatter(text);
     if (!fm.hasFrontmatter) return { ok: false, raw: undefined, locate: noLocate, error: { message: 'Markdown entry has no YAML frontmatter (--- ... ---)', line: 1, column: 1 } };
@@ -80,10 +103,10 @@ export function parseDocumentFile(abs) {
  * @param {'intake'|'brief'} kind
  * @returns {{ file: string, abs: string, raw: any, data: any|null, locate: Function, issues: Array<{ path: any[], message: string }>, error?: object }}
  */
-export function loadSiteDoc(abs, kind, relFile) {
+export function loadSiteDoc(abs, kind, relFile, { allowSymlink = false, realRoot } = {}) {
   const schema = kind === 'intake' ? createIntakeSchema() : createBriefSchema();
-  const doc = parseDocumentFile(abs);
-  const out = { file: relFile, abs, raw: doc.raw, data: null, locate: doc.locate, issues: [], error: doc.error };
+  const doc = parseDocumentFile(abs, { allowSymlink, realRoot });
+  const out = { file: relFile, abs, raw: doc.raw, data: null, locate: doc.locate, issues: [], error: doc.error, escape: Boolean(doc.escape) };
   if (!doc.ok) return out;
   const r = schema.safeParse(doc.raw);
   if (r.success) out.data = r.data;
@@ -103,10 +126,20 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     throw new EngineError(`site directory not found: ${siteDir}`);
   }
   const root = path.resolve(siteDir);
+  const realRoot = fs.realpathSync(root);
   const { findings, add } = findingSink(rules, 'site');
   const entries = new Map(Object.keys(SITE_LAYOUT).map((c) => [c, []]));
   const contentDir = path.join(root, SITE_FILES.content);
-  const files = fs.existsSync(contentDir) ? walk(contentDir) : [];
+  // J1-12: content/ and everything under it must be real files and directories inside the site.
+  const contentStat = lstatOrNull(contentDir);
+  let contentEscaped = false;
+  if (contentStat?.isSymbolicLink() || (contentStat?.isDirectory() && !isWithin(realRoot, fs.realpathSync(contentDir)))) {
+    contentEscaped = true;
+    add('CONTENT-PATH-ESCAPE', { message: `${SITE_FILES.content}/ is a symbolic link or leads outside the site directory; nothing under it was read`, location: { file: SITE_FILES.content } });
+  } else if (contentStat && !contentStat.isDirectory()) {
+    throw new EngineError(`${path.join(siteDir, SITE_FILES.content)} is not a directory`);
+  }
+  const files = contentStat && !contentEscaped ? walk(contentDir) : [];
   const siteFiles = [];
 
   for (const w of files) {
@@ -114,7 +147,7 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     const parts = w.file.split('/');
     const collection = parts.length === 2 ? DIR_TO_COLLECTION.get(parts[0]) : undefined;
     if (w.type === 'symlink') {
-      add('CONTENT-LAYOUT', { message: `Symbolic link ${rel} is not followed; content files must be regular files`, location: { file: rel } });
+      add('CONTENT-PATH-ESCAPE', { message: `${rel} is a symbolic link; it was not read (content files and directories must be regular files inside the site)`, location: { file: rel } });
       continue;
     }
     if (!collection) {
@@ -142,7 +175,7 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
 
   // The site collection: exactly content/site/site.yaml.
   const siteEntry = siteFiles.find((f) => f.id === SITE_ENTRY_ID);
-  if (!siteEntry) {
+  if (!siteEntry && !contentEscaped) {
     add('CONTENT-LAYOUT-SITE-MISSING', { message: 'content/site/site.yaml is missing; every site needs exactly one site entry', location: { file: 'content/site/site.yaml' } });
   }
   for (const f of siteFiles) {
@@ -157,10 +190,11 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     const def = SITE_LAYOUT[collection];
     const schema = content[def.schemaKey];
     for (const e of list) {
-      const doc = parseDocumentFile(e.abs);
+      const doc = parseDocumentFile(e.abs, { realRoot });
       Object.assign(e, { raw: doc.raw, locate: doc.locate, body: doc.body, bodyStartLine: doc.bodyStartLine, data: null, valid: false });
       if (!doc.ok) {
-        add('CONTENT-SCHEMA', { message: doc.error.message, location: { file: e.file, line: doc.error.line, column: doc.error.column } });
+        const ruleId = doc.tooLarge ? 'CONTENT-FILE-TOO-LARGE' : doc.escape ? 'CONTENT-PATH-ESCAPE' : 'CONTENT-SCHEMA';
+        add(ruleId, { message: doc.error.message, location: { file: e.file, line: doc.error.line, column: doc.error.column } });
         continue;
       }
       const r = schema.safeParse(doc.raw);
@@ -207,15 +241,21 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     brief: null,
     briefDoc: null,
     suppressions: null,
-    suppressionsFile: fs.existsSync(path.join(root, SITE_FILES.suppressions)) ? path.join(root, SITE_FILES.suppressions) : null,
+    suppressionsFile: lstatOrNull(path.join(root, SITE_FILES.suppressions)) ? path.join(root, SITE_FILES.suppressions) : null,
+    realRoot,
     issues: findings,
   };
 
   if (docs) {
     for (const [kind, ruleId] of [['intake', 'INTAKE-SCHEMA'], ['brief', 'BRIEF-SCHEMA']]) {
       const abs = path.join(root, SITE_FILES[kind]);
-      if (!fs.existsSync(abs)) continue;
-      const d = loadSiteDoc(abs, kind, toPosixRel(root, abs));
+      if (!lstatOrNull(abs)) continue;
+      const d = loadSiteDoc(abs, kind, toPosixRel(root, abs), { realRoot });
+      if (d.escape) {
+        // J1-12: never read; the document stays absent.
+        add('CONTENT-PATH-ESCAPE', { message: `${d.file} is a symbolic link or leads outside the site directory; it was not read`, location: { file: d.file } });
+        continue;
+      }
       if (d.error) add(ruleId, { message: d.error.message, location: { file: d.file, line: d.error.line, column: d.error.column } });
       reportIssues(add, ruleId, d.file, d.locate, d.issues);
       model[kind] = d.data;

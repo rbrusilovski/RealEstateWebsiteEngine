@@ -9,7 +9,7 @@ import { defaultPlugins } from '../checks/index.js';
 /** Validate one intake file; returns its findings (schema blockers and TODO warnings). */
 export function validateIntake(abs, { rules, cwd }) {
   const { findings, add } = findingSink(rules, 'input');
-  const doc = loadSiteDoc(abs, 'intake', toPosixRel(cwd, abs));
+  const doc = loadSiteDoc(abs, 'intake', toPosixRel(cwd, abs), { allowSymlink: true });
   if (doc.error) add('INTAKE-SCHEMA', { message: doc.error.message, location: { file: doc.file, line: doc.error.line, column: doc.error.column } });
   reportIssues(add, 'INTAKE-SCHEMA', doc.file, doc.locate, doc.issues);
   if (doc.raw !== undefined) reportTodoDrafts(add, doc);

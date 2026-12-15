@@ -2,6 +2,8 @@
 import fs from 'node:fs';
 import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues } from '@website-engine/schema';
 import { parseYamlText } from '../io/yaml.js';
+import { readTextCapped, MAX_TEXT_BYTES } from '../io/walk.js';
+import { isWithin } from '../util/paths.js';
 import { matchGlob } from '../io/glob.js';
 import { EngineError } from '../util/errors.js';
 import { toPointer } from '../util/pointer.js';
@@ -36,12 +38,20 @@ export function resolveBriefRef(brief, ref) {
 }
 
 /**
- * Load suppressions.yaml. File-level problems (YAML, structure) throw EngineError (exit 2).
+ * Load suppressions.yaml. File-level problems (a symbolic link or a real path outside the site (J1-12),
+ * a file over 5 MB (J1-13), YAML, structure) throw EngineError (exit 2).
+ * @param {string|null} file
+ * @param {{ realRoot?: string }} [opts] real path of the site root
  * @returns {{ entries: any[], locate: Function } | null}
  */
-export function loadSuppressions(file) {
+export function loadSuppressions(file, { realRoot } = {}) {
   if (!file) return null;
-  const y = parseYamlText(fs.readFileSync(file, 'utf8'));
+  const read = readTextCapped(file);
+  if (!read.ok && read.reason === 'symlink') throw new EngineError('suppressions.yaml is a symbolic link; it was not read (it must be a regular file inside the site)');
+  if (!read.ok && read.reason === 'oversize') throw new EngineError(`suppressions.yaml is ${read.size} bytes, larger than the ${MAX_TEXT_BYTES / 1048576} MB limit; it was not parsed`);
+  if (!read.ok) throw new EngineError(`suppressions.yaml is not a regular file: ${file}`);
+  if (realRoot && !isWithin(realRoot, fs.realpathSync(file))) throw new EngineError('suppressions.yaml leads outside the site directory; it was not read');
+  const y = parseYamlText(read.text);
   if (!y.ok) {
     const e = y.errors[0];
     throw new EngineError(`suppressions.yaml is not valid YAML (line ${e.line ?? '?'}): ${yamlMessage(e.message)}`);

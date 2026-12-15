@@ -14,6 +14,7 @@ const PLAN_RULES = {
   'BROWSER-UNAVAILABLE': ['blocker', false], 'CONTENT-SCHEMA': ['blocker', false], 'CONTENT-LAYOUT': ['warn', false],
   'CONTENT-LAYOUT-SITE-MISSING': ['blocker', false], 'CONTENT-REF': ['blocker', false],
   'CONTENT-IMAGE-MISSING': ['blocker', false], 'CONTENT-PATH-ESCAPE': ['blocker', false],
+  'CONTENT-FILE-TOO-LARGE': ['blocker', false], // J1-13
   'CONTENT-TODO-DRAFT': ['warn', false], 'CONTENT-TODO': ['blocker', false], 'INTAKE-SCHEMA': ['blocker', false],
   'BRIEF-SCHEMA': ['blocker', false], 'BRIEF-UNAPPROVED': ['warn', false], 'BRIEF-UNAPPROVED-CHECK': ['blocker', false],
   'BRIEF-NOT-HUMAN-APPROVED': ['warn', false], 'FIXTURE-CONTENT': ['blocker', false],
