@@ -107,7 +107,7 @@ Phase 1 commands: `data validate`, `data stale`, `intake validate`, `brief valid
 `content validate`, `check`, `help`. Flags, exit codes and environment variables are in
 `docs/contracts/cli.md`, which also documents the programmatic API (`@website-engine/cli/api`) that the
 commands and the MCP server share; findings and reports in `docs/contracts/findings-and-reports.md`; the plugin
-interface in `docs/contracts/check-plugins.md`. Later: `check --broker-checklist` *(Phase 2)*, browser
+interface in `docs/contracts/check-plugins.md`. Phase 2 adds `check --broker-checklist`. Later: browser
 checks, `screenshots`, `review validate` *(Phase 3)*, `new` *(Phase 4)*, `export-skills` *(Phase 7)*.
 
 ## 1.6 End-to-end workflow

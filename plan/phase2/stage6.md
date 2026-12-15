@@ -47,16 +47,23 @@ validate).
     `out_dir` writes the same file.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Contracts and CHANGELOG updated; `npm run schemas:check` exits 0
-  - [ ] FOLLOW-UPS item "build the report's Rules to confirm section and --broker-checklist from the data
+  - [x] Test passes (pass signal observed)
+  - [x] Contracts and CHANGELOG updated; `npm run schemas:check` exits 0
+  - [x] FOLLOW-UPS item "build the report's Rules to confirm section and --broker-checklist from the data
         for the site's state" marked done (step 6.1)
-  - [ ] No regressions: regression gate passes; Phase 1 goldens updated only for the header, with the
+  - [x] No regressions: regression gate passes; Phase 1 goldens updated only for the header, with the
         diff in the evidence
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/broker-checklist.test.js packages/cli/test/check-report-schema.test.js packages/mcp/test/tools.test.js`: exit 0, `# tests 23 # pass 23 # fail 0`.
+    TX (harbor-solo-tx, tx-good dist, solo_agent) and CA (cove-team-ca, ca-good dist, team) checklists each list 28 rules, equal to the sets computed in the test from `data/compliance/**` with its own scope filter; no CA-only id in TX; `--broker-checklist` without `--out-dir` / `--site` exits 2; the MCP `check` tool with `broker_checklist` + `out_dir` writes a byte-identical `broker-checklist.md` to the CLI's.
+  - Gate: `npm test` exit 0 (`# tests 729 # pass 728 # fail 0 # skipped 1`); `npm run schemas:check` exit 0 (after `npm run schemas:export`: `report.schema.json` gains optional `disclaimer`); `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`; `npm run test:coverage` exit 0 (all files 99.71 / 94.24 / 98.95; `broker-checklist.js` 100 / 97.14 / 100); `claude plugin validate .` exit 0, `Validation passed`, Provides `mcpServers: website-engine` (icon and README install-line notes are non-gating). No dependency added (no `npm audit` needed).
+  - Files: `packages/cli/src/model/report.js` (`BROKER_REVIEW_LINE`, optional `disclaimer`, `compliance` hint), `reporters/markdown.js` (disclaimer first line), new `reporters/broker-checklist.js`, `checks/runner.js` (`runCheckRun`, `rulesToConfirmFor` from the registry with `appliesTo`, in-scope filter for plugin-listed rules, `reason` on every entry, `listsComplianceRule`), `rules/registry.js` (`needsConfirmation`, `confirmReason`), `api.js` (`check({ brokerChecklist })`, `writeBrokerChecklist`), `commands/check.js` (`--broker-checklist`, requires `--site` and `--out-dir`), `packages/mcp/src/tools/check.js` (`broker_checklist`), `packages/cli/schema/report.schema.json`; tests `packages/cli/test/broker-checklist.test.js` (new, goldens `golden/broker-checklist-harbor-tx.md`, `golden/broker-checklist-cove-team-ca.md`), `check-report-schema.test.js`, `packages/mcp/test/tools.test.js`; docs `docs/contracts/cli.md`, `findings-and-reports.md`, `check-plugins.md`, `mcp.md`, `docs/architecture.md` (§1.5 sentence), `CHANGELOG.md`, `plan/FOLLOW-UPS.md`.
+  - Phase 1 tests updated only for the header: `packages/cli/test/check-out-dir.test.js` (two-h1 without `--site` lists the secondary `FH-SOURCE-OF-INCOME`, so report.md now starts `Compliance checklist for review by your broker of record. Not legal advice.\n\n# re-engine check report`) and `content-validate.test.js` (harbor's compliance warns STAT-STALE / TX-LISTING-STATUS-STALE, same header before the title). Phase 1 goldens `check-full.md` and `validate-pass.md` unchanged (no compliance content). Phase 2 tests updated for `reason` on every entry: `rules-deferred.test.js` and `compliance-links-labels.test.js` now select checklist-only / later-phase entries by reason value instead of by the key's presence (plugin rules give their confidence as reason). No `expect.yaml` changed.
 - **Notes:**
+  - Design choices: the checklist (and the `compliance` disclaimer trigger for rules to confirm) is limited to compliance-domain rules, so engine confirm rules (`INTAKE-STATE-UNSUPPORTED`, `INTAKE-SEGMENT-UNSUPPORTED`) are not on it; the md header is the report's first line (then a blank line and the title) so the report "starts with the header line"; `report.schema.json` keeps `reason` optional (`report_version: 1`) although every entry now has one. Without `--site` and in validate commands, `rules_to_confirm` stays plugin-based but is now filtered to the run's scope.
+  - First run of the new test failed once on my own escaping of the "Why listed" text (engine text, now unescaped); fixed before the final runs.
 
 ## Step 6.2: Release staleness scoped to the site's rules
 - **Goal:** `check --release` blocks with `RELEASE-DATA-STALE` only when compliance data that applies to

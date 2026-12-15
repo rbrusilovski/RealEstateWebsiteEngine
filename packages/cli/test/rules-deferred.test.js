@@ -94,8 +94,10 @@ test('data validate: checklist-only and later-phase rules pass; check --site lis
     const repoChecklist = ['CAN-SPAM-POSTAL-ADDRESS', 'CONSENT-10DLC-WORDING', 'EHO-WEBSITE-MANDATE', 'FHA-AD-TARGETING', 'MLS-LAST-UPDATED', 'MLS-NAR-2026-CHANGES', 'TCPA-WRITTEN-CONSENT', 'TX-PROTECTED-CLASSES'];
     const repoListed = [...repoDeferred.map((id) => [id, id === 'NAR-12-11' ? 'checked from Phase 6' : 'checked from Phase 3']), ...repoChecklist.map((id) => [id, 'checklist-only'])]
       .sort((x, y) => x[0].localeCompare(y[0]));
-    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoListed);
-    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id) && !repoChecklist.includes(e.id)).every((e) => !('reason' in e)), 'plugin rules carry no reason');
+    // Step 6.1: every entry carries a reason; plugin rules give their confidence (unverified or secondary).
+    const unevaluated = (e) => e.reason === 'checklist-only' || e.reason.startsWith('checked from');
+    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && unevaluated(e)).map((e) => [e.id, e.reason]), repoListed);
+    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id) && !repoChecklist.includes(e.id)).every((e) => e.reason === e.confidence), 'plugin rules give their confidence as reason');
 
     // Markdown shows the reason.
     const md = (await check(root, HARBOR, { format: 'md' })).stdout;

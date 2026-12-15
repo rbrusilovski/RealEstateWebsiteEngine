@@ -54,7 +54,7 @@ absolute; a relative path is a tool error.
 | `intake_validate` | `intake validate` | `file: string` (required) | `intake-validate` |
 | `brief_validate` | `brief validate` | `file: string` (required) | `brief-validate` |
 | `content_validate` | `content validate` | `site_dir: string` (required) | `content-validate` |
-| `check` | `check` | `dist: string` (required), `site?: string`, `only?: string[]`, `release?: boolean`, `browser?: boolean` (default `true`; `false` is `--no-browser`), `out_dir?: string` | `check` |
+| `check` | `check` | `dist: string` (required), `site?: string`, `only?: string[]`, `release?: boolean`, `browser?: boolean` (default `true`; `false` is `--no-browser`), `out_dir?: string`, `broker_checklist?: boolean` (requires `site` and `out_dir`) | `check` |
 
 All tools except `check` are annotated `readOnlyHint: true`. The engine root and the clock come from the
 server's environment (`RE_ENGINE_ROOT`, `RE_ENGINE_NOW`), as for the CLI.
@@ -77,7 +77,10 @@ server's environment (`RE_ENGINE_ROOT`, `RE_ENGINE_NOW`), as for the CLI.
 Tools write no files unless the caller names a directory. Only `check` writes, and only when given
 `out_dir`: it writes `report.md` and `report.json` there (created if missing), exactly as
 `re-engine check --out-dir` does (`writeReportFiles`), and adds a second text content item
-`Wrote <path> and <path>.`. Later tools follow the same rule: every write goes into a directory the
+`Wrote <path> and <path>.`. With `broker_checklist: true` (Phase 2 Step 6.1; requires `site` and
+`out_dir`, otherwise a tool error) it also writes `broker-checklist.md` there (`writeBrokerChecklist`, the
+same file as `re-engine check --broker-checklist`), and the text item reads
+`Wrote <path>, <path> and <path>.`. Later tools follow the same rule: every write goes into a directory the
 caller passes as an absolute path.
 
 ## CLI-only commands

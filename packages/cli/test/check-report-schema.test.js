@@ -20,7 +20,13 @@ test('JSON reports from pass, fail, error, suppressed and acknowledged runs vali
     reports.push([args.join(' '), JSON.parse(r.stdout)]);
     return JSON.parse(r.stdout);
   };
-  assert.equal((await json(['check', 'test/fixtures/html/minimal', '--site', 'test/fixtures/clients/harbor-solo-tx'])).result.status, 'pass');
+  const harbor = await json(['check', 'test/fixtures/html/minimal', '--site', 'test/fixtures/clients/harbor-solo-tx']);
+  assert.equal(harbor.result.status, 'pass');
+  // Phase 2 Step 6.1: a compliance report carries the broker-review line and every rule to confirm a reason.
+  assert.equal(harbor.disclaimer, 'Compliance checklist for review by your broker of record. Not legal advice.');
+  assert.ok(harbor.rules_to_confirm.length > 0 && harbor.rules_to_confirm.every((e) => typeof e.reason === 'string'));
+  assert.equal(schema.properties.disclaimer.const, harbor.disclaimer);
+  assert.ok(!schema.required.includes('disclaimer'), 'disclaimer is optional (report_version 1)');
   assert.equal((await json(['check', 'test/fixtures/html/core/two-h1'])).result.status, 'fail');
 
   const site = copyFixture(fixture('clients/harbor-solo-tx'));

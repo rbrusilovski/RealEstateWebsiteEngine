@@ -113,6 +113,18 @@
   and 2025 statistic are stale at the pinned test clock: harbor now gives those two warns (exit 0), recorded in the
   `warn` lists of `tx-good`, `altered-tx-no-original` and `sold-without-role`.
 
+- Broker review (Step 6.1): every report with a compliance finding or a compliance rule to confirm carries
+  the optional JSON key `disclaimer` ("Compliance checklist for review by your broker of record. Not legal
+  advice.") and starts its Markdown with that line (`report_version` stays 1; `report.schema.json`
+  regenerated). In `check --site`, "Rules to confirm" comes from the rule data for the site's license states
+  and segment (every unverified, secondary, checklist-only and later-phase rule, whether or not its plugin
+  ran); elsewhere it keeps the in-scope rules of the plugins that ran. Every entry now carries `reason`
+  (`unverified`, `secondary`, `checklist-only` or `checked from Phase N`). New `check --broker-checklist`
+  (requires `--site` and `--out-dir`) writes `<out-dir>/broker-checklist.md`: the site, states, segment and
+  data versions, every applicable compliance rule of severity `confirm` and every rule to confirm with its
+  sources, verify note, findings and `site.yaml` acknowledgments, and a broker sign-off block. API:
+  `check({ brokerChecklist })` and `writeBrokerChecklist`; MCP `check` tool: `broker_checklist`.
+
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
 - Repo scaffold: npm workspaces, pinned dependencies (`DEPENDENCIES.md`), plugin manifest, node:test

@@ -13,7 +13,7 @@ import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
-import { appliesTo, producerProblem, staleDeferredMessage, unevaluatedReason } from '../rules/registry.js';
+import { appliesTo, producerProblem, staleDeferredMessage, needsConfirmation, confirmReason } from '../rules/registry.js';
 import { getBrowser as defaultGetBrowser } from './browser-provider.js';
 import { defaultPlugins } from './index.js';
 
@@ -148,9 +148,10 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
     }
     entry.findings = own.length;
     for (const f of own) findings.push(f);
+    // Step 6.1: only rules that apply to the run's scope (an empty scope keeps every rule).
     for (const id of plugin.rules) {
       const r = rules.get(id);
-      if (r.confidence === 'unverified' || r.confidence === 'secondary') rulesToConfirm.set(id, confirmEntry(r));
+      if (needsConfirmation(r) && inScope(id)) rulesToConfirm.set(id, confirmEntry(r));
     }
   }
   return { findings, checks, errors, rulesToConfirm: sortById([...rulesToConfirm.values()]) };
@@ -159,32 +160,33 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
 const sortById = (list) => list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 
 /**
- * One `rules_to_confirm` entry; `reason` (Step 2.4) only for rules no plugin evaluates.
+ * One `rules_to_confirm` entry, with its `reason` (Step 6.1: on every entry).
  * @param {any} r effective rule
- * @param {string|null} [reason]
  */
-export function confirmEntry(r, reason = null) {
+export function confirmEntry(r) {
   return {
     id: r.id, description: r.description, confidence: r.confidence, verify_note: r.verify_note ?? null,
     sources: (r.sources ?? []).map((s) => ({ title: s.title, ...(s.url ? { url: s.url } : {}), ...(s.ref ? { ref: s.ref } : {}), evidence_label: s.evidence_label })),
-    ...(reason ? { reason } : {}),
+    reason: confirmReason(r),
   };
 }
 
 /**
- * Rules no Phase 2 check evaluates (Step 2.4) that apply to the run's scope: checklist-only rules
- * (`engine.checklist`, reason `checklist-only`) and later-phase rules (`deferred`, reason
- * `checked from Phase N`), whatever their confidence, so neither kind is silently unchecked.
+ * "Rules to confirm" of a `check --site` run (Step 6.1, from the data, not from which plugins ran): every
+ * rule of the registry that applies to the site's scope (`appliesTo`: license states, segment) and is
+ * unverified, secondary, checklist-only or later-phase (Step 2.4), sorted by id.
  * @param {any} rules rule registry
  * @param {{ segment?: string, states?: string[] }} scope
  */
-export function unevaluatedRulesToConfirm(rules, scope) {
+export function rulesToConfirmFor(rules, scope) {
   const out = [];
-  for (const r of rules.all()) {
-    const reason = unevaluatedReason(r);
-    if (reason && appliesTo(r, scope)) out.push(confirmEntry(r, reason));
-  }
+  for (const r of rules.all()) if (needsConfirmation(r) && appliesTo(r, scope)) out.push(confirmEntry(r));
   return sortById(out);
+}
+
+/** Step 6.1: whether any listed rule to confirm is a compliance-domain rule (the report then carries the broker-review line). */
+export function listsComplianceRule(entries, rules) {
+  return (entries ?? []).some((e) => rules?.get(e.id)?.domain === 'compliance');
 }
 
 /**
@@ -224,7 +226,16 @@ export function prepareEngine({ engineRoot, now, plugins = defaultPlugins }) {
  *   browser?: boolean }} opts
  * @param {{ plugins?: any[], getBrowser?: Function }} [deps]
  */
-export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } = {}) {
+export async function runChecks(opts, deps = {}) {
+  return (await runCheckRun(opts, deps)).report;
+}
+
+/**
+ * The `check` run with what a broker checklist needs (Step 6.1): the report, the rule registry, the loaded
+ * site model (null without a site) and the run's scope.
+ * @returns {Promise<{ report: any, rules: any, site: any, scope: Readonly<{ segment?: string, states?: string[] }> }>}
+ */
+export async function runCheckRun(opts, { plugins = defaultPlugins, getBrowser } = {}) {
   const { engineRoot, now, release = false, only = [], browser = true } = opts;
   const { data, rules, registry, engine } = prepareEngine({ engineRoot, now, plugins });
 
@@ -258,10 +269,11 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   });
   for (const f of run.findings) findings.push(f);
 
-  // Step 2.4: with --site, checklist-only and later-phase rules that apply to the site are listed under
-  // "Rules to confirm" although no plugin ran them (without --site, Phase 1 behaviour is unchanged).
-  let rulesToConfirm = run.rulesToConfirm;
-  if (site) rulesToConfirm = sortById([...rulesToConfirm, ...unevaluatedRulesToConfirm(rules, runScope({ site }))]);
+  // Step 6.1: with --site, "Rules to confirm" comes from the data: every unverified, secondary,
+  // checklist-only and later-phase rule that applies to the site's states and segment, whether or not its
+  // plugin ran (without --site, the in-scope rules of the plugins that ran, as in Phase 1).
+  const scope = runScope({ site });
+  const rulesToConfirm = site ? rulesToConfirmFor(rules, scope) : run.rulesToConfirm;
 
   if (site) {
     // J1-10: final ids (sort + duplicate suffixes) before matching, so `RULE#h-2` can be targeted and
@@ -275,7 +287,7 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
     for (const f of applySuppressions(final, supp, { rules, brief: site.briefDoc?.raw ?? null, now, makeSiteFinding })) findings.push(f);
   }
 
-  return buildReport({
+  const report = buildReport({
     kind: 'check',
     now,
     inputs: { dist: path.resolve(opts.dist), site: opts.site ? path.resolve(opts.site) : null, files: [] },
@@ -286,7 +298,9 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
     dataVersions: data.versions,
     errors: run.errors,
     rules,
+    compliance: listsComplianceRule(rulesToConfirm, rules),
   });
+  return { report, rules, site, scope };
 }
 
 /**

@@ -94,16 +94,23 @@ file).
 ## Report JSON (`report_version: 1`)
 
 Top-level keys: `report_version`, `kind` (`check`, `data-validate`, `data-stale`, `intake-validate`,
-`brief-validate`, `content-validate`), `tool { name, version }`, `generated_at`, `inputs { dist, site,
+`brief-validate`, `content-validate`), `tool { name, version }`, `disclaimer?` (Phase 2 Step 6.1: the
+string "Compliance checklist for review by your broker of record. Not legal advice.", present only when the
+report has a finding of category `compliance`, whatever its status, or lists a compliance-domain rule to
+confirm), `generated_at`, `inputs { dist, site,
 files }` (absolute paths), `options { release, only, browser, days }`, `result { status: pass|fail|error,
 exit_code }`, `summary` (open findings per severity plus `suppressed` and `acknowledged` totals, counted
 over every finding of the run, including findings the report caps left out of `findings[]`),
 `checks[]` (`{ id, title, status: ran|skipped|crashed, reason, findings, duration_ms }`), `findings[]`,
-`rules_to_confirm[]` (`{ id, description, confidence, verify_note, sources[], reason? }`: rules of plugins
-that ran whose confidence is `unverified` or `secondary`, and, in `check --site`, every checklist-only or
-later-phase rule that applies to the site, whatever its confidence, with the optional `reason`
-`checklist-only` or `checked from Phase N`; sorted by `id`; the Markdown line shows the reason after the
-confidence),
+`rules_to_confirm[]` (`{ id, description, confidence, verify_note, sources[], reason? }`; sorted by `id`).
+In `check --site` (Phase 2 Step 6.1) it is computed from the rule data, not from which plugins ran: every
+rule that applies to the site's license states and segment (`appliesTo`) and is `unverified` or
+`secondary`, or checklist-only or later-phase whatever its confidence. In `check` without `--site` and in
+the validate commands it lists the `unverified`/`secondary` rules of the plugins that ran that apply to the
+run's scope (with no site or intake, every rule is in scope). Since Step 6.1 every entry carries `reason`:
+`checklist-only` or `checked from Phase N` for a rule no plugin evaluates, else its confidence
+(`unverified`, `secondary`); the key stays optional in the schema (`report_version: 1`). The Markdown line
+shows the reason after the confidence,
 `data_versions` (`meta.id` -> `version`), `errors[]` (`{ code, message }`, causes of exit 2).
 
 `report_version` policy: new optional keys and new `kind` values keep `report_version: 1`; removing or
@@ -124,9 +131,10 @@ Result: FAIL (exit 1) — 1 blocker, 0 unacknowledged confirm, 0 warn, 0 info, 0
 Empty sections are omitted. Every input-derived string (messages, excerpts, values, location file, page,
 field and selector) has newlines collapsed, the Markdown characters `\ [ ] ( ) ! * _ # ~` backslash-escaped
 (J1-22) and `& < > \` |` written as HTML entities, so input can never form a link, image or emphasis; paths are
-printed as given on the command line, never absolute (C20). `headerLines` lets Phase 2 add the
-"Compliance checklist for review by your broker of record. Not legal advice." line. Validate commands
-use the same reporter with their kind in the title.
+printed as given on the command line, never absolute (C20). A report with `disclaimer` (Phase 2 Step 6.1)
+starts with that line, then a blank line, then the title. Validate commands use the same reporter with
+their kind in the title. `check --broker-checklist` also writes `broker-checklist.md`
+(`packages/cli/src/reporters/broker-checklist.js`; contents in `docs/contracts/cli.md`).
 
 stdout carries the report in `--format md` (default) or `json`. `--out-dir DIR` (created if missing)
 also writes `report.md` and `report.json`. Usage errors go to stderr only, with no report.

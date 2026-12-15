@@ -44,7 +44,8 @@ async function variant(edit) {
 test('harbor validates clean (exit 0)', async () => {
   const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx'], { env: ENV, cwd: REPO_ROOT });
   assert.equal(r.exitCode, 0, r.stdout);
-  assert.match(r.stdout, /^# re-engine content validate report\nTarget: test\/fixtures\/clients\/harbor-solo-tx ·/);
+  // Phase 2 Step 6.1: harbor's compliance warns (below) put the broker-review line first.
+  assert.match(r.stdout, /^Compliance checklist for review by your broker of record\. Not legal advice\.\n\n# re-engine content validate report\nTarget: test\/fixtures\/clients\/harbor-solo-tx ·/);
   const j = await run('test/fixtures/clients/harbor-solo-tx');
   // Phase 2 Step 5.4: at the pinned clock harbor's active listing (status_date 2026-11-20) and statistic (as_of
   // 2026-01-05) are stale: two warns, still exit 0. With both dated today the site has no finding at all.

@@ -45,6 +45,24 @@ export function unevaluatedReason(rule) {
   return null;
 }
 
+/**
+ * Whether a rule is listed under "Rules to confirm" (Step 6.1): its confidence is `unverified` or
+ * `secondary`, or no plugin evaluates it (checklist-only or later-phase, Step 2.4), whatever its confidence.
+ * @param {{ confidence?: string, check: string, deferred?: { phase: number } }} rule
+ */
+export function needsConfirmation(rule) {
+  return rule.confidence === 'unverified' || rule.confidence === 'secondary' || unevaluatedReason(rule) !== null;
+}
+
+/**
+ * Why a rule is listed under "Rules to confirm" (Step 6.1): `checklist-only` or `checked from Phase N`
+ * (Step 2.4), else its confidence (`unverified`, `secondary`).
+ * @param {{ confidence?: string, check: string, deferred?: { phase: number } }} rule
+ */
+export function confirmReason(rule) {
+  return unevaluatedReason(rule) ?? rule.confidence;
+}
+
 const INHERITED = ['confidence', 'sources', 'last_verified', 'verify_note'];
 
 /** Effective rule: own provenance fields, else the meta's (never for compliance). */

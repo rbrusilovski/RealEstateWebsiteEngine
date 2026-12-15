@@ -58,7 +58,9 @@ function findingLines(f) {
  * @param {{ display?: { target?: string, site?: string|null }, headerLines?: string[] }} [opts]
  */
 export function renderMarkdown(report, { display = {}, headerLines = [] } = {}) {
-  const out = [`# ${TITLES[report.kind] ?? 're-engine report'}`];
+  // Step 6.1: a compliance report starts with the broker-review line.
+  const out = report.disclaimer ? [escapeText(report.disclaimer), ''] : [];
+  out.push(`# ${TITLES[report.kind] ?? 're-engine report'}`);
   for (const h of headerLines) out.push(escapeText(h));
   const target = display.target ?? report.inputs.files.join(', ');
   const parts = [`Target: ${target ? escapeText(target) : '(none)'}`];

@@ -315,7 +315,8 @@ test('NY license types: prohibited labels flag, plain "broker" only for an assoc
 test('scope: NY checklist and placement rules are listed for NY sites only; a TX site gets no NY finding; skipped without --site', async () => {
   const listed = async (site) => {
     const out = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
-    return JSON.parse(out.stdout).rules_to_confirm.filter((e) => 'reason' in e).map((e) => [e.id, e.reason]);
+    // Step 6.1: every entry carries a reason; checklist-only and later-phase rules are the ones no plugin evaluates.
+    return JSON.parse(out.stdout).rules_to_confirm.filter((e) => e.reason === 'checklist-only' || e.reason.startsWith('checked from')).map((e) => [e.id, e.reason]);
   };
   const ny = await listed(NY);
   for (const e of [['NY-HOUSING-NOTICE-PLACEMENT', 'checked from Phase 3'], ['NY-LICENSE-TYPE-WORDING', 'checklist-only'], ['NY-REASONABLE-ACCOMMODATION-LINK', 'checklist-only'], ['NY-SOP-POSTING', 'checklist-only']]) {

@@ -14,7 +14,8 @@ test('--out-dir writes report.md and report.json; JSON equals stdout JSON; Markd
     assert.equal(r.exitCode, 1);
     assert.equal(fs.readFileSync(path.join(dir, 'report.json'), 'utf8'), r.stdout);
     const md = fs.readFileSync(path.join(dir, 'report.md'), 'utf8');
-    assert.match(md, /^# re-engine check report\nTarget: test\/fixtures\/html\/core\/two-h1 · Site: none · Mode: draft/);
+    // Phase 2 Step 6.1: the run lists compliance rules to confirm, so the report starts with the broker-review line.
+    assert.match(md, /^Compliance checklist for review by your broker of record\. Not legal advice\.\n\n# re-engine check report\nTarget: test\/fixtures\/html\/core\/two-h1 · Site: none · Mode: draft/);
     assert.ok(!md.includes(REPO_ROOT), 'no absolute paths in Markdown (C20)');
     assert.equal(JSON.parse(r.stdout).inputs.dist, path.join(REPO_ROOT, 'test/fixtures/html/core/two-h1'));
   } finally { fs.rmSync(out, { recursive: true, force: true }); }

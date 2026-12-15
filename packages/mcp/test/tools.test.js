@@ -156,6 +156,40 @@ test('stdio: check writes no file without out_dir, and report.md and report.json
   }
 });
 
+test('stdio: check with broker_checklist and out_dir writes the same broker-checklist.md as the CLI (Step 6.1)', async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-mcp-broker-'));
+  const c = await started();
+  try {
+    const dist = path.join(REPO_ROOT, 'test', 'fixtures', 'html', 'compliance', 'tx-good', 'dist');
+    const mcpDir = path.join(out, 'mcp');
+    const res = await callOver(c, 'check', { dist, site: HARBOR, out_dir: mcpDir, broker_checklist: true });
+    assert.equal(res.isError, undefined, res.content?.[0]?.text);
+    assert.deepEqual(fs.readdirSync(mcpDir).sort(), ['broker-checklist.md', 'report.json', 'report.md']);
+    assert.match(res.content[1].text, /^Wrote .*report\.md, .*report\.json and .*broker-checklist\.md\.$/);
+    assert.equal(res.structuredContent.disclaimer, 'Compliance checklist for review by your broker of record. Not legal advice.');
+
+    const cliDir = path.join(out, 'cli');
+    const run = runCli(['check', 'test/fixtures/html/compliance/tx-good/dist', '--site', 'test/fixtures/clients/harbor-solo-tx', '--out-dir', cliDir, '--broker-checklist']);
+    assert.equal(run.code, 0, run.stderr);
+    const mcpText = fs.readFileSync(path.join(mcpDir, 'broker-checklist.md'), 'utf8');
+    assert.ok(mcpText.startsWith('# Broker checklist\n'));
+    assert.equal(mcpText, fs.readFileSync(path.join(cliDir, 'broker-checklist.md'), 'utf8'));
+
+    for (const [args, re] of [
+      [{ dist, out_dir: mcpDir, broker_checklist: true }, /broker_checklist requires site/],
+      [{ dist, site: HARBOR, broker_checklist: true }, /broker_checklist requires out_dir/],
+      [{ dist, site: HARBOR, out_dir: mcpDir, broker_checklist: 'yes' }, /broker_checklist must be true or false/],
+    ]) {
+      const bad = await callOver(c, 'check', args);
+      assert.equal(bad.isError, true);
+      assert.match(bad.content[0].text, re);
+    }
+  } finally {
+    await c.close();
+    fs.rmSync(out, { recursive: true, force: true });
+  }
+});
+
 test('stdio R3: with no node_modules the tools are listed and a call asks for npm ci', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-mcp-r3-tools-'));
   try {

@@ -91,8 +91,10 @@ getBrowser })` accept injected plugins and browser providers for tests.
    otherwise run. A thrown error or a report of an undeclared rule → status `crashed`, `CHECK-CRASHED`
    (blocker) and an `errors[]` entry (exit 2).
 6. Apply acknowledgments, then suppressions (`docs/contracts/suppressions-and-acks.md`).
-7. Build the report; `rules_to_confirm` lists the `unverified`/`secondary` rules of plugins that ran
-   and, with `--site`, the checklist-only and later-phase rules that apply to the site (with a `reason`).
+7. Build the report; with `--site`, `rules_to_confirm` comes from the rule data (Phase 2 Step 6.1): every
+   `unverified`/`secondary`, checklist-only and later-phase rule that applies to the site, whether or not
+   its plugin ran; without `--site`, the in-scope `unverified`/`secondary` rules of plugins that ran. Each
+   entry has a `reason` (`checklist-only`, `checked from Phase N`, `unverified`, `secondary`).
 
 ## Plugins in validate commands (C12)
 

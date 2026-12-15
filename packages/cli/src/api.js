@@ -1,7 +1,8 @@
 // Programmatic API (Phase 2 A8): one function per report-producing command, returning the report object
 // and exit code. The CLI commands (`src/commands/*.js`) parse argv, call these and render; the MCP server
 // (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints, and only
-// `writeReportFiles` writes files, into the directory its caller names (roadmap §1.8 write rule).
+// `writeReportFiles` and `writeBrokerChecklist` write files, into the directory their caller names
+// (roadmap §1.8 write rule).
 import fs from 'node:fs';
 import path from 'node:path';
 import { engineRoot as findEngineRoot, toPosixRel } from './util/paths.js';
@@ -16,9 +17,10 @@ import { findingSink, loadSite, loadSiteDoc, reportIssues } from './site/load-si
 import { documentTodos } from './site/todo.js';
 import { docsNamingMlsProfile, reportUnknownMlsProfiles } from './site/mls-profile.js';
 import { toPointer } from './util/pointer.js';
-import { runChecks, runValidatePlugins } from './checks/runner.js';
+import { runCheckRun, runValidatePlugins, listsComplianceRule } from './checks/runner.js';
 import { defaultPlugins } from './checks/index.js';
 import { emitReport } from './reporters/emit.js';
+import { renderBrokerChecklist, BROKER_CHECKLIST_FILE } from './reporters/broker-checklist.js';
 
 export { UsageError, EngineError } from './util/errors.js';
 export { DEFAULT_STALE_DAYS } from './data/stale.js';
@@ -204,6 +206,7 @@ function validateReport({ kind, now, rules, abs, findings, plugins }) {
   return result(buildReport({
     kind, now, inputs: { files: [abs] }, options: {}, findings,
     checks: plugins?.checks, errors: plugins?.errors, rulesToConfirm: plugins?.rulesToConfirm, rules,
+    compliance: listsComplianceRule(plugins?.rulesToConfirm, plugins?.rules),
   }));
 }
 
@@ -304,14 +307,19 @@ export async function contentValidate(opts = {}) {
 
 /**
  * `re-engine check`: run the check plugins over a built site, optionally with its site directory.
+ * With `brokerChecklist` (requires `site`; Step 6.1, A9) the result also carries `brokerChecklist`, the
+ * Markdown of `broker-checklist.md`, which `writeBrokerChecklist` writes.
  * @param {CommonOptions & { dist: string, site?: string|null, only?: string[], release?: boolean,
- *   browser?: boolean, labels?: { dist?: string, site?: string } }} opts `labels` name the paths in errors
- * @returns {Promise<ApiResult>}
+ *   browser?: boolean, brokerChecklist?: boolean, labels?: { dist?: string, site?: string } }} opts
+ *   `labels` name the paths in errors
+ * @returns {Promise<ApiResult & { brokerChecklist?: string }>}
  */
 export async function check(opts = {}) {
-  const { release = false, browser = true } = opts;
+  const { release = false, browser = true, brokerChecklist = false } = opts;
   const only = opts.only ?? [];
   if (!Array.isArray(only)) throw new UsageError('only must be an array of plugin ids or tags');
+  if (typeof brokerChecklist !== 'boolean') throw new UsageError('brokerChecklist must be true or false');
+  if (brokerChecklist && !opts.site) throw new UsageError('--broker-checklist requires --site');
   if (release && !opts.site) throw new UsageError('--release requires --site');
   // J1-1: a release run is the full gate; selecting plugins would skip release gates silently.
   if (release && only.length > 0) throw new UsageError('--release and --only cannot be combined: a release check runs every check plugin');
@@ -323,10 +331,12 @@ export async function check(opts = {}) {
     throw new EngineError(`site directory not found: ${labels.site ?? site}`);
   }
   const now = resolveNow(opts);
-  const report = await runChecks({
+  const run = await runCheckRun({
     engineRoot: resolveRoot(opts), now, dist, site, only, release, browser,
   }, { plugins: opts.plugins ?? defaultPlugins, getBrowser: opts.getBrowser });
-  return result(report);
+  const res = result(run.report);
+  if (brokerChecklist) res.brokerChecklist = renderBrokerChecklist(run);
+  return res;
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -344,4 +354,29 @@ export function writeReportFiles(report, outDir, { display } = {}) {
   requireAbsolute(outDir, 'outDir');
   emitReport(report, { format: 'json', outDir, cwd: outDir, display });
   return [path.join(outDir, 'report.md'), path.join(outDir, 'report.json')];
+}
+
+/**
+ * Write a broker checklist (`check` with `brokerChecklist`) as `broker-checklist.md` into `outDir`
+ * (created if missing), exactly as the CLI's `--broker-checklist` does (Step 6.1, A9). A directory or
+ * file that cannot be written is an EngineError (exit 2).
+ * @param {string} text the `brokerChecklist` of a `check` result
+ * @param {string} outDir absolute directory
+ * @returns {string} the absolute path written
+ */
+export function writeBrokerChecklist(text, outDir) {
+  requireAbsolute(outDir, 'outDir');
+  if (typeof text !== 'string') throw new UsageError('the broker checklist text must be a string (check with brokerChecklist: true)');
+  try {
+    fs.mkdirSync(outDir, { recursive: true });
+  } catch (e) {
+    throw new EngineError(`--out-dir ${outDir}: cannot create the directory ${outDir} (${e?.code ?? e?.message})`);
+  }
+  const file = path.join(outDir, BROKER_CHECKLIST_FILE);
+  try {
+    fs.writeFileSync(file, text);
+  } catch (e) {
+    throw new EngineError(`--out-dir ${outDir}: cannot write ${file} (${e?.code ?? e?.message})`);
+  }
+  return file;
 }
