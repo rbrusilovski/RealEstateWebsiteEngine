@@ -110,3 +110,11 @@ test('J1-7: readBytes() refuses a file that became a symbolic link after loading
     assert.throws(() => f.readBytes(), /not a regular file/);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('J1-16: an <h1> inside <template> content is not document structure (html/core/h1-in-template -> exit 0)', async () => {
+  const r = await check('test/fixtures/html/core/h1-in-template');
+  assert.equal(r.exitCode, 0, r.stdout);
+  assert.deepEqual(r.report.findings, []);
+  const all = await main(['check', 'test/fixtures/html/core/h1-in-template'], { env: ENV, cwd: REPO_ROOT });
+  assert.equal(all.exitCode, 0, all.stdout);
+});

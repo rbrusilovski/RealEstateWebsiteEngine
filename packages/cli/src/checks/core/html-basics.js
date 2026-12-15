@@ -1,10 +1,10 @@
 // core.html-basics (plan 6.7): HTML-PARSE, HTML-PARSE-ERROR, HTML-LANG, HTML-ONE-H1.
 
-/** Depth-first element walk over a parse5 tree. */
+/** Depth-first element walk over a parse5 tree (document structure only: no <template> content). */
 function* elements(node) {
   for (const child of node.childNodes ?? []) {
     if (child.tagName) yield child;
-    if (child.content) yield* elements(child.content); // <template>
+    // J1-16: <template> content (child.content) is inert, not document structure; it is not walked.
     yield* elements(child);
   }
 }
