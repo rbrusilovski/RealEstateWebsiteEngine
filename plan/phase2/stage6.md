@@ -12,6 +12,25 @@ and both end `ALL PASS`; `phase-2.sh` maps one or more checks to every roadmap P
 broker checklist, MCP stdio test, team-name tool parity, check-tool parity, registry cross-check, plugin
 validate).
 **Testing layer:** AUTONOMOUS
+**Validation evidence (2026-12-15, after Step 6.6, commit 5b9116f):** PASS.
+- Clean working tree on `phase-2` (`git status --porcelain` empty before and after). `npm run acceptance` exit 0:
+  `phase-1.sh` (reinstalls with `npm ci`, then A1-A10) 36 `PASS`, 0 `FAIL`, `ALL PASS` (`# tests 766 # pass 765
+  # fail 0`; coverage all files 99.72 / 94.09 / 98.98); `phase-2.sh` 46 `PASS`, 0 `FAIL`, `ALL PASS`. Output holds
+  `ALL PASS` twice and no `FAIL`.
+- `phase-2.sh` maps checks to every criterion the Validation names: data validate (B1), provenance and completeness
+  (B2, `# tests 11 # pass 11`), goldens (B3: 24 fixture lines with exit code and exact rule ids, plus `B3:goldens`),
+  team-name table (B4), fair-housing guards (B5, `B5:guards`), OR intake (B6a exit 1, B6b exit 0 with the
+  `STATE-MANUAL-REVIEW` warn), altered CA/TX (B7a exit 1 `CA-ALTERED-IMAGE` blocker, B7b exit 0, B7c `ALTERED-IMAGE`
+  warn), broker checklist (B8: 28 rules listed, all 20 TX/federal confirm and unverified ids computed from
+  `data/compliance/**`, no other state's id), MCP stdio test (B9, `# tests 46 # pass 46`), team-name tool parity
+  (B10, 7 of 7 rows), check-tool parity (B11, tx-good and ca-good), registry cross-check (B12), plugin validate
+  (B13), plus `schemas:check` (B14) and `test:coverage` (B15, `# tests 766 # pass 765 # fail 0`, all files 99.72 /
+  94.07 / 98.98). `test/repo/acceptance-script.test.js` checks that each of the 16 roadmap criterion phrases sits in
+  a comment beside its B-check.
+- `claude plugin validate .` exit 0: `√ Validation passed`, Provides `mcpServers: website-engine stdio node
+  ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]`. Its plugin-directory notes do not change the verdict:
+  LICENSE missing (`LICENSE_MISSING`, open question D-007 in `plan/FOLLOW-UPS.md`), no icon, no marketplace install
+  line in the README, hosts not declared under `network.hosts`.
 **Depends on:** Stage 1 (MCP server and tools), Stage 4 and Stage 5 (all compliance rules and checks).
 
 ## Step 6.1: Report header, Rules to confirm from data, `--broker-checklist`
