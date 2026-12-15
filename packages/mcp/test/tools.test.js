@@ -20,7 +20,9 @@ const HARBOR = fixture('clients', 'harbor-solo-tx');
 const MINIMAL = fixture('html', 'minimal');
 const DATA = path.join(REPO_ROOT, 'data');
 const ENV = { RE_ENGINE_NOW: DEFAULT_NOW };
-const NAMES = ['data_validate', 'data_stale', 'intake_validate', 'brief_validate', 'content_validate', 'check'];
+const COMMAND_NAMES = ['data_validate', 'data_stale', 'intake_validate', 'brief_validate', 'content_validate', 'check'];
+const LOOKUP_NAMES = ['compliance_requirements', 'team_name_check', 'fair_housing_lint', 'rule_info']; // Step 6.5
+const NAMES = [...COMMAND_NAMES, ...LOOKUP_NAMES];
 const INIT = { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'tools-test', version: '0.0.0' } };
 
 /** Each tool on the harbor fixture, the CLI command line that mirrors it and the report kind. */
@@ -52,7 +54,7 @@ const callOver = async (c, name, args) => (await c.request('tools/call', { name,
 
 // ---------------------------------------------------------------- spawned server (wire protocol)
 
-test('stdio: tools/list lists the six tools with closed object input schemas and no internals', async () => {
+test('stdio: tools/list lists the ten tools with closed object input schemas and no internals', async () => {
   const c = await started();
   try {
     const { result } = await c.request('tools/list');
@@ -215,11 +217,14 @@ test('stdio R3: with no node_modules the tools are listed and a call asks for np
 
 // ---------------------------------------------------------------- registry and in-process handlers
 
-test('registry: six tools mirror six CLI commands; help is CLI-only with a reason', () => {
+test('registry: six tools mirror six CLI commands, four lookups wrap none; help is CLI-only with a reason', () => {
   assert.deepEqual(TOOLS.map((t) => t.name), NAMES);
   const commands = COMMANDS.map((c) => c.name);
-  for (const t of TOOLS) assert.ok(commands.includes(t.cliCommand), `${t.name}: ${t.cliCommand} is a CLI command`);
-  const mapped = new Set([...TOOLS.map((t) => t.cliCommand), ...CLI_ONLY.map((e) => e.command)]);
+  const commandTools = TOOLS.filter((t) => t.cliCommand !== null);
+  assert.deepEqual(commandTools.map((t) => t.name), COMMAND_NAMES);
+  assert.deepEqual(TOOLS.filter((t) => t.cliCommand === null).map((t) => t.name), LOOKUP_NAMES);
+  for (const t of commandTools) assert.ok(commands.includes(t.cliCommand), `${t.name}: ${t.cliCommand} is a CLI command`);
+  const mapped = new Set([...commandTools.map((t) => t.cliCommand), ...CLI_ONLY.map((e) => e.command)]);
   assert.deepEqual([...mapped].sort(), [...commands].sort());
   assert.deepEqual(CLI_ONLY.map((e) => e.command), ['help']);
   for (const e of CLI_ONLY) assert.ok(e.reason.length >= 20);

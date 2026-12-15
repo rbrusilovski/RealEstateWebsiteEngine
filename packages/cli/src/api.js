@@ -2,7 +2,8 @@
 // and exit code. The CLI commands (`src/commands/*.js`) parse argv, call these and render; the MCP server
 // (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints, and only
 // `writeReportFiles` and `writeBrokerChecklist` write files, into the directory their caller names
-// (roadmap §1.8 write rule).
+// (roadmap §1.8 write rule). The compliance lookups (Step 6.5: `requirementsFor`, `checkTeamName`,
+// `lintFairHousing`, `ruleInfo`) read the engine's own data only and return plain answer objects.
 import fs from 'node:fs';
 import path from 'node:path';
 import { engineRoot as findEngineRoot, toPosixRel } from './util/paths.js';
@@ -21,6 +22,13 @@ import { runCheckRun, runValidatePlugins, listsComplianceRule } from './checks/r
 import { defaultPlugins } from './checks/index.js';
 import { emitReport } from './reporters/emit.js';
 import { renderBrokerChecklist, BROKER_CHECKLIST_FILE } from './reporters/broker-checklist.js';
+import { BROKER_REVIEW_LINE } from './model/report.js';
+import { appliesTo, needsConfirmation, confirmReason } from './rules/registry.js';
+import { checkTeamName as teamNameVerdict } from './checks/compliance/team-name.js';
+import { lintFairHousing as fairHousingFlags } from './checks/compliance/fair-housing.js';
+import { rulePagesInclude, PAGE_KIND_VALUES } from './checks/compliance/markup.js';
+import { stateSupport } from './checks/compliance/state-support.js';
+import { STATE_CODES, SEGMENTS } from '@website-engine/schema';
 
 export { UsageError, EngineError } from './util/errors.js';
 export { DEFAULT_STALE_DAYS } from './data/stale.js';
@@ -379,4 +387,152 @@ export function writeBrokerChecklist(text, outDir) {
     throw new EngineError(`--out-dir ${outDir}: cannot write ${file} (${e?.code ?? e?.message})`);
   }
   return file;
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Compliance lookups (Step 6.5, A8): read-only answers over the same rule registry and the same functions
+// the checks use (`compliance.team-name`, `compliance.fair-housing`). They read only the engine's own data
+// (no input path), write nothing, and every answer starts with the broker-review line.
+
+/**
+ * @typedef {object} RuleSummary
+ * @property {string} id
+ * @property {string|null} title
+ * @property {string} description
+ * @property {string} domain
+ * @property {string} severity
+ * @property {string|null} confidence
+ * @property {Array<object>} sources
+ * @property {boolean} to_confirm listed under "Rules to confirm" (unverified, secondary, checklist-only or later-phase)
+ * @property {string|null} confirm_reason
+ */
+
+/** Engine data for a lookup (any invalid engine data is an EngineError, as for `check`). */
+function lookupData(opts) {
+  const root = resolveRoot(opts);
+  return loadEngineData(root, { now: resolveNow(opts), cwd: resolveCwd(opts) });
+}
+
+/** One rule as a lookup answer shows it: id, what it requires, severity, confidence, sources and notes. */
+function ruleSummary(r) {
+  const confirm = needsConfirmation(r);
+  return {
+    id: r.id,
+    title: r.title ?? null,
+    description: r.description,
+    domain: r.domain,
+    category: r.category,
+    check: r.check,
+    severity: r.severity,
+    confidence: r.confidence ?? null,
+    applies_to: r.applies_to ?? null,
+    sources: r.sources ?? [],
+    last_verified: r.last_verified ?? null,
+    verify_note: r.verify_note ?? null,
+    fix: r.fix ?? null,
+    knowledge: r.knowledge ?? [],
+    file: r.file,
+    to_confirm: confirm,
+    confirm_reason: confirm ? confirmReason(r) : null,
+  };
+}
+
+/** A lookup answer: the broker-review line first, then the answer's own keys and the data versions. */
+const answer = (body, ds) => ({ disclaimer: BROKER_REVIEW_LINE, ...body, data_versions: ds.versions });
+
+const isNonEmptyString = (v) => typeof v === 'string' && v.trim() !== '';
+
+/** A two-letter state code (any case) from the US list, upper-cased. */
+function stateCode(v, what) {
+  if (!isNonEmptyString(v)) throw new UsageError(`${what} must be a two-letter state code`);
+  const code = v.trim().toUpperCase();
+  if (!STATE_CODES.includes(code)) throw new UsageError(`${what} "${v}" is not a US state code`);
+  return code;
+}
+
+/**
+ * Compliance requirements for a site: every compliance rule that applies to the license states and
+ * segment (`appliesTo`, as `check --site` scopes them) and, with `pageKind`, to that kind of page (rules
+ * that name no page kind are site-wide and always included). Rules sorted by id.
+ * @param {CommonOptions & { states: string[], segment?: string, pageKind?: string }} opts
+ */
+export async function requirementsFor(opts = {}) {
+  const { segment, pageKind } = opts;
+  if (!Array.isArray(opts.states) || opts.states.length === 0) throw new UsageError('states must be a non-empty array of two-letter state codes');
+  const states = [...new Set(opts.states.map((s, i) => stateCode(s, `states[${i}]`)))];
+  if (segment !== undefined && segment !== null && !SEGMENTS.includes(segment)) {
+    throw new UsageError(`segment "${segment}" is not one of ${SEGMENTS.join(', ')}`);
+  }
+  if (pageKind !== undefined && pageKind !== null && !PAGE_KIND_VALUES.includes(pageKind)) {
+    throw new UsageError(`pageKind "${pageKind}" is not one of ${PAGE_KIND_VALUES.join(', ')}`);
+  }
+  const ds = lookupData(opts);
+  const scope = { states, ...(segment ? { segment } : {}) };
+  const rules = ds.rules.all()
+    .filter((r) => r.domain === 'compliance' && appliesTo(r, scope) && (!pageKind || rulePagesInclude(r, pageKind)))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const support = stateSupport(ds);
+  const unsupported = states.filter((s) => !support.supported.includes(s));
+  return answer({
+    query: { states, segment: segment ?? null, page_kind: pageKind ?? null },
+    state_support: {
+      supported: states.filter((s) => support.supported.includes(s)),
+      unsupported,
+      warning: unsupported.length > 0 ? support.warning : null,
+    },
+    requirements: rules.map(ruleSummary),
+  }, ds);
+}
+
+/**
+ * Team-name verdict for one state (the `compliance.team-name` check's own function): `ok` true (allowed),
+ * false (`problems` say why) or null (no team-name rule for the state: the broker confirms the name).
+ * @param {CommonOptions & { state: string, name: string, surnames?: string[] }} opts
+ */
+export async function checkTeamName(opts = {}) {
+  const state = stateCode(opts.state, 'state');
+  if (!isNonEmptyString(opts.name)) throw new UsageError('name must be a non-empty team name');
+  const surnames = opts.surnames ?? [];
+  if (!Array.isArray(surnames) || surnames.some((x) => typeof x !== 'string')) throw new UsageError('surnames must be an array of strings');
+  const ds = lookupData(opts);
+  const v = teamNameVerdict({ state, name: opts.name, surnames, rules: ds.rules });
+  const rule = v.rule ? ds.rules.get(v.rule) : null;
+  return answer({
+    ...v,
+    note: rule ? null : `No team-name rule for ${state}: the engine has no supported profile for this state, so the broker of record confirms the team name (manual review).`,
+    rules: rule ? [ruleSummary(rule)] : [],
+  }, ds);
+}
+
+/**
+ * Fair-housing flags in a text (the `compliance.fair-housing` check's own matcher over the term list),
+ * each with its rule, reason and alternatives. The term list is not exhaustive: no flag is not a pass.
+ * @param {CommonOptions & { text: string }} opts
+ */
+export async function lintFairHousing(opts = {}) {
+  if (typeof opts.text !== 'string') throw new UsageError('text must be a string');
+  const ds = lookupData(opts);
+  const flags = fairHousingFlags(opts.text, ds).map((f) => {
+    const r = ds.rules.get(f.rule);
+    return { ...f, severity: r?.severity ?? null, confidence: r?.confidence ?? null };
+  });
+  const ids = [...new Set(flags.map((f) => f.rule))];
+  return answer({
+    flags,
+    note: 'The fair-housing term list is not exhaustive and is not an approved word list: text with no flag can still state a preference, and each flag is for your broker of record to read in context.',
+    rules: ids.map((id) => ds.rules.get(id)).filter(Boolean).map(ruleSummary),
+  }, ds);
+}
+
+/**
+ * One rule's metadata, sources, params and knowledge notes, from the loaded engine data.
+ * @param {CommonOptions & { id: string }} opts
+ */
+export async function ruleInfo(opts = {}) {
+  if (!isNonEmptyString(opts.id)) throw new UsageError('id must be a rule id');
+  const id = opts.id.trim();
+  const ds = lookupData(opts);
+  const r = ds.rules.get(id);
+  if (!r) throw new UsageError(`unknown rule id "${id}"`);
+  return answer({ rule: { ...ruleSummary(r), params: r.params ?? null, deferred: r.deferred ?? null } }, ds);
 }

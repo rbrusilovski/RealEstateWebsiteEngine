@@ -1,11 +1,12 @@
 # Contract: the engine's MCP server
 
 Code: `packages/mcp` (`@website-engine/mcp`): `bin/re-engine-mcp.js`, `src/server.js` (transport and
-dispatcher), `src/tools/` (`index.js` registry, `validate.js`, `check.js`, `cli-only.js`). Design and
+dispatcher), `src/tools/` (`index.js` registry, `validate.js`, `check.js`, `lookup.js`, `cli-only.js`). Design and
 protocol details: `docs/decisions/ADR-0005-mcp-server.md`. Roadmap § 1.8 (decision D-008).
 
 The server gives agents the engine's functions as MCP tools, so one tool call returns the same JSON report
-the `re-engine` CLI prints with `--format json`. Every tool is a thin adapter over the programmatic CLI
+the `re-engine` CLI prints with `--format json`; four lookup tools (Phase 2 Step 6.5, "Lookup tools" below)
+answer compliance questions without a site. Every tool is a thin adapter over the programmatic CLI
 API (`@website-engine/cli/api`, `docs/contracts/cli.md` "Programmatic API"): a handler checks and maps its
 arguments, calls the API and wraps the report. **`packages/mcp` holds no rules**; check plugins, rule data
 and report building live in `packages/cli` and `data/`.
@@ -56,7 +57,9 @@ absolute; a relative path is a tool error.
 | `content_validate` | `content validate` | `site_dir: string` (required) | `content-validate` |
 | `check` | `check` | `dist: string` (required), `site?: string`, `only?: string[]`, `release?: boolean`, `browser?: boolean` (default `true`; `false` is `--no-browser`), `out_dir?: string`, `broker_checklist?: boolean` (requires `site` and `out_dir`) | `check` |
 
-All tools except `check` are annotated `readOnlyHint: true`. The engine root and the clock come from the
+The lookup tools (`compliance_requirements`, `team_name_check`, `fair_housing_lint`, `rule_info`) wrap no
+command (`cliCommand: null`) and are listed under "Lookup tools". All tools except `check` are annotated
+`readOnlyHint: true`. The engine root and the clock come from the
 server's environment (`RE_ENGINE_ROOT`, `RE_ENGINE_NOW`), as for the CLI.
 
 ## Results
@@ -72,9 +75,35 @@ server's environment (`RE_ENGINE_ROOT`, `RE_ENGINE_NOW`), as for the CLI.
 - **JSON-RPC errors** only for protocol problems: `tools/call` without a string `name`, with non-object
   `arguments`, or naming an unknown tool is -32602.
 
+## Lookup tools
+
+Code: `packages/mcp/src/tools/lookup.js` over the `@website-engine/cli/api` lookups
+(`docs/contracts/cli.md` "Programmatic API"). Each handler only checks and maps its arguments and wraps the
+answer; the rule registry (`appliesTo`, `needsConfirmation`), the team-name verdict
+(`compliance/team-name.js`) and the fair-housing matcher (`compliance/fair-housing.js`) are the same code the
+checks run. The lookups take no path: they read only the engine root's `data/` (and the rule's
+`knowledge:` paths as names) and **write nothing**. They are annotated `readOnlyHint: true`,
+`idempotentHint: true`, `openWorldHint: false`.
+
+| Tool | Arguments | Answer (besides `disclaimer` and `data_versions`) | API function |
+|---|---|---|---|
+| `compliance_requirements` | `states: string[]` (required, two-letter codes), `segment?: string`, `page_kind?: string` | `query`, `state_support` (`supported`, `unsupported`, `warning`), `requirements` (compliance rules that apply, sorted by id; a rule naming no page kind applies site-wide and is always listed) | `requirementsFor` |
+| `team_name_check` | `state: string`, `name: string` (required), `surnames?: string[]` | `ok` (`true`, `false`, or `null` when the state has no team-name rule), `rule`, `problems`, `severity`, `fix`, `note`, `rules` | `checkTeamName` |
+| `fair_housing_lint` | `text: string` (required) | `flags` (each: `rule`, `category`, `label`, `reason`, `alternatives`, `term`, `phrase`, `index`, `severity`, `confidence`), `note` (the term list is not exhaustive), `rules` | `lintFairHousing` |
+| `rule_info` | `id: string` (required) | `rule` (the summary below plus `params` and `deferred`) | `ruleInfo` |
+
+Every answer is one object, as JSON text in `content[0]` and as `structuredContent`. Its first key is
+`disclaimer`, the broker-review line "Compliance checklist for review by your broker of record. Not legal
+advice.", and it ends with `data_versions`. Every rule it names is a summary with `id`, `title`,
+`description`, `domain`, `category`, `check`, `severity`, `confidence`, `applies_to`, `sources`,
+`last_verified`, `verify_note`, `fix`, `knowledge`, `file`, `to_confirm` and `confirm_reason`. An answer is
+not a report: it has no `report_version` or exit code. `isError: true` only for a bad argument (wrong type,
+unknown argument, an unknown state code, segment, page kind or rule id), with the API's message; a lint
+with flags or a team name that is not allowed is a normal answer.
+
 ## Write rule
 
-Tools write no files unless the caller names a directory. Only `check` writes, and only when given
+Tools write no files unless the caller names a directory; the lookup tools never write. Only `check` writes, and only when given
 `out_dir`: it writes `report.md` and `report.json` there (created if missing), exactly as
 `re-engine check --out-dir` does (`writeReportFiles`), and adds a second text content item
 `Wrote <path> and <path>.`. With `broker_checklist: true` (Phase 2 Step 6.1; requires `site` and

@@ -139,6 +139,12 @@
   `fair-housing-terms` 2, `federal` 5, `strict-default` 2, `nar-code` 5, `realtor-marks` 2, `reg-z-triggers` 2,
   `state-ca` 5, `state-fl` 4, `state-ny` 5, `state-tx` 6, `state-wa` 4. New repo test
   `test/repo/knowledge-compliance.test.js`; temporary test engine roots also copy `knowledge/compliance/`.
+- MCP lookup tools (Step 6.5): `compliance_requirements`, `team_name_check`, `fair_housing_lint` and
+  `rule_info` (`packages/mcp/src/tools/lookup.js`, `cliCommand: null`, read-only, write nothing) over new
+  `@website-engine/cli/api` functions `requirementsFor`, `checkTeamName`, `lintFairHousing` and `ruleInfo`,
+  built on the rule registry and the team-name and fair-housing check code. Every answer starts with the
+  broker-review line and cites each rule with its confidence and sources. New test
+  `packages/mcp/test/lookup.test.js`; `docs/contracts/mcp.md` "Lookup tools".
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

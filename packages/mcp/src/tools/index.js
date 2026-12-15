@@ -5,7 +5,8 @@
 // CLI commands without a tool are listed with a reason in `cli-only.js`.
 import { VALIDATE_TOOLS } from './validate.js';
 import { checkTool } from './check.js';
+import { LOOKUP_TOOLS } from './lookup.js';
 
 export { CLI_ONLY } from './cli-only.js';
 
-export const TOOLS = Object.freeze([...VALIDATE_TOOLS, checkTool]);
+export const TOOLS = Object.freeze([...VALIDATE_TOOLS, checkTool, ...LOOKUP_TOOLS]);

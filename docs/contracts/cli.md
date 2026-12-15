@@ -92,6 +92,22 @@ result as `broker-checklist.md` into the absolute directory `outDir` (created if
 `--broker-checklist` does, and returns the absolute path. A relative `outDir` or a non-string text is a
 `UsageError`; a directory or file that cannot be written is an `EngineError`.
 
+Lookup functions (Phase 2 Step 6.5) answer compliance questions without a site and back the MCP lookup
+tools (`docs/contracts/mcp.md` "Lookup tools"). They have no CLI command, read only the engine root's
+`data/`, write nothing, and take `engineRoot?`, `now?`, `env?` and `cwd?` like the rest:
+
+| Function | Own options | Resolves to |
+|---|---|---|
+| `requirementsFor(opts)` | `states: string[]` (two-letter codes, at least one), `segment?: string`, `pageKind?: string` | `{ disclaimer, query, state_support, requirements, data_versions }`: compliance rules that apply (rule registry `appliesTo`, plus the page kind when given; site-wide rules always), sorted by id |
+| `checkTeamName(opts)` | `state: string`, `name: string`, `surnames?: string[]` | `{ disclaimer, ok, rule, problems, severity, fix, note, rules, data_versions }`, the `compliance/team-name.js` verdict; `ok: null` when the state has no team-name rule |
+| `lintFairHousing(opts)` | `text: string` | `{ disclaimer, flags, note, rules, data_versions }`, the `compliance/fair-housing.js` matcher's flags with each rule's severity and confidence |
+| `ruleInfo(opts)` | `id: string` | `{ disclaimer, rule, data_versions }`: the rule's summary, `params` and `deferred` |
+
+`disclaimer` is the broker-review line (`BROKER_REVIEW_LINE`). Each rule in an answer is a summary with its
+id, severity, confidence, sources, fix, knowledge paths and whether the broker of record must confirm it. A
+bad option (not a US state code, an unknown segment or page kind, an empty team name, a non-string text, an
+unknown rule id) is a `UsageError`.
+
 Errors are thrown, never returned as a report, with the classes the API re-exports:
 
 - `UsageError`: a path that is not absolute or is empty, a non-array `paths` or `only`, a bad `days` or

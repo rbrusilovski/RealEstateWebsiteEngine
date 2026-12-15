@@ -135,7 +135,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 6.2 [x] Release staleness scoped to the site's rules
 - Step 6.3 [x] Compliance data completeness tests
 - Step 6.4 [x] Compliance knowledge files
-- Step 6.5 [ ] MCP lookup tools
+- Step 6.5 [x] MCP lookup tools
 - Step 6.6 [ ] Phase 2 acceptance script and docs
 
 ## Conventions

@@ -209,15 +209,23 @@ validate).
   - Expected: every assertion above holds; the validator passes.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `packages/mcp/src` contains no rule data or rule logic (only argument mapping and result wrapping;
+  - [x] Test passes (pass signal observed)
+  - [x] `packages/mcp/src` contains no rule data or rule logic (only argument mapping and result wrapping;
         checked by reading the diff and noted in the evidence)
-  - [ ] Split-line note: if moved to Phase 3 under A13, recorded in the decisions log and marked `[!]`
-  - [ ] No regressions: regression gate passes, coverage thresholds met
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Split-line note: if moved to Phase 3 under A13, recorded in the decisions log and marked `[!]` (N/A: not moved)
+  - [x] No regressions: regression gate passes, coverage thresholds met
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/mcp/test/lookup.test.js test/repo/mcp-registry.test.js test/repo/mcp-plugin.test.js && claude plugin validate .`: exit 0 (`# tests 19 # pass 19 # fail 0`; validator `√ Validation passed`, Provides `mcpServers: website-engine stdio node ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]`; its plugin-directory notes (no LICENSE, no icon, README install line) are advisory and do not change the verdict).
+    `lookup.test.js` (10 tests, server spawned with `RE_ENGINE_NOW=2026-12-15T12:00:00.000Z`): `team_name_check` gives the case table's `ok` and `rule` for all seven rows of `team-name-cases.yaml` (and `ok: null` with a manual-review note for OR); `compliance_requirements` TX `solo_agent` `home` includes `TX-IABS-LINK` and `TX-CPN-LINK`, no `CA-*` id, sorted; `fair_housing_lint` flags only "empty nesters" (`FH-OCCUPANTS`, reason, three alternatives) in "Perfect for empty nesters, with a big family room." and nothing in a "family room" sentence; `rule_info` returns `CA-ALTERED-IMAGE` with sources and its knowledge note; every answer's first key is `disclaimer` = `BROKER_REVIEW_LINE` and every rule named carries a schema confidence and non-empty sources; one test lists all ten tools and calls each (validate and check tools included) with valid arguments, none `isError`; in-process tests cover every argument-error branch and that the lookups leave `data/` and `knowledge/` unchanged. Mutation check (reverted): dropping the `surnames` mapping in `team_name_check` failed 2 tests.
+  - Gate: `npm test` exit 0 (`# tests 762 # pass 761 # fail 0 # skipped 1`); `npm run schemas:check` exit 0; `node packages/cli/bin/re-engine.js data validate` exit 0; `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`; `npm run test:coverage` exit 0 (all files 99.72 % lines, 94.07 % branches, 98.98 % functions; `api.js` 100/93.36/100, `lookup.js` 100/100/100); `claude plugin validate .` passes (above).
+  - Diff read: `packages/mcp/src/tools/lookup.js` only checks argument types, maps `page_kind` -> `pageKind`, calls `api.requirementsFor`, `api.checkTeamName`, `api.lintFairHousing` or `api.ruleInfo` through `runTool` and wraps the answer (`answerResult`); no rule id, term, state rule or verdict logic in `packages/mcp/src`. `tools/index.js` adds `...LOOKUP_TOOLS` to `TOOLS`. The lookups take no path argument and call no writer.
+  - Files: `packages/cli/src/api.js` (lookup section: `requirementsFor`, `checkTeamName`, `lintFairHousing`, `ruleInfo` over `rules/registry.js` `appliesTo`/`needsConfirmation`/`confirmReason`, `compliance/team-name.js`, `compliance/fair-housing.js`, `compliance/markup.js` `rulePagesInclude`, `compliance/state-support.js`); new `packages/mcp/src/tools/lookup.js`, `packages/mcp/test/lookup.test.js`; `packages/mcp/src/tools/index.js`; `docs/contracts/mcp.md` ("Lookup tools", module list, write rule); `docs/contracts/cli.md` (Programmatic API lookup table); `CHANGELOG.md` (Step 6.5 entry).
+  - Tests updated for the longer tool list: `packages/mcp/test/tools.test.js` (tools/list and R3 names, registry test checks only non-null `cliCommand`s against commands) and `packages/mcp/test/server.test.js` (tools/list names). `test/repo/mcp-registry.test.js` already allowed `cliCommand: null`, unchanged and passing.
 - **Notes:**
+  - First full `npm test` failed one test: `server.test.js` asserted the six tool names; updated to the ten. `phase-1.sh` A1 and A10 failed for the same reason and passed after.
+  - The answers are lookup objects, not reports (no `report_version` or exit code); `isError` only for a bad argument (unknown state code, segment, page kind or rule id, wrong type, unknown argument).
 
 ## Step 6.6: Phase 2 acceptance script and docs
 - **Goal:** `npm run acceptance` proves every roadmap Phase 2 acceptance criterion on a clean install, and
