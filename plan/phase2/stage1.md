@@ -1,0 +1,143 @@
+# Stage 1: MCP server foundation (validate and check tools)
+
+**End-user goal:** an agent using the plugin can call `intake_validate`, `brief_validate`,
+`content_validate`, `data_validate` and `check` on the engine's MCP server and get, in one tool call, the
+same JSON report and exit status the `re-engine` CLI produces, instead of shelling out and parsing text.
+**Validation:** a test reads `.mcp.json`, starts the server exactly as Claude Code would (stdio, with
+`${CLAUDE_PLUGIN_ROOT}` set to the repo), sends `initialize`, `tools/list` and one `tools/call` per tool
+against the harbor fixture, and compares the `check` result to `re-engine check --format json` on the same
+inputs; `claude plugin validate .` still exits 0 and the registry cross-check passes.
+**Testing layer:** AUTONOMOUS
+**Depends on:** Roadmap Phase 1 (merged on `main`). Independent of Stages 2–5.
+
+## Step 1.1: ADR-0005 and the stdio server core
+- **Goal:** the engine has an accepted ADR choosing how the MCP server is built and a `packages/mcp`
+  workspace whose server answers `initialize`, `ping` and `tools/list` over stdio.
+- **Deliverables:**
+  - `docs/decisions/ADR-0005-mcp-server.md`: options (a) `@modelcontextprotocol/sdk` (1.32.2 on
+    2026-12-15, 17 runtime dependencies) and (b) a minimal zero-dependency newline-delimited JSON-RPC 2.0
+    stdio implementation; the decision, the protocol version(s) supported, error codes used, and how the
+    client test stays independent of the server code; `Status: Accepted`.
+  - `packages/mcp/package.json` (`@website-engine/mcp`, private, UNLICENSED, `type: module`, Node ≥ 22.23.4,
+    `bin: { "re-engine-mcp": "bin/re-engine-mcp.js" }`, `file:` dependency on `@website-engine/cli`).
+  - `packages/mcp/bin/re-engine-mcp.js` and `packages/mcp/src/server.js` (transport, dispatcher with
+    `initialize`, `notifications/initialized`, `ping`, `tools/list`, `tools/call`; unknown method gives
+    JSON-RPC error -32601; malformed JSON gives -32700; logs only to stderr, never to stdout).
+  - `packages/mcp/test/server.test.js` and a test client `packages/mcp/test/helpers/stdio-client.js`
+    (spawns the bin with the no-network hook in `NODE_OPTIONS`, writes requests, reads responses by id).
+  - `DEPENDENCIES.md` and `package-lock.json` updated (workspace link; any registry package the ADR adds).
+- **Test case:**
+  - Setup: `npm ci` at the repo root.
+  - Action: `node --test --import ./test/setup/no-network.js packages/mcp/test/server.test.js`.
+  - Expected: the spawned server returns a result for `initialize` naming `serverInfo.name`
+    `website-engine` and a `protocolVersion` the ADR lists; `tools/list` returns `{ tools: [] }` or the
+    tools present; `ping` returns `{}`; an unknown method returns error code -32601; a malformed line
+    returns -32700 and the server keeps serving; stdout carries only JSON-RPC messages; in-process
+    dispatcher tests cover the same cases.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] ADR-0005 exists with options, decision and `Status: Accepted`; `test/repo/docs.test.js` checks
+        ADR-0002..0005 have a status line
+  - [ ] `DEPENDENCIES.md` lists every new package (or states that none was added) and
+        `test/repo/dependencies-doc.test.js` passes; `npm audit --omit=dev` recorded
+  - [ ] No regressions: the regression gate in PLAN.md Conventions passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 1.2: Programmatic CLI API shared by both front ends
+- **Goal:** every report-producing `re-engine` command has a function that returns its report object and
+  exit code, and the CLI commands call those functions, so the CLI and the MCP server share one
+  implementation.
+- **Deliverables:**
+  - `packages/cli/src/api.js`: `dataValidate`, `dataStale`, `intakeValidate`, `briefValidate`,
+    `contentValidate`, `check`, each taking an options object (absolute paths, `now`, flags) and returning
+    `{ report, exitCode }`; usage and engine errors are thrown as the existing `UsageError`/`EngineError`.
+  - `packages/cli/src/commands/*.js` refactored to parse argv, call `api.js` and render; no behaviour change.
+  - `packages/cli/package.json` `exports` adds `"./api": "./src/api.js"`.
+  - `packages/cli/test/api.test.js`.
+  - `docs/contracts/cli.md`: a "Programmatic API" section.
+- **Test case:**
+  - Setup: `npm ci`; harbor fixture `test/fixtures/clients/harbor-solo-tx`, `test/fixtures/html/minimal`,
+    `RE_ENGINE_NOW=2026-12-15T12:00:00Z`.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/api.test.js`.
+  - Expected: for each of the six commands, the API's report deep-equals the JSON the CLI prints with
+    `--format json` for the same inputs (after removing `checks[].duration_ms`), and the API exit code
+    equals the CLI exit code, on one passing and one failing input each.
+  - Pass signal: the test command exits 0, and the existing CLI tests (`npm test`) still pass unchanged.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `docs/contracts/cli.md` documents the API and its error behaviour
+  - [ ] No regressions: regression gate passes, including the Phase 1 goldens untouched
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 1.3: Validate and check MCP tools
+- **Goal:** the server exposes `data_validate`, `data_stale`, `intake_validate`, `brief_validate`,
+  `content_validate` and `check` tools that call `@website-engine/cli/api` and return the CLI's JSON report.
+- **Deliverables:**
+  - `packages/mcp/src/tools/index.js` (tool registry: `name`, `description`, `inputSchema` (JSON Schema
+    2020-12 object), `cliCommand`, `handler`) and `packages/mcp/src/tools/cli-only.js` (CLI commands with
+    no tool and the reason; `help` at least).
+  - `packages/mcp/src/tools/validate.js` and `packages/mcp/src/tools/check.js`: inputs are absolute paths
+    (relative paths rejected with a tool error); results carry the report as JSON text content plus
+    `structuredContent`, `isError: true` only for usage/engine errors (exit 2); `check` adds no file
+    writes unless the caller passes `out_dir`.
+  - `packages/mcp/test/tools.test.js`.
+  - `DEPENDENCIES.md` note for the new `@website-engine/cli` workspace link.
+- **Test case:**
+  - Setup: `npm ci`; `RE_ENGINE_NOW=2026-12-15T12:00:00Z` in the spawned server's environment.
+  - Action: `node --test --import ./test/setup/no-network.js packages/mcp/test/tools.test.js`.
+  - Expected: `tools/list` lists the six tools; each tool called over stdio on the harbor fixture returns a
+    report whose `kind` matches its command; `check` on `test/fixtures/html/minimal` with `site` =
+    harbor returns a report deep-equal (after removing `checks[].duration_ms`) to the stdout of
+    `re-engine check test/fixtures/html/minimal --site test/fixtures/clients/harbor-solo-tx --format json`
+    with the same clock; a relative path and a missing directory each return `isError: true` naming the
+    problem.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Tools contain no rule logic (each handler only maps arguments, calls the API and wraps the result)
+  - [ ] No regressions: regression gate passes, coverage thresholds met
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 1.4: Plugin `.mcp.json`, CLI/MCP registry cross-check, MCP contract
+- **Goal:** the plugin declares the server, Claude Code's validator accepts it, and a repo test fails
+  whenever a CLI command has neither an MCP tool nor a CLI-only reason or a tool's input schema is invalid.
+- **Deliverables:**
+  - `.mcp.json` at the repo root: server `website-engine`, `command: "node"`,
+    `args: ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]`.
+  - `test/repo/mcp-registry.test.js`: every entry of `packages/cli/src/commands/index.js` `COMMANDS` maps
+    to exactly one tool (`cliCommand`) or one `cli-only.js` entry with a reason of at least 20 characters;
+    every tool `inputSchema` compiles in Ajv 2020-12 strict mode; tool names are unique snake_case.
+  - `test/repo/mcp-plugin.test.js`: parses `.mcp.json`, substitutes `${CLAUDE_PLUGIN_ROOT}` with the repo
+    root, spawns that command with the no-network hook, and runs `initialize`, `tools/list` and one
+    `tools/call` (`data_validate` on the repo).
+  - `docs/contracts/mcp.md` (tools, inputs, results, errors, write rule, CLI-only list, how later phases
+    add a tool) and `docs/architecture.md` (§1.1 `packages/mcp`, `.mcp.json`; §1.3 diagram), with
+    `test/repo/docs.test.js` listing `mcp.md`.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node --test --import ./test/setup/no-network.js test/repo/mcp-registry.test.js
+    test/repo/mcp-plugin.test.js && claude plugin validate .`.
+  - Expected: both tests pass; the validator prints `Validation passed` and lists the `website-engine`
+    stdio server under "Provides".
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Cross-check proven to bite: the test file includes a case that feeds a fake command list with an
+        unmapped command and asserts the check reports it
+  - [ ] `docs/contracts/mcp.md` and `docs/architecture.md` updated; docs test passes
+  - [ ] No regressions: regression gate passes, `test/repo/plugin-manifest.test.js` still passes (no
+        `plugin.json` key added)
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**

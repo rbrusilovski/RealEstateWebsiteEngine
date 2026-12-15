@@ -1,0 +1,224 @@
+# Stage 6: Broker checklist, knowledge, lookup tools and phase acceptance
+
+**End-user goal:** an operator gets, with every compliance report, the "review by your broker of record"
+header, a "Rules to confirm" list and a `broker-checklist.md` built from the client's state data; release
+checks block only on stale data that applies to the client; an agent can ask the MCP server, in one call,
+which requirements apply to a state, segment and page kind, whether a team name is allowed, what a
+fair-housing lint of a sentence finds, and what a rule says and cites; and every rule is explained in
+`knowledge/compliance/`.
+**Validation:** `npm run acceptance` runs `scripts/acceptance/phase-1.sh` and `scripts/acceptance/phase-2.sh`
+and both end `ALL PASS`; `phase-2.sh` maps one or more checks to every roadmap Phase 2 acceptance criterion
+(data validate, provenance, goldens, team-name table, fair-housing guards, OR intake, altered CA/TX,
+broker checklist, MCP stdio test, team-name tool parity, check-tool parity, registry cross-check, plugin
+validate).
+**Testing layer:** AUTONOMOUS
+**Depends on:** Stage 1 (MCP server and tools), Stage 4 and Stage 5 (all compliance rules and checks).
+
+## Step 6.1: Report header, Rules to confirm from data, `--broker-checklist`
+- **Goal:** compliance reports carry the broker-review header, "Rules to confirm" lists every
+  unverified, secondary, checklist-only and later-phase rule that applies to the site's state(s) and segment
+  whether or not its plugin ran, and `check --broker-checklist` writes that list with every confirm rule to
+  `<out-dir>/broker-checklist.md` (A9).
+- **Deliverables:**
+  - `packages/cli/src/model/report.js` and `reporters/markdown.js`: header line "Compliance checklist for
+    review by your broker of record. Not legal advice." on every report that includes compliance findings or
+    compliance rules to confirm, and an optional JSON key (e.g. `disclaimer`) keeping `report_version: 1`;
+    regenerated `packages/cli/schema/report.schema.json`.
+  - `rules_to_confirm` computed from the rule registry and the site (states, segment) via `appliesTo`,
+    each entry with a `reason` (unverified, secondary, checklist-only, checked from Phase N).
+  - `packages/cli/src/reporters/broker-checklist.js` and the `--broker-checklist` flag on `check`
+    (requires `--site` and `--out-dir`, else usage error exit 2): the file lists the site, states, data
+    versions, every applicable rule of severity `confirm` and every rule to confirm, each with id,
+    description, sources, verify note and current acknowledgment status, and a sign-off block for the
+    broker.
+  - `packages/cli/test/broker-checklist.test.js` (golden for harbor TX and `cove-team-ca`), updated report
+    and golden tests, and the MCP `check` tool's `broker_checklist` input (through `api.js`, so the
+    tool-parity and cross-check tests keep passing).
+  - `docs/contracts/cli.md`, `docs/contracts/findings-and-reports.md`, `CHANGELOG.md`.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned; temp out dirs.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/broker-checklist.test.js
+    packages/cli/test/check-report-schema.test.js packages/mcp/test/tools.test.js`.
+  - Expected: the TX checklist's rule-id set equals the set computed independently in the test from
+    `data/compliance/**` for TX and segment `solo_agent` (no CA-only id present; every TX and federal
+    confirm, unverified, checklist-only and deferred id present); the CA checklist likewise; the md report
+    starts with the header line; the JSON report validates against its schema; `--broker-checklist`
+    without `--out-dir` (or without `--site`) exits 2; the MCP `check` tool with `broker_checklist` and
+    `out_dir` writes the same file.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Contracts and CHANGELOG updated; `npm run schemas:check` exits 0
+  - [ ] FOLLOW-UPS item "build the report's Rules to confirm section and --broker-checklist from the data
+        for the site's state" marked done (step 6.1)
+  - [ ] No regressions: regression gate passes; Phase 1 goldens updated only for the header, with the
+        diff in the evidence
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 6.2: Release staleness scoped to the site's rules
+- **Goal:** `check --release` blocks with `RELEASE-DATA-STALE` only when compliance data that applies to
+  the site's states and segment is older than 90 days, and every test that asserts a release result pins
+  the clock.
+- **Deliverables:**
+  - `packages/cli/src/data/stale.js` and `packages/cli/src/checks/core/site-gates.js`: the release gate
+    considers compliance rules that apply to the site (`appliesTo`) and the `meta` of files holding them;
+    the finding names the oldest applicable item; core-rules text and version updated if the wording
+    changes.
+  - `packages/cli/test/check-release.test.js`: temporary engine roots where a stale CA-only rule does not
+    block a TX release and a stale TX or federal rule does.
+  - `test/repo/release-clock.test.js`: every test file and acceptance script that passes `--release`
+    either uses `runCli` (pinned default) or sets `RE_ENGINE_NOW` explicitly.
+  - `docs/contracts/data-files.md` "Staleness" section.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/check-release.test.js
+    test/repo/release-clock.test.js`.
+  - Expected: TX site with only a stale CA rule: no `RELEASE-DATA-STALE`; with a stale federal rule: one
+    blocker naming it; the clock audit finds no unpinned release assertion.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] FOLLOW-UPS item "Scope the RELEASE-DATA-STALE gate ..." marked done (step 6.2)
+  - [ ] No regressions: regression gate passes; Phase 1 A6e still shows only FIXTURE-CONTENT
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 6.3: Compliance data completeness tests
+- **Goal:** one repo test proves the compliance data covers every roadmap Phase 2 data item and keeps every
+  listed unverified item unverified.
+- **Deliverables:**
+  - `test/repo/compliance-completeness.test.js`:
+    - every roadmap file exists (`federal.yaml`, `states/{CA,TX,FL,NY,WA,_unsupported}.yaml`,
+      `mls/_strict-default.yaml`, `mls/example-nnrmls.yaml`, `fair-housing-terms.yaml`,
+      `realtor-marks.yaml`, `nar-code.yaml`, `consent.yaml`, `reg-z-triggers.yaml`) with
+      `last_verified: 2026-12-15` on the file and on each rule;
+    - `nar-code.yaml` holds 12-1, 12-5, 12-7, 12-9 and 12-11;
+    - each of the seven roadmap-listed items (EHO website mandate, NY Reasonable Accommodation link and SOP,
+      10DLC exact wording, AB 723 effective date, per-MLS "last updated", NAR January 2026 MLS changes,
+      state protected-class lists) maps to named rule ids with `confidence: unverified` and `severity:
+      info`, and each appears in `rules_to_confirm` for a site in its scope;
+    - no rule cites 22 TAC 535.221 or mentions the TX inspector rule;
+    - every check area the roadmap lists has a registered `compliance.*` plugin;
+    - each state file's state code matches its file name and `_unsupported.yaml` has `supported: false`.
+  - Any data gap the test exposes is fixed in the owning data file (version bump) in this step.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node --test --import ./test/setup/no-network.js test/repo/compliance-completeness.test.js
+    test/repo/compliance-provenance.test.js && node packages/cli/bin/re-engine.js data validate`.
+  - Expected: all assertions hold; data validate exits 0.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] The seven-item map is written in the test as a table a reviewer can read
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 6.4: Compliance knowledge files
+- **Goal:** `knowledge/compliance/` explains every compliance rule in prose with its sources, so a rule id
+  in a finding leads an agent to the reason behind it.
+- **Deliverables:**
+  - `knowledge/compliance/{overview, fair-housing, state-disclosures, realtor-marks, tcpa-sms-consent,
+    privacy, nar-settlement, altered-images, mls-idx-display, ad-targeting}.md`, each with frontmatter
+    (`title`, `summary`, `sources` with URL, P/S label and `retrieved`, `last_checked: 2026-12-15`,
+    `confidence`, `verify_note`, `rule_ids`), the broker-review line, and content only from the niche
+    report; `ad-targeting.md` covers protected-trait and proxy targeting (ZIP exclusions, lookalike
+    audiences), the housing special ad category, and HUD's 2024 guidance withdrawn on 2025-09-17 while the
+    Act still applies (N30); `privacy.md` covers CalOPPA, CCPA thresholds and 12-11 as Phase 6 context.
+  - Rules' `knowledge:` fields filled with the matching file paths (data version bumps).
+  - `test/repo/knowledge-compliance.test.js`: the ten files exist; every compliance rule id appears in at
+    least one file's `rule_ids` and every rule's `knowledge` path lists it back; each file contains the
+    broker-review line; no file presents the fair-housing list as approved or exhaustive.
+  - `knowledge/README.md` updated with the compliance section.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node packages/cli/bin/re-engine.js data validate && node --test --import
+    ./test/setup/no-network.js test/repo/knowledge-compliance.test.js`.
+  - Expected: data validate exits 0 (frontmatter and `rule_ids` valid); every assertion holds.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `re-engine data stale` reports no knowledge file older than 90 days at the pinned clock
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 6.5: MCP lookup tools
+- **Goal:** the MCP server answers four read-only lookups over the same functions the checks use:
+  requirements for a state, segment and page kind; a team-name verdict; a fair-housing lint of text; and a
+  rule's metadata and sources.
+- **Deliverables:**
+  - `packages/cli/src/api.js` lookup functions (`requirementsFor({ states, segment, pageKind })`,
+    `checkTeamName({ state, name, surnames })`, `lintFairHousing({ text })`, `ruleInfo({ id })`) built on
+    the rule registry, `compliance/team-name.js` and `compliance/fair-housing.js` exports.
+  - `packages/mcp/src/tools/lookup.js`: tools `compliance_requirements`, `team_name_check`,
+    `fair_housing_lint`, `rule_info`; every answer carries rule ids with confidence and sources and the
+    broker-review header; no tool reads outside the engine root or writes files.
+  - `packages/mcp/test/lookup.test.js`: over stdio, `team_name_check` returns, for every row of
+    `test/fixtures/compliance/team-name-cases.yaml`, the same verdict and rule id as
+    `compliance-team-name.test.js`; `compliance_requirements` for TX `solo_agent` `home` includes
+    `TX-IABS-LINK` and `TX-CPN-LINK` and excludes CA rules; `fair_housing_lint` flags "perfect for empty
+    nesters" with reason and alternative and not "family room"; `rule_info` returns sources for
+    `CA-ALTERED-IMAGE`; plus one test that lists all tools and calls every one (validate and check tools
+    included) and asserts none fails.
+  - `docs/contracts/mcp.md` lookup section; the registry cross-check still passes.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned in the spawned server.
+  - Action: `node --test --import ./test/setup/no-network.js packages/mcp/test/lookup.test.js
+    test/repo/mcp-registry.test.js test/repo/mcp-plugin.test.js && claude plugin validate .`.
+  - Expected: every assertion above holds; the validator passes.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `packages/mcp/src` contains no rule data or rule logic (only argument mapping and result wrapping;
+        checked by reading the diff and noted in the evidence)
+  - [ ] Split-line note: if moved to Phase 3 under A13, recorded in the decisions log and marked `[!]`
+  - [ ] No regressions: regression gate passes, coverage thresholds met
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 6.6: Phase 2 acceptance script and docs
+- **Goal:** `npm run acceptance` proves every roadmap Phase 2 acceptance criterion on a clean install, and
+  the repo docs describe what Phase 2 delivered.
+- **Deliverables:**
+  - `scripts/acceptance/phase-2.sh` (same style as `phase-1.sh`: `RE_ENGINE_NOW` exported before the first
+    CLI call, `PASS <id>`/`FAIL <id>` lines, `ALL PASS` or exit 1), with checks B1..Bn:
+    `data validate` exit 0; provenance and completeness tests; compliance fixture goldens; team-name table;
+    fair-housing guard tests; OR intake exit 1 then 0 with a warning; `altered-ca-no-original` exit 1 and
+    `altered-tx-no-original` exit 0 with the warn; `--broker-checklist` file lists the TX confirm and
+    unverified rules; MCP lookup and stdio tests; check-tool parity; registry cross-check;
+    `claude plugin validate .` exit 0; `npm run schemas:check`; `npm run test:coverage`.
+  - `package.json` `acceptance` script runs `bash scripts/acceptance/phase-1.sh && bash
+    scripts/acceptance/phase-2.sh`; `test/repo/acceptance-script.test.js` extended to phase-2.sh.
+  - `docs/architecture.md` (§1.1 layout with `data/compliance/`, `knowledge/compliance/`,
+    `packages/mcp`, `.mcp.json`; §1.3 compliance and MCP flow; §1.5 `--broker-checklist`; §1.6 table),
+    `README.md` (status Phase 2, MCP server, commands), `CHANGELOG.md` Phase 2 entry, `DEPENDENCIES.md`
+    final check with `npm audit --omit=dev`.
+  - `plan/FOLLOW-UPS.md`: every "For Phase 2" item marked done with its step, and any new item for a later
+    phase added under that phase.
+- **Test case:**
+  - Setup: clean working tree on `phase-2`.
+  - Action: `npm run acceptance`.
+  - Expected: `phase-1.sh` prints `ALL PASS`, then `phase-2.sh` prints a `PASS` line for every B-check and
+    `ALL PASS`.
+  - Pass signal: `npm run acceptance` exits 0 and its output contains `ALL PASS` twice and no `FAIL`.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Each roadmap Phase 2 acceptance criterion is named in a comment beside its B-check
+  - [ ] Docs, CHANGELOG, DEPENDENCIES and FOLLOW-UPS updated; `test/repo/docs.test.js` passes
+  - [ ] No regressions: full regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**

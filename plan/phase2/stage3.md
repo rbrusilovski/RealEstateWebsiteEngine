@@ -1,0 +1,207 @@
+# Stage 3: State identity data and onboarding checks
+
+**End-user goal:** an agent onboarding a client licensed in CA, TX, FL, NY or WA runs
+`re-engine intake validate` and learns at once whether the team name is allowed there (with the rule that
+decides it), an unsupported state such as OR is held until the operator acknowledges it, and
+`re-engine check` on the built site flags a missing brokerage identity, a missing CA license number, a
+missing or wrongly labelled TX notice link, a missing NY notice and a wrong license title.
+**Validation:** the compliance fixture runner (Step 3.1) passes for every fixture added in this stage:
+`ca-good`, `tx-good`, `fl-good`, `ny-good`, `wa-good` exit 0 against their state clients; `tx-missing-iabs`,
+`tx-wrong-label`, `ny-missing-identity-on-search-page`, `ca-team-no-license`, `fl-team-banned-word` and
+`wa-realty-brand` exit 1 with exactly their expected rule ids; the team-name table passes; the OR intake
+exits 1, then 0 with a warning once acknowledged; `bash scripts/acceptance/phase-1.sh` still ends
+`ALL PASS`.
+**Testing layer:** AUTONOMOUS
+**Depends on:** Stage 2 (data kinds, state exclusion, markup contract and helpers, checklist-only and
+deferred rules, `mls.profile`).
+
+## Step 3.1: Per-state client fixtures and the compliance fixture runner
+- **Goal:** fictional base clients exist for CA, FL, NY, WA and OR beside `harbor-solo-tx`, and one test
+  runs every compliance HTML fixture against its site and compares exit code and rule ids to its
+  `expect.yaml`.
+- **Deliverables:**
+  - `test/fixtures/clients/{cove-team-ca, palmetto-team-fl, hudson-team-ny, cascade-solo-wa,
+    willamette-solo-or}/`: `intake.yaml`, `brief.yaml` (approved by `operator`), `content/site/site.yaml`,
+    `content/people/*.md` with headshots under `media/` (from `test/fixtures/tools/make-png.js`). The CA
+    team includes a member surnamed Rivera so the roadmap's team-name cases are realistic; all names,
+    brokerages, phones (555-0100..0199), domains (`.test`) and license numbers are made up;
+    `fixture: true` everywhere.
+  - `test/fixtures/html/compliance/README.md`: the fixture folder layout (`dist/`, optional `site/`,
+    `expect.yaml` with `site`, `exit`, `rules` = exact set of open blocker and confirm ids, optional `warn`).
+  - `test/fixtures/html/compliance/tx-good/` (a compliant TX page set against `harbor-solo-tx`, kept
+    compliant by every later step).
+  - `packages/cli/test/compliance-fixtures.test.js`: for each fixture folder, runs
+    `re-engine check <dist> --site <site> --format json` through `runCli` (clock pinned) and asserts the
+    exit code and the rule-id sets; fails if a folder lacks `expect.yaml`.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `for c in cove-team-ca palmetto-team-fl hudson-team-ny cascade-solo-wa willamette-solo-or; do
+    node packages/cli/bin/re-engine.js content validate test/fixtures/clients/$c >/dev/null || exit 1;
+    done && node --test --import ./test/setup/no-network.js packages/cli/test/compliance-fixtures.test.js
+    test/repo/fixture-hygiene.test.js`.
+  - Expected: each client's content validates (exit 0); the runner passes with `tx-good` (exit 0, no
+    rules); the hygiene test accepts every new file.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `test/fixtures/html/compliance/README.md` documents the layout and how to add a case
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 3.2: State profiles and team-name validation
+- **Goal:** state profile files for the five states and the unsupported default exist, and a team-name
+  check runs in `intake validate`, `content validate` and `check --site`, citing the state's rule for every
+  verdict.
+- **Deliverables:**
+  - `data/compliance/states/{CA,TX,FL,NY,WA}.yaml` (`kind: state-profile`, `supported: true`) each with a
+    team-name rule whose `params` carry the state's required terms, banned terms and surname rule, from
+    niche §4.2 and §9 (CA: surname + team/group/associates, no broker/brokerage, B&P 10159.6–10159.7 via
+    DRE RE 559/RE 27; TX: no brokerage/company/associates, ends in team or group, 22 TAC §535.155 and the
+    TREC article; FL: team or group, the 61J2-10.026 banned list; NY: must include "team", no
+    associate/realty/group, 19 NYCRR §175.25(e); WA: no entity or office terms, WAC 308-124B-210).
+  - `data/compliance/states/_unsupported.yaml` (`supported: false`, federal-only profile, operator
+    warning text from niche §4.2/§4.10).
+  - `packages/cli/src/checks/compliance/team-name.js` (plugin `compliance.team-name`, commands
+    `intake-validate`, `content-validate`, `check`; reads `intake.team.name` or `site.identity.team.name`
+    and the people's surnames; exports a pure `checkTeamName({ state, name, surnames, rules })` for the
+    Step 6.5 lookup tool) and `compliance/index.js` registered in `checks/index.js`.
+  - `test/fixtures/compliance/team-name-cases.yaml` (the roadmap table: CA "Rivera Group" ok, CA "Rivera
+    Brokerage Team" fail, TX "Rivera Associates" fail, FL "Rivera Realty Team" fail, NY "Rivera Group"
+    fail, NY "Rivera Team" ok, WA "Rivera Realty" fail; each with the expected rule id) and
+    `packages/cli/test/compliance-team-name.test.js`; fixtures `test/fixtures/html/compliance/
+    fl-team-banned-word/` and `wa-realty-brand/` (own `site/` with the bad name).
+  - `test/repo/compliance-provenance.test.js`: for every rule under `data/compliance/**`: at least one
+    source with `url` and `retrieved`, `last_verified`, `verify_note`, `non_suppressible: true`, no
+    `blocker` unless `confidence: primary`, `unverified` only with `info`, every [S]-only source rule at
+    most `confirm`.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-team-name.test.js
+    test/repo/compliance-provenance.test.js packages/cli/test/compliance-fixtures.test.js`.
+  - Expected: all seven table cases give the expected verdict and each failing case names its state's
+    team-name rule id; `fl-team-banned-word` and `wa-realty-brand` exit 1 with only that state's team-name
+    rule; provenance holds for every compliance rule; `tx-good` and the Phase 1 harbor checks still pass.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `re-engine data validate` exits 0 on the repo; every value traces to a niche-report sentence named in
+        the rule's `verify_note`
+  - [ ] FOLLOW-UPS item "Run identity compliance checks ... on site content" marked done for team names
+  - [ ] No regressions: regression gate passes (harbor has no team, so Phase 1 acceptance is unaffected)
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 3.3: Unsupported state and segment acknowledgment in `intake validate`
+- **Goal:** `intake validate` holds an intake for an unsupported state or v1-unsupported segment until the
+  operator acknowledges it in `intake.acknowledgments`, then passes with a warning; `check --site` applies
+  the same gate through `site.yaml` acknowledgments.
+- **Deliverables:**
+  - `data/engine/core-rules.yaml`: `INTAKE-STATE-UNSUPPORTED` and `INTAKE-SEGMENT-UNSUPPORTED` (confirm,
+    engine; segments property_manager, investor, mortgage, appraiser_inspector per roadmap §4) and
+    `STATE-MANUAL-REVIEW` (warn, reported once the unsupported state is acknowledged, naming
+    `_unsupported.yaml`'s operator warning); version bump.
+  - `packages/cli/src/checks/compliance/state-support.js` (commands `intake-validate`, `check`).
+  - `intake validate` applies `intake.acknowledgments` to confirm findings with the same matcher and
+    `ACK-UNUSED` behaviour as `check` (`packages/cli/src/commands/intake-validate.js` and
+    `packages/cli/src/acknowledgments/apply.js`); `check --site` applies only `site.yaml`
+    acknowledgments (site.yaml is authoritative after scaffolding; Phase 4's `new` copies intake
+    acknowledgments into it), stated in the contract.
+  - `test/fixtures/clients/willamette-solo-or/intake-acknowledged.yaml` (copy with the acknowledgment) and
+    tests in `packages/cli/test/intake-validate.test.js` (including a fake-plugin test of the matcher).
+  - `docs/contracts/intake-and-brief.md`, `docs/contracts/suppressions-and-acks.md`; architecture counts.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/intake-validate.test.js`
+    (its new cases run `re-engine intake validate --format json` on both OR intakes through `runCli`).
+  - Expected: `willamette-solo-or/intake.yaml` exits 1 with an open `INTAKE-STATE-UNSUPPORTED` confirm;
+    `intake-acknowledged.yaml` exits 0, the finding is `acknowledged` and a `STATE-MANUAL-REVIEW` warn is
+    present; an investor-segment intake behaves the same with `INTAKE-SEGMENT-UNSUPPORTED`; an
+    acknowledgment for a rule that did not fire gives `ACK-UNUSED`.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Contracts updated (validate commands now apply intake acknowledgments; check uses site.yaml)
+  - [ ] FOLLOW-UPS item "intake validate applies intake.acknowledgments" marked done (step 3.3)
+  - [ ] No regressions: regression gate passes; Phase 1 A5c (harbor intake exits 0) still passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 3.4: Identity and license-number checks
+- **Goal:** `check --site` verifies the brokerage identity on every page or homepage as the state
+  requires and next to each contact point, and the CA eight-digit license number of each named licensee;
+  prominence ratios are recorded as Phase 3 rules.
+- **Deliverables:**
+  - Identity rules added to `data/compliance/states/*.yaml` (CA responsible broker identity and
+    `CA-LICENSE-NUMBER` eight digits for each named licensee; CA team ads name and license number of at
+    least one member; TX broker name; FL brokerage name adjacent to contact points; NY broker name plus
+    address or phone on every page including search pages; WA firm name on every viewable page), with
+    placement params (every page, home, adjacent to contact) and page kinds; prominence rules (TX broker
+    name ≥ 50% of largest agent or team contact text; FL team name not larger than brokerage; CA license
+    number ≥ smallest type; CA broker identity as prominent as team name or DBA) as `deferred: { phase: 3 }`.
+  - `packages/cli/src/checks/compliance/identity.js` (plugin `compliance.identity`, inputs `dist`,
+    `site`; uses `markup.js`; also checks `site.yaml` identity fields the state requires).
+  - Fixtures `test/fixtures/html/compliance/{ca-good, fl-good, ny-good, wa-good,
+    ny-missing-identity-on-search-page, ca-team-no-license}/`; `tx-good` gains whatever markup the check
+    needs.
+  - `test/fixtures/html/minimal/` (and harbor content if needed) made compliant for TX so Phase 1 A6a and
+    A6e still hold; `packages/cli/test/golden/*.md` regenerated if the plugin list changed.
+  - `packages/cli/test/compliance-identity.test.js` (unit cases per state, including adjacency failures).
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-identity.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`.
+  - Expected: the five good fixtures exit 0; `ny-missing-identity-on-search-page` exits 1 with only the NY
+    every-page identity rule; `ca-team-no-license` exits 1 with only the CA team license-number rule;
+    deferred prominence rules appear in `rules_to_confirm`; Phase 1 acceptance prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `docs/contracts/compliance-markup.md` updated if the check needed a mark it did not yet define
+  - [ ] FOLLOW-UPS item on identity checks on `site.yaml` marked fully done (step 3.4)
+  - [ ] No regressions: regression gate passes; any golden change is listed in the evidence with the reason
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 3.5: Required links and license-type labels
+- **Goal:** `check --site` verifies each state's required homepage links and notices with their exact
+  labels, and flags license-type labels and titles the state forbids.
+- **Deliverables:**
+  - Rules in `data/compliance/states/TX.yaml` (`TX-IABS-LINK`, `TX-CPN-LINK`: one of the two exact labels
+    each, readily noticeable on the homepage; label minimum sizes 10 pt = 13.33 px and 12 pt = 16 px as
+    `deferred: { phase: 3 }` params; sales agent not called broker, no owner/president/CEO titles implying
+    control) and `NY.yaml` (Housing and Anti-Discrimination Notice on the website, homepage link to the
+    supervising broker's website when it has one, exact license-type labels and the prohibited ones;
+    "above the fold" [S] as a deferred Phase 3 confirm; Reasonable Accommodation link and SOP posting as
+    `engine.checklist` unverified `info` (A4)).
+  - `packages/cli/src/checks/compliance/required-links.js` and `license-labels.js` (license-type
+    vocabulary from rule params; people's license types from site content).
+  - Fixtures `test/fixtures/html/compliance/{tx-missing-iabs, tx-wrong-label}/` (and a NY wrong-title case
+    if the step finds no other test covers it); good fixtures and `html/minimal` updated to stay compliant.
+  - `packages/cli/test/compliance-links-labels.test.js`.
+  - `docs/contracts/compliance-markup.md` (required-link keys per rule) if changed.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js
+    packages/cli/test/compliance-links-labels.test.js packages/cli/test/compliance-fixtures.test.js &&
+    bash scripts/acceptance/phase-1.sh`.
+  - Expected: `tx-missing-iabs` exits 1 with only `TX-IABS-LINK`; `tx-wrong-label` exits 1 with only the
+    label rule it breaks; the five good fixtures still exit 0; the NY checklist-only rules are listed in
+    `rules_to_confirm` for NY sites and absent for TX sites; Phase 1 acceptance prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Label strings and sizes match niche §4.2/§9 character for character (asserted in the unit test)
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**

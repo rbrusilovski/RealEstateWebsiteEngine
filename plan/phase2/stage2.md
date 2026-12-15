@@ -1,0 +1,217 @@
+# Stage 2: Compliance data foundation
+
+**End-user goal:** an engine maintainer (or an agent adding a state) can write state-profile, MLS-profile
+and term-list files, scope a rule to some states (or every state but one) and to page kinds, record rules
+that only the broker can confirm or that a later phase will check, and point a site at its MLS profile, and
+`re-engine data validate` / `content validate` enforce all of it with the Phase 1 provenance policy.
+**Validation:** a temporary engine root (`test/helpers/engine-root.js`) holding one file of each new kind,
+a rule excluded from CA, a checklist-only rule and a later-phase rule passes `data validate` (exit 0);
+`check --site` on a CA and a TX fixture shows the excluded rule applying only to TX and both special rules
+listed under "Rules to confirm"; bad variants of each fail with the documented rule ids.
+**Testing layer:** AUTONOMOUS
+**Depends on:** Roadmap Phase 1. Independent of Stage 1.
+
+## Step 2.1: Data kinds for compliance files
+- **Goal:** `DATA_KINDS` gains `state-profile`, `mls-profile` and `term-list`, each a `meta` envelope plus
+  a kind-specific header and optional `rules`, validated with the same provenance policy as rule files.
+- **Deliverables:**
+  - `packages/schema/src/data/kinds.js` (and any helper under `packages/schema/src/data/`):
+    - `state-profile`: `state` header with `code` (state code or `_unsupported`), `name`, `regulator`,
+      `supported` (boolean), optional `operator_warning` (required when `supported: false`).
+    - `mls-profile`: `mls` header with the niche §3.2 field set (`listing_firm_attribution`,
+      `mls_icon_url`, `copyright_notice`, `disclaimer_text`, `refresh_hours`, `last_updated_display`,
+      `sold_display_allowed`, `sold_display_years`, `confidential_fields`, `compensation_display`,
+      `avm_opt_out_supported`, `comments_opt_out_supported`) plus `example` (boolean) and `label`.
+    - `term-list`: `not_exhaustive: true` (literal), `reviewed_by` (`{ name, date }` or a `TODO:` value),
+      `categories[]` of `{ id, label, reason, alternatives[] (min 1), terms[] (min 1), guards[] }`.
+  - Policy in `packages/schema/src/data/policy.js`: a compliance-domain file's header facts are covered
+    by its `meta` provenance, so a compliance-domain `meta` needs `url` sources with `retrieved` and a
+    non-`engine` confidence (DATA-CONFIDENCE-INVALID / DATA-SOURCES-MISSING otherwise).
+  - Regenerated `data/schema/*.schema.json` (`npm run schemas:export`).
+  - `test/fixtures/data/good-*.yaml` and `bad-*.yaml` for each kind (e.g. `bad-term-list-exhaustive.yaml`,
+    `bad-mls-profile-missing-field.yaml`, `bad-state-profile-unsupported-no-warning.yaml`), all
+    `fixture: true`, plus tests in `packages/schema/test/data-schemas.test.js`.
+  - `docs/contracts/data-files.md`: the three kinds and the header provenance rule.
+- **Test case:**
+  - Setup: `npm ci`.
+  - Action: `node --test --import ./test/setup/no-network.js packages/schema/test/data-schemas.test.js
+    packages/cli/test/data-validate.test.js` (the CLI test runs `re-engine data validate` on every
+    `test/fixtures/data/good-*.yaml` and `bad-*.yaml` through `runCli`).
+  - Expected: each good fixture exits 0, each new bad fixture exits 1 with `DATA-SCHEMA` or the provenance
+    rule id the test names.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `npm run schemas:check` exits 0; `docs/contracts/data-files.md` updated
+  - [ ] Phase 1 acceptance A4b still passes for every bad fixture (old and new)
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 2.2: `applies_to` state exclusion and the out-of-scope finding policy
+- **Goal:** a rule can apply to every state except listed ones, `rules.appliesTo` honours it, and the
+  runner has a documented, tested answer for a plugin that reports a rule that does not apply to the site.
+- **Deliverables:**
+  - `packages/schema/src/data/rule.js`: `applies_to.exclude_states` (state codes; may not overlap
+    `states`); regenerated JSON Schemas.
+  - `packages/cli/src/rules/registry.js`: `appliesTo` handles `exclude_states` (a site licensed in an
+    excluded state is out of scope for that rule only when every license state is excluded; documented).
+  - `packages/cli/src/checks/runner.js`: `ctx.report()` of a rule that does not apply to the loaded site
+    (segment or states) is treated as a plugin bug (`CHECK-CRASHED`, exit 2), never dropped silently; a
+    helper `ctx.applies(ruleId)` lets plugins test scope first.
+  - Tests in `packages/cli/test/rules-registry.test.js` and `packages/cli/test/check-plugins.test.js`.
+  - `docs/contracts/data-files.md` and `docs/contracts/check-plugins.md` (replace the "advisory" and
+    "Severity by state" paragraphs with the Phase 2 behaviour).
+- **Test case:**
+  - Setup: temporary engine root with rules `X-ALL-BUT-CA` (`exclude_states: [CA]`) and `X-CA-ONLY`
+    (`states: [CA]`), and a fake plugin reporting each.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/rules-registry.test.js
+    packages/cli/test/check-plugins.test.js`.
+  - Expected: `appliesTo` returns true/false per a table covering TX, CA, CA+TX and no site; a fake plugin
+    reporting `X-CA-ONLY` on a TX site gets status `crashed` with `CHECK-CRASHED` and exit 2; a plugin that
+    checks `ctx.applies()` first reports nothing; a rule with a state in both lists fails `data validate`.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Contracts updated; `npm run schemas:check` exits 0
+  - [ ] FOLLOW-UPS item "Extend applies_to with a state exclusion ... decide whether ctx.report() drops or
+        rejects" marked `(done in Phase 2, step 2.2)` for its first two parts
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 2.3: Compliance markup contract, page kinds and markup helpers
+- **Goal:** `docs/contracts/compliance-markup.md` defines how pages mark what compliance checks verify and
+  how a page's kind is known, and a tested helper module finds those marks (with heuristic fallbacks) in a
+  parsed page.
+- **Deliverables:**
+  - `docs/contracts/compliance-markup.md`: attributes for contact points (`data-re-contact`), the identity
+    line and its parts (brokerage, team, licensee name, license number and type, states of licensure),
+    required links (`data-re-required-link="<rule id>"`), IDX blocks and their parts (disclaimer, MLS icon,
+    listing firm, copyright), sold-role labels, altered-image labels and original links, consent controls,
+    the EHO statement, the REALTOR® footnote and Block R image; page kind via
+    `<meta name="re-page-kind" content="...">` with URL-path heuristics when absent; heuristic fallbacks
+    (`tel:`/`mailto:` links and forms as contact points); which roadmap phase renders each (Phase 4–6).
+  - `packages/schema/src/data/rule.js` `PAGE_KINDS` extended with `listings-index` (search and listing
+    index pages, which Phase 3's JS budget needs) and any other kind the contract defines (e.g. `legal`);
+    regenerated JSON Schemas.
+  - `packages/cli/src/checks/compliance/markup.js`: `pageKind(page)`, `contactPoints(page)`,
+    `identityLines(page)`, `requiredLinks(page)`, `visibleText(page)` (text nodes outside script, style,
+    template and hidden elements, plus `alt` text), `nearestCommonBlock(a, b)` for adjacency.
+  - `packages/cli/test/compliance-markup.test.js` over inline HTML strings.
+  - `test/repo/docs.test.js` lists `compliance-markup.md`; `docs/architecture.md` §1.3 links it.
+- **Test case:**
+  - Setup: inline HTML snippets with and without markup for each helper.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-markup.test.js`.
+  - Expected: each helper returns the marked elements when markup is present and the heuristic result
+    when absent (e.g. a `tel:` link becomes a contact point; `/listings/` becomes `listings-index`);
+    hidden and script text is excluded from `visibleText`.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Contract written; docs test passes; `npm run schemas:check` exits 0
+  - [ ] FOLLOW-UPS item on `applies_to.pages` page kinds marked done (step 2.3)
+  - [ ] No regressions: regression gate passes, coverage thresholds met
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 2.4: Checklist-only and later-phase rules
+- **Goal:** data can hold rules that no Phase 2 check evaluates, either because only the broker can
+  confirm them (checklist-only) or because a later roadmap phase's check evaluates them, and neither kind
+  is ever silently unchecked.
+- **Deliverables:**
+  - Rule schema and policy (`packages/schema/src/data/rule.js`, `policy.js`): checklist-only rules use the
+    engine producer `engine.checklist` and must have severity `info`; later-phase rules carry
+    `deferred: { phase: <3..7>, reason }` and name the producer id that phase will register.
+  - `packages/cli/src/rules/registry.js` (`ENGINE_PRODUCERS` gains `engine.checklist`),
+    `packages/cli/src/checks/runner.js` and `packages/cli/src/commands/data-validate.js`: the producer
+    cross-check accepts a `deferred` rule whose producer is unregistered and rejects one whose producer is
+    registered (stale `deferred`) or whose phase is ≤ 2; nothing ever reports `engine.checklist` rules.
+  - Report: checklist-only and deferred rules that apply to the site appear in `rules_to_confirm` with a
+    `reason` (`checklist-only` or `checked from Phase N`), even though no plugin "ran" them.
+  - Tests: `packages/cli/test/rules-deferred.test.js` (temporary engine roots).
+  - `docs/contracts/data-files.md` and `docs/contracts/check-plugins.md` "Producers" sections.
+- **Test case:**
+  - Setup: temporary engine root with a compliance file holding `T-CHECKLIST` (`check: engine.checklist`,
+    `info`, unverified) and `T-DEFERRED` (`check: browser.prominence`, `deferred: { phase: 3, ... }`,
+    primary blocker), plus bad variants (checklist-only `warn`; deferred phase 2; deferred rule whose
+    producer is registered).
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/rules-deferred.test.js`.
+  - Expected: `data validate` exits 0 on the good root and 1 on each bad variant with the named rule id;
+    `check --site` exits 0 and its JSON `rules_to_confirm` contains both ids with their reasons; no finding
+    carries either id.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Contracts updated; `npm run schemas:check` exits 0
+  - [ ] FOLLOW-UPS item "Define how rules whose producer arrives in a later phase ..." marked done for its
+        representation half (step 2.4); the "Rules to confirm from the site's state" half stays for 6.1
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 2.5: `mls.profile` in site and intake
+- **Goal:** a site and an intake can name the MLS profile their listings follow, and validation fails when
+  the named profile is not loaded engine data.
+- **Deliverables:**
+  - `packages/schema/src/content/shared.js` (`mls.profile`, optional id; absent means `_strict-default`)
+    and `packages/schema/src/intake.js` (same field); regenerated `packages/schema/json/*.schema.json`.
+  - Validation in `content validate`, `intake validate` and `check --site`: an unknown profile id (not a
+    `meta.id` of a loaded `mls-profile` file) is a new core rule `MLS-PROFILE-UNKNOWN` (blocker, engine) in
+    `data/engine/core-rules.yaml` (version bump).
+  - Tests: `packages/schema/test/site.test.js`, `packages/schema/test/intake.test.js`,
+    `packages/cli/test/content-validate.test.js` with a temporary engine root holding one MLS profile.
+  - `docs/contracts/content-model.md` and `docs/contracts/intake-and-brief.md`; architecture rule counts.
+- **Test case:**
+  - Setup: temporary engine root containing `mls/test-mls.yaml` (`kind: mls-profile`, `meta.id: test-mls`);
+    copies of harbor with `mls.profile: test-mls` and `mls.profile: nope`.
+  - Action: `node --test --import ./test/setup/no-network.js packages/schema/test/site.test.js
+    packages/schema/test/intake.test.js packages/cli/test/content-validate.test.js`.
+  - Expected: `test-mls` validates (exit 0); `nope` gives `MLS-PROFILE-UNKNOWN` at `/mls/profile` (exit 1)
+    in content validate, intake validate and check; an absent profile is valid.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `npm run schemas:check` exits 0; contracts and rule counts updated (`test/repo/docs.test.js` passes)
+  - [ ] FOLLOW-UPS item "Add optional mls.profile" marked done (step 2.5)
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 2.6: Core-rules overflow fix lines
+- **Goal:** the fix line of every rule that can carry the "too many schema errors" overflow tells the
+  operator what to do in that case, proven by a Markdown report test.
+- **Deliverables:**
+  - `data/engine/core-rules.yaml`: `CONTENT-SCHEMA`, `INTAKE-SCHEMA`, `BRIEF-SCHEMA` and `DATA-SCHEMA`
+    fix lines reworded (e.g. "Correct the field named in the message; if validation stopped, find the list
+    with very many invalid items."); `KNOWLEDGE-FRONTMATTER` reworded or its overflow routed to
+    `DATA-SCHEMA` (the step records which); version bump.
+  - `packages/cli/test/schema-bounded.test.js` (or a new `report-overflow-fix.test.js`): the md report for
+    an intake with 140 000 invalid `people[0].licenses` beside 200 000 valid `mls.names` shows the new Fix
+    line.
+  - `CHANGELOG.md` entry; goldens updated only where the fix text appears.
+- **Test case:**
+  - Setup: generated oversized intake in a temp directory.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/schema-bounded.test.js`.
+  - Expected: the Markdown report contains the reworded `Fix:` line for `INTAKE-SCHEMA`, and the knowledge
+    case behaves as the step chose.
+  - Pass signal: the test command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Core-rules version bumped; CHANGELOG and architecture counts in step (`test/repo/docs.test.js`)
+  - [ ] FOLLOW-UPS item "reword the fix line ... overflow" marked done (step 2.6)
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**

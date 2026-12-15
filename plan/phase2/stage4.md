@@ -1,0 +1,170 @@
+# Stage 4: Copy and form compliance linters
+
+**End-user goal:** an agent writing a client's copy and lead forms runs `re-engine check` (and
+`content validate` for content files) and gets every fair-housing phrase, REALTOR® mark misuse, "free"
+claim, Reg Z trigger without its terms, missing EHO statement and wrong SMS consent control flagged, each
+with the reason and a property-focused or compliant alternative, while ordinary phrases such as "family
+room", "walk-in closet" and "near the park" pass.
+**Validation:** the compliance fixture runner passes with `fh-violations`, `regz-payment-no-terms`,
+`consent-prechecked` and `consent-bundled-with-terms` exiting 1 with exactly their expected rule ids, the
+REALTOR® and "free" fixtures doing the same, and every good fixture plus `html/minimal` still exiting 0;
+`content validate` on a copy of harbor with a flagged neighborhood note exits 1 with the fair-housing rule;
+the guard tests pass.
+**Testing layer:** AUTONOMOUS
+**Depends on:** Stage 3 (fixture runner, state clients, compliance plugin index). Stage 2 for data kinds.
+
+## Step 4.1: Fair-housing terms data and linter
+- **Goal:** a versioned, explicitly non-exhaustive fair-housing term list drives a linter over built page
+  text and site content files that flags (as `confirm`) each match with its category's reason and
+  alternatives, and never flags the guard phrases.
+- **Deliverables:**
+  - `data/compliance/fair-housing-terms.yaml` (`kind: term-list`, `not_exhaustive: true`, `reviewed_by`
+    pending as a `TODO:` value until a human reviews it): categories from niche §4.1 (familial status and
+    ages; preferred occupants such as students, singles, couples, empty nesters, retirees; religion and
+    religious landmarks; race, color, national origin and ethnic landmarks; disability; sex, sexual
+    orientation and gender identity; exclusivity words applied to neighborhoods; safety code words
+    ("safe", "crime-free", "good area", "up-and-coming"); source-of-income exclusions ("no Section 8");
+    demographic composition and school or neighborhood ratings (N27)); one `FH-<CATEGORY>` rule per
+    category (`confirm`, sources HUD advertising page and NAR guidance), guards per category.
+  - `data/compliance/federal.yaml` (`kind: rules`) started with `FHA-AD-TARGETING` (`engine.checklist`,
+    primary, info: paid housing ads must not target by protected traits or proxies and should use the
+    platform's housing special ad category; HUD page and the withdrawn-guidance Federal Register notice;
+    explained by Step 6.4's `ad-targeting.md`), and each state file gains `<ST>-PROTECTED-CLASSES` as an
+    `engine.checklist` unverified `info` rule (the report gives no state lists) (A4).
+  - `packages/cli/src/checks/compliance/fair-housing.js` (plugin `compliance.fair-housing`, commands
+    `check` and `content-validate`; split into an HTML plugin and a content plugin if the runner's
+    every-input-required rule needs it; word-boundary, case-insensitive matching on
+    `visibleText` and content string fields and bodies; message names the phrase, `evidence` holds
+    `{ category, reason, alternatives }`; exports a pure `lintFairHousing(text, data)` for Step 6.5).
+  - Fixture `test/fixtures/html/compliance/fh-violations/` (at least one term per category) and
+    `packages/cli/test/compliance-fair-housing.test.js` (one positive per category, guards "family room",
+    "walk-in closet", "near the park" plus each category's guards, a content-file case).
+  - Harbor content and every good fixture checked clean (edited only if a real flag appears, with the
+    edit noted in the evidence).
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js
+    packages/cli/test/compliance-fair-housing.test.js packages/cli/test/compliance-fixtures.test.js &&
+    bash scripts/acceptance/phase-1.sh`.
+  - Expected: every category yields at least one `FH-*` finding with non-empty `reason` and
+    `alternatives`; guard phrases yield none; `fh-violations` exits 1 with exactly the `FH-*` ids it
+    targets; acknowledging one finding in a copy's `site.yaml` turns it `acknowledged`; Phase 1 acceptance
+    prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] The term list says `not_exhaustive: true` and nowhere calls itself approved; provenance test passes
+  - [ ] No regressions: regression gate passes, coverage thresholds met
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 4.2: REALTOR® marks and NAR Article 12 linter
+- **Goal:** `check --site` enforces the REALTOR® mark rules and NAR Article 12's firm-name and
+  state-of-licensure display for member clients, and blocks the term for non-members.
+- **Deliverables:**
+  - `data/compliance/realtor-marks.yaml`: rules for case and ® (`REALTOR-CASE`), adjacency to a member or
+    brokerage name (`REALTOR-ADJACENT`), no descriptors (`REALTOR-DESCRIPTOR`), definition footnote on the
+    page of first use (`REALTOR-FOOTNOTE`), Block R only from an official upload with minimum size and
+    isolation params (`REALTOR-BLOCK-R`; size and isolation as `deferred: { phase: 3 }`), member flag
+    (`REALTOR-NON-MEMBER`); source: NAR Membership Marks Manual [P].
+  - `data/compliance/nar-code.yaml`: `NAR-12-5` (firm name shown clearly), `NAR-12-9` (firm name and
+    states of licensure on member sites), `NAR-12-11` (privacy statement on sharing or selling consumer
+    data; producer is Phase 6's legal pages, so `deferred: { phase: 6 }`); 12-1 and 12-7 are added by
+    Steps 4.3 and 5.2 with their checks.
+  - `packages/cli/src/checks/compliance/realtor.js` (plugin `compliance.realtor`; reads
+    `is_realtor_member`; Block R detection per the markup contract).
+  - Fixtures `test/fixtures/html/compliance/{realtor-marks-misuse, realtor-non-member}/` and
+    `packages/cli/test/compliance-realtor.test.js`; harbor (a member) and `html/minimal` kept compliant
+    (state of licensure shown).
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-realtor.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`.
+  - Expected: lowercase "realtor", a missing ®, "Top Chicago REALTOR®", a mark not next to a name, a
+    missing footnote and a non-official Block R each yield their rule; a non-member using the term yields
+    `REALTOR-NON-MEMBER`; email addresses and domains in lowercase are not flagged; the two fixtures exit 1
+    with exactly their ids; good fixtures exit 0; Phase 1 acceptance prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `docs/contracts/compliance-markup.md` covers the footnote and Block R marks as implemented
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 4.3: "Free" linter and Reg Z trigger check
+- **Goal:** `check --site` flags "free", "no cost to you" and "seller pays" claims about buyer or seller
+  services (NAR 12-1 and the settlement), and blocks a mortgage ad that states a Reg Z trigger term without
+  the required disclosures.
+- **Deliverables:**
+  - `data/compliance/nar-code.yaml` gains `NAR-12-1` (`confirm`, flag-not-reject (A5); phrase list and
+    guards such as "toll-free", "feel free", "carefree", "free of", "freeway" in params); version bump.
+  - `data/compliance/reg-z-triggers.yaml`: `REGZ-TRIGGER` (blocker, 12 CFR §1026.24(d) via CFPB [P]):
+    trigger terms (down payment amount or percent, number of payments or term, payment amount, finance
+    charge) and required disclosures (down payment, terms of repayment, "APR" and whether it may increase)
+    in params.
+  - `packages/cli/src/checks/compliance/free-claims.js` and `reg-z.js` (block-level scope: a trigger and
+    its disclosures must sit in the same nearest common block, per the markup contract).
+  - Fixtures `test/fixtures/html/compliance/{regz-payment-no-terms, free-to-buyers}/` and
+    `packages/cli/test/compliance-free-regz.test.js` (a payment example with full terms passes; "free
+    consultation" in a service line is flagged; guards pass).
+  - Good fixtures and `html/minimal` stay clean.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-free-regz.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`.
+  - Expected: `regz-payment-no-terms` exits 1 with only `REGZ-TRIGGER`; `free-to-buyers` exits 1 with only
+    `NAR-12-1`; the full-terms example and the guards give no finding; Phase 1 acceptance prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] Split-line note: if this step is moved to Phase 3 under A13, the move is recorded in the decisions
+        log and this step is marked `[!]` with the reason instead of being dropped
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**
+
+## Step 4.4: EHO statement and SMS consent markup checks
+- **Goal:** `check --site` warns when the Equal Housing Opportunity statement is missing and blocks lead
+  forms whose SMS consent box is pre-checked, bundled with terms acceptance or missing its disclosure.
+- **Deliverables:**
+  - `data/compliance/federal.yaml`: `EHO-STATEMENT` (warn: recommended, not federally mandated for
+    websites per the 1996 Part 109 removal [P]); `EHO-WEBSITE-MANDATE` (`engine.checklist`, unverified,
+    info: whether any priority state mandates it); `CAN-SPAM-POSTAL-ADDRESS` and `TCPA-WRITTEN-CONSENT`
+    (`engine.checklist`, primary, info: newsletter mail needs a valid postal address, FTC [P]; telemarketing
+    texts need prior express written consent, 47 CFR §64.1200(f)(9) [P]; Phase 6's forms and lead handler
+    implement them); version bump.
+  - `data/compliance/consent.yaml`: `CONSENT-SMS-UNCHECKED` (blocker, Twilio error 30925 [P]),
+    `CONSENT-SMS-SEPARATE` (blocker: terms or privacy acceptance is not SMS consent [P]),
+    `CONSENT-SMS-DISCLOSURE` (disclosure names the business and says consent is not a condition of
+    purchase, with links to the privacy policy and SMS terms; severity per label),
+    `CONSENT-10DLC-WORDING` (`engine.checklist`, unverified, info: frequency, rates, STOP/HELP wording).
+  - `packages/cli/src/checks/compliance/eho.js` and `consent.js` (forms that collect a phone number per the
+    markup contract, with `input[type=tel]` as the fallback).
+  - Fixtures `test/fixtures/html/compliance/{consent-prechecked, consent-bundled-with-terms}/` (plus a good
+    form inside one good fixture) and `packages/cli/test/compliance-eho-consent.test.js`.
+  - Good fixtures and `html/minimal` carry the EHO statement.
+- **Test case:**
+  - Setup: `npm ci`; clock pinned.
+  - Action: `node --test --import ./test/setup/no-network.js
+    packages/cli/test/compliance-eho-consent.test.js packages/cli/test/compliance-fixtures.test.js &&
+    bash scripts/acceptance/phase-1.sh`.
+  - Expected: `consent-prechecked` exits 1 with only `CONSENT-SMS-UNCHECKED`; `consent-bundled-with-terms`
+    exits 1 with only `CONSENT-SMS-SEPARATE`; a page without the EHO statement gives an `EHO-STATEMENT`
+    warn and exit 0; the good form passes; the four checklist-only rules appear in `rules_to_confirm`;
+    Phase 1 acceptance prints `ALL PASS`.
+  - Pass signal: the combined command exits 0.
+- **Completion criteria:**
+  - [ ] Test passes (pass signal observed)
+  - [ ] `docs/contracts/compliance-markup.md` consent and EHO marks match the implementation
+  - [ ] No regressions: regression gate passes
+  - [ ] Committed on `phase-2`
+- **Status:** [ ]
+- **Evidence:**
+- **Notes:**

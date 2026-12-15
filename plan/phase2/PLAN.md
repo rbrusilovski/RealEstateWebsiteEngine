@@ -1,0 +1,204 @@
+# Roadmap Phase 2: Compliance rules data and compliance checks
+
+## Goal
+Encode the niche report's compliance rules as cited, versioned data under `data/compliance/`, check built
+HTML, site content and intake against them with `re-engine`, explain them in `knowledge/compliance/`, write
+the compliance markup contract, report every unconfirmed rule to the broker of record, and expose the same
+functions to agents through the engine's MCP server (`packages/mcp`, declared in `.mcp.json`).
+Maps to `docs/research/roadmap.md` (copy of `process/roadmap/ROADMAP.md`) § "Phase 2: Compliance rules data
+and compliance checks", together with § 1.8 "MCP server" and the Phase 2 rows of § 3 "Traceability".
+
+## Assumptions
+Every item is a planner decision that the roadmap, research, decisions log or follow-ups do not settle.
+
+- **A1 Rule values live in rule `params`.** Each checked requirement is one rule id whose `params` carry the
+  state's or MLS's values (labels, sizes, terms), validated by the producing plugin's `paramsSchemas`. State,
+  MLS and term files are new data kinds that wrap a small header around `rules`. Why: one rule id then
+  appears in the data, the finding and the knowledge text (roadmap § 1.3), and the Phase 1 machinery
+  (registry, policy, `paramsSchemas`) already enforces it.
+- **A2 Rules land with their producer.** `data validate` and `check` refuse a rule whose `check` is not a
+  registered producer (Phase 1, J1-3). So each check step adds its own rules to the data files, and
+  Stage 2 defines two representations that need no running check: checklist-only rules (always `info`,
+  listed for the broker, never emitted) and rules whose producer arrives in a later roadmap phase (e.g.
+  Phase 3's computed-size prominence rules). Both are listed in "Rules to confirm" and the broker
+  checklist, so nothing is silently unchecked.
+- **A3 Severity follows the evidence label mechanically.** [P] → `confidence: primary` (may block),
+  [S] → `secondary` (at most `confirm`), [UNVERIFIED] → `unverified` (`info`, checklist-only). Values come
+  only from `docs/research/niche.md`; no step does new legal research. A fact a check needs that the report
+  does not give (for example an exact NY notice link label) is made a configurable param or a checklist
+  item, never invented.
+- **A4 The seven roadmap-listed items are encoded as `unverified`/`info` even where the niche report labels
+  them [S]** (NY Reasonable Accommodation link and SOP, AB 723 effective date, NAR January 2026 MLS changes).
+  The roadmap's acceptance criterion requires `confidence: unverified` and `info` for every listed item;
+  that is stricter than [S], so it is allowed by the policy.
+- **A5 Copy linters flag, they never block.** Fair-housing and "free" flags are `confirm` findings: they
+  fail `check` (exit 1) until the operator or broker acknowledges each one, which satisfies both "flags
+  rather than auto-rejects" (roadmap risk) and "`fh-violations` exits 1" (golden test).
+- **A6 Bad fixtures need exit 1, not a particular severity.** Where the evidence label allows only
+  `confirm`, an unacknowledged confirm still exits 1. Each golden test records the rule ids and severities
+  the building step chose under A3.
+- **A7 MCP implementation choice is left to Step 1.1's ADR**, with the planner's lean recorded: a minimal
+  zero-dependency stdio JSON-RPC server. `npm view @modelcontextprotocol/sdk` on 2026-12-15 shows 1.32.2
+  with 17 runtime dependencies (express, hono, cors, jose, eventsource, express-rate-limit, ...), heavy for
+  a plugin that already needs a first-run `npm ci` (roadmap R3). Either way the client test speaks the real
+  wire protocol to a spawned server.
+- **A8 One implementation, two front ends.** Step 1.2 adds a programmatic API (`packages/cli/src/api.js`,
+  exported as `@website-engine/cli/api`) that returns report objects; CLI commands and MCP tools both call
+  it. Lookup tools (Step 6.5) call functions exported next to the checks; `packages/mcp` holds no rules.
+- **A9 `--broker-checklist` requires `--site` and `--out-dir`** and writes `<out-dir>/broker-checklist.md`
+  (usage error, exit 2, otherwise). The roadmap does not say where the file goes; this keeps every write
+  inside a directory the caller names (the same rule § 1.8 sets for MCP tools).
+- **A10 Phase 1 acceptance stays true.** `scripts/acceptance/phase-1.sh` (A6a: `check html/minimal --site
+  harbor-solo-tx` exits 0; A6e: the only release blocker is FIXTURE-CONTENT) would fail once TX compliance
+  checks run. Steps that add checks update `test/fixtures/html/minimal/` and the harbor fixture so they are
+  compliant (and acknowledge any confirm finding in harbor's `site.yaml`), instead of weakening a Phase 1
+  test. Goldens whose plugin list changes are regenerated with the diff described in the step's evidence.
+- **A11 Unsupported state and segment are engine rules.** `INTAKE-STATE-UNSUPPORTED` and
+  `INTAKE-SEGMENT-UNSUPPORTED` (confirm, category engine) live in `data/engine/core-rules.yaml`, because
+  compliance-domain rules need URL sources and they encode an engine policy, not a legal fact.
+  `data/compliance/states/_unsupported.yaml` holds the federal-only profile and the operator warning text.
+- **A12 Compliance HTML fixtures are folders** `test/fixtures/html/compliance/<name>/` holding `dist/`,
+  an optional `site/` (when the case needs its own site data) and `expect.yaml` (`site`, `exit`, exact set
+  of open blocker and confirm rule ids, optional warn ids). One golden runner checks them all. Base client
+  fixtures per state live in `test/fixtures/clients/` beside `harbor-solo-tx` (TX).
+- **A13 Split line (fallback only).** Everything is planned in Phase 2. If the phase runs over budget, the
+  roadmap allows moving Steps 4.3's Reg Z half and 5.4 (staleness) and Step 6.5 (lookup tools) to Phase 3,
+  recorded in the build report and accepted by the judge; the server, the validate and check tools and the
+  cross-check test (Stage 1) never move.
+- **A14 Six stages.** Within the 3–7 range: the MCP foundation is independent and the most novel (first,
+  so it fails cheaply); the data representation is the dependency of everything else; the checks split by
+  where they look (identity and onboarding, copy and forms, listings and IDX); reporting, knowledge, lookups
+  and acceptance close the phase.
+
+Traceability (roadmap Phase 2 item → step):
+
+| Roadmap item | Step(s) |
+|---|---|
+| federal.yaml (FHA, EHO, TCPA/10DLC, CAN-SPAM, NAR settlement compensation) | 4.1, 4.4, 5.1 |
+| states/CA, TX, FL, NY, WA.yaml; states/_unsupported.yaml | 3.2, 3.4, 3.5, 5.3, 5.4 |
+| mls/_strict-default.yaml, mls/example-nnrmls.yaml | 5.1 |
+| fair-housing-terms.yaml | 4.1 |
+| realtor-marks.yaml, nar-code.yaml (12-1, 12-5, 12-7, 12-9, 12-11) | 4.2, 4.3, 5.2 |
+| consent.yaml, reg-z-triggers.yaml | 4.4, 4.3 |
+| [UNVERIFIED]/[S] items kept unverified; TX inspector rule not encoded | 3.5, 4.1, 4.4, 5.1, 5.3, 6.3 |
+| Checks: identity, license numbers | 3.4 |
+| Checks: required links, license-type labels | 3.5 |
+| Checks: REALTOR® linter; "free" linter | 4.2; 4.3 |
+| Checks: sold role; altered image; IDX/MLS display; staleness | 5.2; 5.3; 5.1; 5.4 |
+| Checks: fair-housing linter; consent markup; Reg Z; EHO | 4.1; 4.4; 4.3; 4.4 |
+| intake validate: team names per state; unsupported state/segment acknowledgment | 3.2; 3.3 |
+| Report header, "Rules to confirm", `--broker-checklist` | 6.1 |
+| docs/contracts/compliance-markup.md | 2.3 |
+| knowledge/compliance/*.md (10 files, incl. ad-targeting N30) | 6.4 |
+| MCP: packages/mcp, .mcp.json, ADR, validate and check tools, cross-check | 1.1–1.4 |
+| MCP: lookup tools; all-tools stdio test | 6.5 |
+| Fixture list (16 named + one good per state + OR intake) | 3.1, 3.3–3.5, 4.1–4.4, 5.1–5.3 |
+| Acceptance criteria (all) | 6.6 (script), each owning step (tests) |
+| Follow-ups "For Phase 2" (plan/FOLLOW-UPS.md, 7 items) | 6.2; 2.4 + 6.1; 3.3; 2.2 + 2.3; 2.5; 3.2; 2.6 |
+
+## Stage table
+| Stage | End-user goal | Testing layer | Steps | Depends on |
+|---|---|---|---|---|
+| 1 | An agent can validate intake, briefs, content and data and run `check` through the engine's MCP server in one tool call each, getting the same JSON report as the CLI | AUTONOMOUS | 4 | Roadmap Phase 1 |
+| 2 | An engine maintainer can write state, MLS and term-list compliance data, scope rules by state and page kind, and record rules checked later or only by the broker, and `data validate` enforces it | AUTONOMOUS | 6 | Roadmap Phase 1 |
+| 3 | An agent onboarding a CA, TX, FL, NY or WA client gets team-name verdicts and state-support gating from `intake validate`, and `check` flags missing identity, license numbers, required links and wrong license labels on built pages | AUTONOMOUS | 5 | Stage 2 |
+| 4 | An agent's copy and lead forms are checked for fair-housing language, REALTOR® mark misuse, "free" claims, Reg Z triggers, the EHO statement and SMS consent markup, each flag with a reason and a fix | AUTONOMOUS | 4 | Stage 3 |
+| 5 | An agent showing listings gets IDX display, sold-role, altered-image and staleness checks driven by the client's MLS profile and state | AUTONOMOUS | 4 | Stage 3 |
+| 6 | An operator gets a broker checklist of every rule to confirm for the client's state, agents can look up requirements in one MCP call, and the knowledge base explains every rule | AUTONOMOUS | 6 | Stages 1, 4, 5 |
+
+## Status board
+- Step 1.1 [ ] ADR-0005 and the stdio server core
+- Step 1.2 [ ] Programmatic CLI API shared by both front ends
+- Step 1.3 [ ] Validate and check MCP tools
+- Step 1.4 [ ] Plugin `.mcp.json`, CLI/MCP registry cross-check, MCP contract
+- Step 2.1 [ ] Data kinds for compliance files
+- Step 2.2 [ ] `applies_to` state exclusion and the out-of-scope finding policy
+- Step 2.3 [ ] Compliance markup contract, page kinds and markup helpers
+- Step 2.4 [ ] Checklist-only and later-phase rules
+- Step 2.5 [ ] `mls.profile` in site and intake
+- Step 2.6 [ ] Core-rules overflow fix lines
+- Step 3.1 [ ] Per-state client fixtures and the compliance fixture runner
+- Step 3.2 [ ] State profiles and team-name validation
+- Step 3.3 [ ] Unsupported state and segment acknowledgment in `intake validate`
+- Step 3.4 [ ] Identity and license-number checks
+- Step 3.5 [ ] Required links and license-type labels
+- Step 4.1 [ ] Fair-housing terms data and linter
+- Step 4.2 [ ] REALTOR® marks and NAR Article 12 linter
+- Step 4.3 [ ] "Free" linter and Reg Z trigger check
+- Step 4.4 [ ] EHO statement and SMS consent markup checks
+- Step 5.1 [ ] MLS profiles and IDX display check
+- Step 5.2 [ ] Sold-role and listing photo-rights checks
+- Step 5.3 [ ] Altered-image check
+- Step 5.4 [ ] Listing and statistic staleness check
+- Step 6.1 [ ] Report header, Rules to confirm from data, `--broker-checklist`
+- Step 6.2 [ ] Release staleness scoped to the site's rules
+- Step 6.3 [ ] Compliance data completeness tests
+- Step 6.4 [ ] Compliance knowledge files
+- Step 6.5 [ ] MCP lookup tools
+- Step 6.6 [ ] Phase 2 acceptance script and docs
+
+## Conventions
+- **Repo and branch:** `/home/claude/realestatewebsiteengine`, branch `phase-2` (never `main`; the phase PR
+  merges it). The roadmap's `/home/user/website-engine` path is historical. Node 22 (`node --version` ≥
+  22.23.4; `export PATH=/opt/node22/bin:$PATH` if `node` is missing). npm workspaces `packages/*`; a new
+  workspace (`packages/mcp`) is picked up by the existing globs.
+- **Commands:**
+  - Test: `npm test` (node:test over `packages/*/test/**/*.test.js` and `test/repo/**/*.test.js`, always
+    with `test/setup/no-network.js`).
+  - Coverage: `npm run test:coverage` (thresholds lines 85, branches 75, functions 85 over
+    `packages/*/src/**`, which includes `packages/mcp/src/**`).
+  - Schema drift: `npm run schemas:export` after a schema change, then `npm run schemas:check` (exit 0).
+  - Data: `node packages/cli/bin/re-engine.js data validate` (exit 0 on the repo).
+  - Plugin: `claude plugin validate .` (Claude Code 2.1.347; exit 0; directory warnings about README,
+    LICENSE, icon and network hosts are non-gating).
+  - Acceptance: `npm run acceptance` (Step 6.6 makes it run `scripts/acceptance/phase-1.sh` then
+    `scripts/acceptance/phase-2.sh`).
+  - Lint, build, typecheck: **none exist and this plan adds none.** The engine is plain ESM JavaScript
+    with JSDoc and no build step (Phase 1 decision K1). Syntax is proven by the test suite importing every
+    module.
+- **Regression gate at the end of every step:** `npm test` exits 0, `npm run schemas:check` exits 0,
+  `node packages/cli/bin/re-engine.js data validate` exits 0, and `bash scripts/acceptance/phase-1.sh`
+  ends with `ALL PASS` (A10). Steps that touch `packages/*/src` also run `npm run test:coverage`. Steps that
+  touch `.claude-plugin/`, `.mcp.json` or `packages/mcp` also run `claude plugin validate .`.
+- **Commits:** at least one commit per step on `phase-2`, message `phase2 step <S>.<n>: <summary>`, blank
+  line, trailer `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`. Fix commits for a step use
+  `phase2 step <S>.<n> fix: <summary>`. Plan updates (status, evidence) are committed with the step. Never
+  push from a step; the boss pushes.
+- **One builder, one sitting:** each step is built by one coding agent without sub-agents. A step names
+  every file it touches; it reads the contracts it extends before editing.
+- **Dependencies:** npm registry only (other download hosts may be refused). Every new dependency is pinned
+  exactly (`.npmrc` has `save-exact`), lockfile committed, installed with `npm ci`, and listed in
+  `DEPENDENCIES.md` with version, workspace, kind, purpose, reason and licence in the same step
+  (`test/repo/dependencies-doc.test.js` enforces it). Record `npm audit --omit=dev` in the step evidence.
+- **Rule data:**
+  - Compliance rules live under `data/compliance/` (domain `compliance`): own `sources` (each with `url`,
+    `retrieved: 2026-12-15`, evidence label P or S as the niche report gives it), `last_verified:
+    2026-12-15`, a `verify_note` saying where to re-read the rule, `confidence` mapped by A3, and
+    `non_suppressible: true`.
+  - Rule ids are UPPER-KEBAB: state rules start with the state code (`TX-IABS-LINK`), national ones with
+    their area (`FH-`, `REALTOR-`, `NAR-12-1`, `IDX-`, `CONSENT-`, `REGZ-`, `EHO-`, `LISTING-`, `MLS-`).
+  - Plugins are `compliance.<area>` in `packages/cli/src/checks/compliance/<area>.js`, tagged `compliance`
+    and `<area>`, exported through `packages/cli/src/checks/compliance/index.js` and registered once in
+    `packages/cli/src/checks/index.js`.
+  - Version bumps: a step that changes a rule in a data file already committed on `phase-2` bumps that
+    file's `meta.version` by 1 in the same commit; any change to `data/engine/core-rules.yaml` rules bumps
+    its version (currently 4) and keeps the rule counts in `docs/architecture.md` and `CHANGELOG.md` in
+    step with it (`test/repo/docs.test.js`, J2-4).
+- **Docs in sync:** a change to a command, flag, finding, report key, data shape, markup attribute or tool
+  updates the matching file in `docs/contracts/` (and `docs/architecture.md` where the layout changes) in
+  the same step; new contracts docs are added to the list in `test/repo/docs.test.js`. Report shape changes
+  keep `report_version: 1` (new optional keys only) and regenerate `packages/cli/schema/report.schema.json`.
+- **Fixtures:** made-up names and businesses, phones `555-0100`..`555-0199` (any area code), `.test`
+  domains, `fixture: true` on every client document and license (`test/repo/fixture-hygiene.test.js`).
+  Images come from `test/fixtures/tools/make-png.js`. Compliance HTML fixtures follow A12.
+- **Clock and network:** tests that assert release, staleness or date-dependent results pin
+  `RE_ENGINE_NOW=2026-12-15T12:00:00Z` (the `runCli` helper's default). Child processes (CLI, MCP server)
+  get the no-network hook through `NODE_OPTIONS=--import=<test/setup/no-network.js>`, as
+  `test/helpers/run-cli.js` does. MCP code is also tested in-process (dispatcher called directly) so
+  coverage does not depend on child-process collection.
+- **Compliance wording:** every compliance report, broker checklist, knowledge file and compliance MCP
+  answer carries "Compliance checklist for review by your broker of record. Not legal advice." (knowledge
+  files may say "Nothing here is legal advice." in their body as well).
+
+## Revision log
+- 2026-12-15 — Plan written (step 4a, planner agent) — first version.
