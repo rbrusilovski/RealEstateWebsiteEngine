@@ -1,0 +1,54 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import tls from 'node:tls';
+import dns from 'node:dns';
+
+const blocked = (fn) => assert.throws(fn, { code: 'ERR_NETWORK_BLOCKED' });
+
+test('setup hook is active', () => {
+  assert.equal(globalThis.__RE_ENGINE_NO_NETWORK__, true);
+});
+
+test('fetch to a non-loopback host is rejected', async () => {
+  await assert.rejects(fetch('https://example.com/'), { code: 'ERR_NETWORK_BLOCKED' });
+  await assert.rejects(fetch(new URL('http://registry.npmjs.org/')), { code: 'ERR_NETWORK_BLOCKED' });
+});
+
+test('http(s).request and get to a non-loopback host throw', () => {
+  blocked(() => http.request('http://example.com/'));
+  blocked(() => http.get({ host: 'example.com', path: '/' }));
+  blocked(() => https.request({ hostname: 'example.com' }));
+  blocked(() => https.get(new URL('https://example.com/')));
+});
+
+test('net, tls and dns to a non-loopback host throw', async () => {
+  blocked(() => net.connect(443, 'example.com'));
+  blocked(() => net.createConnection({ host: 'example.com', port: 80 }));
+  blocked(() => new net.Socket().connect(80, 'example.com'));
+  blocked(() => tls.connect({ host: 'example.com', port: 443 }));
+  blocked(() => dns.lookup('example.com', () => {}));
+  await assert.rejects(dns.promises.lookup('example.com'), { code: 'ERR_NETWORK_BLOCKED' });
+});
+
+test('loopback is allowed', async () => {
+  const server = http.createServer((req, res) => res.end('ok'));
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { port } = server.address();
+  try {
+    const res = await fetch(`http://127.0.0.1:${port}/`);
+    assert.equal(await res.text(), 'ok');
+    const body = await new Promise((resolve, reject) => {
+      http.get({ host: 'localhost', port, path: '/' }, (r) => {
+        let d = ''; r.on('data', (c) => { d += c; }); r.on('end', () => resolve(d));
+      }).on('error', reject);
+    });
+    assert.equal(body, 'ok');
+    const addr = await dns.promises.lookup('localhost');
+    assert.ok(addr.address);
+  } finally {
+    server.close();
+  }
+});

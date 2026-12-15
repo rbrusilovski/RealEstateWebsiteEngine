@@ -1,0 +1,7 @@
+{
+  "name": "website-engine",
+  "version": "0.1.0",
+  "description": "Skills, knowledge, rule data, an Astro template and checkers for building non-generic, compliance-aware websites for small real estate businesses.",
+  "author": { "name": "Ricky" },
+  "keywords": ["real-estate", "websites", "astro", "compliance", "accessibility"]
+}

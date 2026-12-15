@@ -1,0 +1,10 @@
+# data/
+
+Rule data for the engine. Every `*.yaml` file under `data/` (except `data/schema/`) is a data file:
+a `meta` envelope (id, title, kind, domain, version, last_verified, confidence, sources, verify_note)
+plus kind-specific top-level keys and an optional `rules` list. Validate with `re-engine data validate`.
+
+- `engine/core-rules.yaml`: metadata for every rule the CLI itself emits.
+- `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
+
+This README is not validated. See `docs/contracts/data-files.md`.

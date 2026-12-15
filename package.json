@@ -1,0 +1,27 @@
+{
+  "name": "website-engine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "Real estate website engine: Claude Code plugin with schemas, rule data and the re-engine CLI.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "node --test --import ./test/setup/no-network.js \"packages/*/test/**/*.test.js\" \"test/**/*.test.js\"",
+    "test:coverage": "node --test --import ./test/setup/no-network.js --experimental-test-coverage --test-coverage-include=\"packages/*/src/**\" --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 \"packages/*/test/**/*.test.js\" \"test/**/*.test.js\"",
+    "schemas:export": "node scripts/export-json-schemas.js",
+    "schemas:check": "node scripts/export-json-schemas.js --check",
+    "validate:plugin": "claude plugin validate .",
+    "re-engine": "node packages/cli/bin/re-engine.js",
+    "acceptance": "bash scripts/acceptance/phase-1.sh"
+  },
+  "devDependencies": {
+    "ajv": "8.20.0",
+    "ajv-formats": "3.0.1"
+  }
+}
