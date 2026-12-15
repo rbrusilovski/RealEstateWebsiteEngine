@@ -43,6 +43,7 @@ test('README and cli.md list every CLI command from the registry', () => {
     assert.ok(readme.includes(`re-engine ${cmd.name}`), `README missing ${cmd.name}`);
     assert.ok(cli.includes(`\`${cmd.name}\``), `cli.md missing ${cmd.name}`);
   }
+  assert.match(readme, /^## Shared snapshot$/m);
 });
 
 test('package READMEs and MIGRATIONS.md exist', () => {
