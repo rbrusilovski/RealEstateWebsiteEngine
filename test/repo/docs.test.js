@@ -128,3 +128,13 @@ test('J2-10: suppressions-and-acks.md explains duplicate-id suffixes', () => {
   assert.ok(doc.includes('Suffixes follow report sort order, so they are not line-independent'));
   assert.ok(doc.includes('To cover every duplicate, use a `file` or `page` target instead of a finding id'));
 });
+
+test('J4-2: both contracts state how targets match a bucket overflow, the finding-id case included', () => {
+  const sa = read('docs', 'contracts', 'suppressions-and-acks.md').replace(/\s+/g, ' ');
+  assert.ok(sa.includes("a `finding` target, or an acknowledgment by id, covers it only by naming the overflow's own id"));
+  assert.ok(sa.includes('a `selector` target never does (the overflow stays open: fail closed)'));
+  assert.ok(sa.includes('Cover a saturated bucket with a `file` or `page` target'));
+  assert.ok(sa.includes('`SUPPRESSION-UNUSED` (or `ACK-UNUSED`)'));
+  const fr = read('docs', 'contracts', 'findings-and-reports.md').replace(/\s+/g, ' ');
+  assert.ok(fr.includes("a `finding` target (or an acknowledgment by id) matches an overflow only by naming the overflow's own id"));
+});

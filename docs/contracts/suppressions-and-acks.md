@@ -36,6 +36,12 @@ suppressions:
 - Target matching: `finding` is an exact finding id; `page` and `file` are globs (`*`, `**`, `?`; every
   other character literal; at most 256 characters) over `location.page` and `location.file`; `selector`
   is exact. All given keys must match.
+- Bucket overflows (`findings-and-reports.md`, Findings caps): a `file` or `page` target, or an
+  acknowledgment glob, covers a bucket's overflow finding exactly when it covers every member of the
+  bucket; a `finding` target, or an acknowledgment by id, covers it only by naming the overflow's own id;
+  a `selector` target never does (the overflow stays open: fail closed). Cover a saturated bucket with a
+  `file` or `page` target. A suppression or acknowledgment aimed only at a finding the bucket cap dropped
+  matches nothing and is `SUPPRESSION-UNUSED` (or `ACK-UNUSED`).
 - `confirm` findings are never suppressed; they are acknowledged.
 - Duplicate ids (J2-10): when one rule reports the same location twice without a distinguishing `key`,
   the findings share a base id and later ones get suffixes (`findings-and-reports.md`). A `finding`

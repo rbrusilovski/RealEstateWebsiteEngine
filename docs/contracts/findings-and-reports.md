@@ -61,6 +61,8 @@ passing one.
   below. Because the cap acts before suppressions and acknowledgments:
   - a `file` or `page` suppression target, or an acknowledgment glob, matches an overflow exactly when
     it matches every member of its bucket (they share file and page);
+  - a `finding` target (or an acknowledgment by id) matches an overflow only by naming the overflow's
+    own id;
   - a `selector` target never matches an overflow (its selector is null), so the overflow stays open:
     this fails closed; to cover a saturated bucket, use a `file` or `page` target;
   - a suppression (or acknowledgment) aimed only at a finding dropped by the bucket cap matches nothing
