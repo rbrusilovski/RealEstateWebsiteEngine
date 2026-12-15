@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { parseYamlText, parseYamlFile } from '../src/io/yaml.js';
+import * as yamlModule from '../src/io/yaml.js';
+
+const { parseYamlText } = yamlModule;
 
 test('parses YAML 1.2 core: dates stay strings', () => {
   const r = parseYamlText('a: 1\nb: 2026-01-01\nc: [x, y]\n');
@@ -63,11 +65,12 @@ test('a __proto__ key stays an own property (no prototype pollution)', () => {
   assert.equal({}.polluted, undefined);
 });
 
-test('parseYamlFile reads from disk', () => {
+test('J2-9: yaml.js exports no parseYamlFile; files are read through the capped readers, then parseYamlText', () => {
+  assert.equal(Object.hasOwn(yamlModule, 'parseYamlFile'), false);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-yaml-'));
   try {
     fs.writeFileSync(path.join(dir, 'a.yaml'), 'x: 1\n');
-    assert.deepEqual(parseYamlFile(path.join(dir, 'a.yaml')).value, { x: 1 });
+    assert.deepEqual(parseYamlText(fs.readFileSync(path.join(dir, 'a.yaml'), 'utf8')).value, { x: 1 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 

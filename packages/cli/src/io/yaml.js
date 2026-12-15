@@ -1,5 +1,4 @@
 // YAML parsing with positions (plan 4, C17). Any document error or warning is a parse error.
-import fs from 'node:fs';
 import { parseDocument, LineCounter, isMap, isSeq, isScalar } from 'yaml';
 
 export const MAX_ALIAS_COUNT = 100;
@@ -76,9 +75,4 @@ export function parseYamlText(text, { lineOffset = 0 } = {}) {
   } catch (e) {
     return { ok: false, value: undefined, errors: [{ message: String(e.message).split('\n')[0], code: 'ALIAS_LIMIT', line: null, column: null }], locate };
   }
-}
-
-/** Read and parse a YAML file. */
-export function parseYamlFile(file, opts) {
-  return parseYamlText(fs.readFileSync(file, 'utf8'), opts);
 }

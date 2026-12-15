@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { globToRegExp, matchGlob, compileGlob, MAX_GLOB_LENGTH, GlobError } from '../src/io/glob.js';
+import * as globModule from '../src/io/glob.js';
+import { globToRegExp } from './helpers/glob-oracle.js';
+
+const { matchGlob, compileGlob, MAX_GLOB_LENGTH, GlobError } = globModule;
 
 test('* ? and ** semantics', () => {
   assert.equal(matchGlob('*.html', 'index.html'), true);
@@ -61,4 +64,8 @@ test('J1-17: compileGlob agrees with the reference RegExp translation on generat
   }
   assert.equal(checked, 15000);
   assert.equal(compileGlob('a')(undefined), false);
+});
+
+test('J2-9: the RegExp oracle lives in test helpers; production glob.js exports no globToRegExp', () => {
+  assert.equal(Object.hasOwn(globModule, 'globToRegExp'), false);
 });

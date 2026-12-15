@@ -8,7 +8,7 @@ import { toPointer } from '../../util/pointer.js';
 export function fixtureFlags(value, p = []) {
   const out = [];
   if (Array.isArray(value)) value.forEach((v, i) => out.push(...fixtureFlags(v, [...p, i])));
-  else if (value && typeof value === 'object' && !(value instanceof Date)) {
+  else if (value && typeof value === 'object') {
     for (const [k, v] of Object.entries(value)) {
       if (k === 'fixture' && v === true) out.push([...p, k]);
       else out.push(...fixtureFlags(v, [...p, k]));

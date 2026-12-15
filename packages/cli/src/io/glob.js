@@ -11,7 +11,7 @@ export const MAX_GLOB_LENGTH = 256;
 export class GlobError extends Error {}
 
 // Validate and normalise a pattern: three or more stars -> two; repeated double-star directories collapse.
-function normalise(pattern) {
+export function normaliseGlob(pattern) {
   if (typeof pattern !== 'string') throw new GlobError('glob pattern must be a string');
   if (pattern.length > MAX_GLOB_LENGTH) throw new GlobError(`glob pattern longer than ${MAX_GLOB_LENGTH} characters`);
   let p = pattern.replace(/\*{3,}/g, '**');
@@ -51,7 +51,7 @@ function tokenize(p) {
  * @returns {(value: unknown) => boolean}
  */
 export function compileGlob(pattern) {
-  const tokens = tokenize(normalise(pattern));
+  const tokens = tokenize(normaliseGlob(pattern));
   const T = tokens.length;
   return (value) => {
     if (typeof value !== 'string') return false;
@@ -86,31 +86,6 @@ export function compileGlob(pattern) {
     }
     return next[0] === 1;
   };
-}
-
-/**
- * Reference translation of a glob to a RegExp. Not used for matching (J1-17: a RegExp can
- * backtrack exponentially); kept to document the semantics and to cross-check compileGlob in tests.
- * @param {string} pattern
- */
-export function globToRegExp(pattern) {
-  const p = normalise(pattern);
-  let re = '';
-  for (let i = 0; i < p.length; i += 1) {
-    const c = p[i];
-    if (c === '*') {
-      if (p[i + 1] === '*') {
-        if (p[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; }
-      } else {
-        re += '[^/]*';
-      }
-    } else if (c === '?') {
-      re += '[^/]';
-    } else {
-      re += c.replace(/[\\^$.|+()[\]{}\-/]/g, '\\$&');
-    }
-  }
-  return new RegExp(`^${re}$`, 's');
 }
 
 /** True when `value` matches the glob `pattern` (compiles on each call; prefer compileGlob in loops). */

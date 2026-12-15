@@ -272,8 +272,8 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   // Knowledge notes with a valid last_checked (CODE-19: `data stale` uses these, never re-reads files).
   ds.knowledge = [];
   for (const k of knowledge) {
-    const d = k.value?.last_checked;
-    const date = d instanceof Date ? d.toISOString().slice(0, 10) : d;
+    // YAML 1.2 core schema (J1-27): dates are strings, never Date objects.
+    const date = k.value?.last_checked;
     if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) ds.knowledge.push({ path: k.file, root: k.root, last_checked: date });
   }
   return ds;

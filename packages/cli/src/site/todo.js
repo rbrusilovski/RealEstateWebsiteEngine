@@ -13,7 +13,7 @@ export function findTodos(value, path = []) {
   const visit = (v, p) => {
     if (typeof v === 'string') { if (TODO_TEXT_RE.test(v)) out.push({ path: p, value: v }); return; }
     if (Array.isArray(v)) { v.forEach((x, i) => visit(x, [...p, i])); return; }
-    if (v && typeof v === 'object' && !(v instanceof Date)) {
+    if (v && typeof v === 'object') {
       for (const [k, x] of Object.entries(v)) visit(x, [...p, k]);
     }
   };
