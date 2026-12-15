@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { engineRoot, isWithin, toPosixRel, isEngineRoot, resolveFrom } from '../src/util/paths.js';
+import { engineRoot, isWithin, toPosixRel, isEngineRoot } from '../src/util/paths.js';
 import { now, isoDay, daysBetween } from '../src/util/clock.js';
 import { EngineError } from '../src/util/errors.js';
 import { REPO_ROOT } from '../../../test/helpers/paths.js';
@@ -27,7 +27,6 @@ test('isWithin and toPosixRel', () => {
   assert.equal(isWithin('/a/b', '/a/b/../c'), false);
   assert.equal(isWithin('/a/b', '/etc/passwd'), false);
   assert.equal(toPosixRel('/a', '/a/b/c.html'), 'b/c.html');
-  assert.equal(resolveFrom('/x', 'y'), '/x/y');
 });
 
 test('clock honours RE_ENGINE_NOW', () => {

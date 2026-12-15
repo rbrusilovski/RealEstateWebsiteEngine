@@ -15,7 +15,7 @@ export function prepareValidate({ values, env }) {
   checkFormat(values.format);
   const root = findEngineRoot(env);
   const now = clockNow(env);
-  return { root, now, rules: loadCoreRules(root, { now }) };
+  return { root, now, rules: loadCoreRules(root) };
 }
 
 /** Resolve a user path, failing with exit 2 when it does not exist. */

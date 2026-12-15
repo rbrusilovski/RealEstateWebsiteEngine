@@ -20,7 +20,7 @@ export function prepareDataRun({ positionals, values, env, cwd }) {
   for (const [i, p] of paths.entries()) {
     if (!fs.existsSync(p)) throw new EngineError(`path not found: ${isDefault ? p : positionals[i]}`);
   }
-  const meta = loadCoreRules(root, { now });
+  const meta = loadCoreRules(root);
   // J1-20: an explicit path that holds nothing to validate is an error, never a clean pass.
   for (const [i, p] of paths.entries()) {
     if (!isDefault && discover([p], { engineRoot: root }).length === 0) {

@@ -270,7 +270,7 @@ export function defaultDataPaths(engineRoot) {
  * Load the engine's own core rules (data/engine/core-rules.yaml) for finding metadata.
  * Throws EngineError (exit 2) when the file is missing or invalid.
  */
-export function loadCoreRules(engineRoot, { now = new Date() } = {}) {
+export function loadCoreRules(engineRoot) {
   const file = path.join(engineRoot, 'data', 'engine', 'core-rules.yaml');
   if (!fs.existsSync(file)) throw new EngineError(`engine core rules not found at ${file}`);
   const read = readTextCapped(file, { allowSymlink: true });
@@ -282,7 +282,6 @@ export function loadCoreRules(engineRoot, { now = new Date() } = {}) {
   }
   const m = r.data.meta;
   const reg = createRuleRegistry((r.data.rules ?? []).map((rule) => effectiveRule(rule, m, 'data/engine/core-rules.yaml')));
-  void now;
   return reg;
 }
 
@@ -291,7 +290,7 @@ export function loadCoreRules(engineRoot, { now = new Date() } = {}) {
  * Any issue in engine data is an EngineError (exit 2).
  */
 export function loadEngineData(engineRoot, { now = new Date(), cwd } = {}) {
-  const meta = loadCoreRules(engineRoot, { now });
+  const meta = loadCoreRules(engineRoot);
   const ds = loadData([path.join(engineRoot, 'data')], { engineRoot, cwd, now, meta });
   const blocking = ds.issues.filter((f) => f.severity === 'blocker');
   if (blocking.length > 0) {

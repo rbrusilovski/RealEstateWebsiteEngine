@@ -32,8 +32,3 @@ export function isWithin(root, target) {
 export function toPosixRel(root, target) {
   return path.relative(root, target).split(path.sep).join('/');
 }
-
-/** Resolve a user-supplied path against cwd. */
-export function resolveFrom(cwd, p) {
-  return path.resolve(cwd, p);
-}
