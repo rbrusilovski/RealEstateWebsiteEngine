@@ -63,3 +63,4 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
 - **D-010 — 2026-12-15 — follow-ups seeded.** `process/CARRY-FORWARD.md` items from Phase 1's judgments
   copied into `plan/FOLLOW-UPS.md` under the phase that owns them; each Phase 2 planner must account for
   them.
+- **D-011 — 2026-12-15 — IDX rules defined once.** Step 5.1's builder stopped: the plan put the same IDX rule ids in two MLS profiles, but rule ids are unique across all data (`DATA-DUPLICATE-ID`). Options were (A) rules in `_strict-default.yaml` only with per-profile header values, (B) per-MLS rule ids, (C) load only the selected profile's rules. Chose A: no loader or contract change, the plugin needs no edit per new MLS, and every profile gets the strict default's severity (the more conservative call). Plan revision logged in `plan/phase2/PLAN.md`.

@@ -49,7 +49,23 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
   - [ ] Committed on `phase-2`
 - **Status:** [ ]
 - **Evidence:**
-- **Notes:**
+- **Notes:** 2026-12-15 builder stopped before writing code (dispatch rule: a plan instruction that
+  contradicts the code). The deliverable puts the same five rule ids (`IDX-DISCLAIMER`, `IDX-MLS-ICON`,
+  `IDX-LISTING-FIRM`, `IDX-COPYRIGHT`, `IDX-NO-CONFIDENTIAL`) in both `_strict-default.yaml` and
+  `example-nnrmls.yaml`, but rule ids are unique across all loaded data (`packages/cli/src/data/load-data.js`,
+  `DATA-DUPLICATE-ID`; the registry keeps only the first). Probe: two mls-profile copies of
+  `test/fixtures/data/good-mls-profile.yaml` (ids strict-default, example-nnrmls) each holding an
+  `IDX-DISCLAIMER` rule, `RE_ENGINE_ROOT=<tmp> node packages/cli/bin/re-engine.js data validate` exits 1:
+  "DATA-DUPLICATE-ID data/compliance/mls/strict-default.yaml:35:5 (field /rules/0/id) — rule id
+  IDX-DISCLAIMER is defined more than once (first in data/compliance/mls/example-nnrmls.yaml)". Needs a
+  plan decision on where the IDX rules live before the step can be built.
+  2026-12-15 boss resolution (D-011, revision log): the five IDX rules, `MLS-LAST-UPDATED` and
+  `MLS-NAR-2026-CHANGES` are defined once, in `_strict-default.yaml`. Every profile, including
+  `example-nnrmls.yaml`, carries only its `mls` header values (disclaimer text, icon, copyright, confidential
+  fields, refresh hours, compensation display); `compliance.idx` reads the rules from the registry and the
+  values from the site's profile (falling back to strict-default values for any value a profile omits).
+  Rule severity is therefore the same under both profiles. Update the Step 2.5 "loaded profiles" test
+  expectations as needed when real profiles load. Status reset to [ ] for rebuild.
 
 ## Step 5.2: Sold-role and listing photo-rights checks
 - **Goal:** `check --site` blocks "sold" claims on pages that do not state the client's role in that
