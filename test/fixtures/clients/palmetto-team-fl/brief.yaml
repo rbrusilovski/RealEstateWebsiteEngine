@@ -1,0 +1,32 @@
+schema_version: 1
+fixture: true
+client: Delgado Team, Coralline Key Realty LLC
+attributes:
+  - word: Sunlit
+    not: Neon resort
+  - word: Steady
+    not: Flashy
+  - word: Local
+    not: Generic
+audience:
+  who: Retirees and second-home buyers looking at waterfront streets on Coralline Key
+  site_jobs: [win_listings, neighborhood_search]
+direction:
+  id: warm-local
+  rationale: The team has worked the same canal streets for a decade and is known street by street.
+signature_move:
+  description: Each listing page shows which way the sunset falls from the back dock.
+  source_material: Interview answer about buyers choosing a street by its sunset.
+  source_ref: content/people/inez-delgado.md#interview[0]
+imagery:
+  existing: [headshots for every team member]
+  to_shoot: [Mangrove Reach streets in morning light]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock photos of strangers
+  - skyline hero images
+approved_by:
+  type: operator
+  name: Fixture Operator
+  date: 2026-12-15
+  note: Fixture brief approved for tests.

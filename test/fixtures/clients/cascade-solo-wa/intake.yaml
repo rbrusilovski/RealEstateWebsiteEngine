@@ -1,0 +1,59 @@
+# Fictional fixture client (R11): Ingrid Solberg, Fernmoor Realty LLC, in fictional Fernmoor, WA.
+schema_version: 1
+fixture: true
+segment: solo_agent
+display_name: Ingrid Solberg, Fernmoor Realty LLC
+brokerage:
+  licensed_name: Fernmoor Realty LLC
+  license_number: "99919100"
+  phone: (360) 555-0140
+  address:
+    street: 118 Larch Avenue
+    city: Fernmoor
+    state: WA
+    postal_code: "98999"
+people:
+  - id: ingrid-solberg
+    full_name: Ingrid Solberg
+    is_licensed: true
+    role_title: Broker
+    licenses:
+      - state: WA
+        type: broker
+        number: "99919101"
+        fixture: true
+    contact:
+      phone: (360) 555-0141
+      email: ingrid@ingrid-solberg.test
+license_states: [WA]
+is_realtor_member: true
+mls:
+  names: [Cascade Foothills MLS (fictional)]
+  display_rules_received: false
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+markets:
+  - name: Fernmoor
+    kind: city
+    state: WA
+  - name: Cedar Bench
+    kind: neighborhood
+    state: WA
+contact:
+  phone: (360) 555-0141
+  email: ingrid@ingrid-solberg.test
+site_url: https://ingrid-solberg.test
+raw_material:
+  interview: collected
+  headshots: collected
+  reviews: requested
+  closed_deals: requested
+  statistics: not_applicable
+  neighborhoods: requested
+  photos: requested
+operator:
+  name: Fixture Operator
+notes: Fictional test client. Every name, number and address is invented.

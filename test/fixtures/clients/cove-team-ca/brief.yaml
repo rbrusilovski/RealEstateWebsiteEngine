@@ -1,0 +1,32 @@
+schema_version: 1
+fixture: true
+client: The Rivera Group, Marisol Coast Realty
+attributes:
+  - word: Salt-weathered
+    not: Glossy coastal
+  - word: Familial
+    not: Corporate
+  - word: Exacting
+    not: Casual
+audience:
+  who: Families trading up within Marisol Cove and retirees moving closer to the water
+  site_jobs: [verify_referral, win_listings]
+direction:
+  id: coastal
+  rationale: The team sells a fishing town that has become a beach town, and its buyers want both.
+signature_move:
+  description: Each neighborhood page opens with a pier-to-porch walking time measured by the team.
+  source_material: Interview answer about buyers asking how far the walk is to the water.
+  source_ref: content/people/lucia-rivera.md#interview[0]
+imagery:
+  existing: [headshots for every team member]
+  to_shoot: [Tidepool Terrace streets in morning light]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock photos of strangers
+  - skyline hero images
+approved_by:
+  type: operator
+  name: Fixture Operator
+  date: 2026-12-15
+  note: Fixture brief approved for tests.

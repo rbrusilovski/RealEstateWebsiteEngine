@@ -1,0 +1,32 @@
+schema_version: 1
+fixture: true
+client: Rowan Hale, Wren Hollow Realty LLC
+attributes:
+  - word: Pastoral
+    not: Twee
+  - word: Plain
+    not: Ornate
+  - word: Thorough
+    not: Rushed
+audience:
+  who: City buyers looking for small acreage near Wren Hollow and farm families selling
+  site_jobs: [win_listings, capture_seller_leads]
+direction:
+  id: warm-local
+  rationale: He grew up on an orchard here and sells rural property to people new to it.
+signature_move:
+  description: Rural listings show the well report and last frost date in the first screen.
+  source_material: Interview answer about the well report and frost dates.
+  source_ref: content/people/rowan-hale.md#interview[0]
+imagery:
+  existing: [headshots for every team member]
+  to_shoot: [Orchard Flats streets in morning light]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock photos of strangers
+  - skyline hero images
+approved_by:
+  type: operator
+  name: Fixture Operator
+  date: 2026-12-15
+  note: Fixture brief approved for tests.

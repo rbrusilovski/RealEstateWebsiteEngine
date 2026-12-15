@@ -1,0 +1,5 @@
+# A compliant Texas page set for the harbor-solo-tx client. Every later Phase 2 check step keeps it passing
+# (plan/phase2/PLAN.md Conventions, fixture upkeep).
+site: harbor-solo-tx
+exit: 0
+rules: []

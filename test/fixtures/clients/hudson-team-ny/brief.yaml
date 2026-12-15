@@ -1,0 +1,32 @@
+schema_version: 1
+fixture: true
+client: Albright Team, Kestrel Falls Realty LLC
+attributes:
+  - word: Restored
+    not: Industrial chic
+  - word: Candid
+    not: Salesy
+  - word: Rooted
+    not: Transient
+audience:
+  who: First-time buyers and downsizers looking at converted mill lofts in Kestrel Falls
+  site_jobs: [verify_referral, showcase_listings]
+direction:
+  id: heritage
+  rationale: The team sells restored mill buildings and the town's history is its selling point.
+signature_move:
+  description: Loft listings carry last winter's heating cost beside the price.
+  source_material: Interview answer about bringing heating numbers to every showing.
+  source_ref: content/people/nora-albright.md#interview[0]
+imagery:
+  existing: [headshots for every team member]
+  to_shoot: [Millrace Hill streets in morning light]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock photos of strangers
+  - skyline hero images
+approved_by:
+  type: operator
+  name: Fixture Operator
+  date: 2026-12-15
+  note: Fixture brief approved for tests.

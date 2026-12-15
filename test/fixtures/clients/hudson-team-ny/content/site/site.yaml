@@ -1,0 +1,56 @@
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://albright-team.test
+segment: team
+display_name: Albright Team, Kestrel Falls Realty LLC
+identity:
+  brokerage:
+    licensed_name: Kestrel Falls Realty LLC
+    license_number: "10991999100"
+    phone: (518) 555-0130
+    address:
+      street: 31 Mill Street
+      city: Kestrel Falls
+      state: NY
+      postal_code: "12999"
+    website: https://kestrel-falls-realty.test
+    supervising_broker:
+      name: Grace Whitlow
+      license_number: "10991999103"
+  team:
+    name: Albright Team
+    registered: true
+    members: [nora-albright, desmond-pike]
+  license_states: [NY]
+  primary_people: [nora-albright, desmond-pike]
+is_realtor_member: false
+mls:
+  names: [Upper Valley MLS (fictional)]
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: Albright Team, Kestrel Falls Realty LLC
+  address:
+    street: 31 Mill Street
+    city: Kestrel Falls
+    state: NY
+    postal_code: "12999"
+  phone: (518) 555-0131
+contact:
+  phone: (518) 555-0131
+  email: nora@albright-team.test
+markets:
+  - name: Kestrel Falls
+    kind: city
+    state: NY
+  - name: Millrace Hill
+    kind: neighborhood
+    state: NY
+analytics:
+  provider: none
+compliance:
+  acknowledged: []
