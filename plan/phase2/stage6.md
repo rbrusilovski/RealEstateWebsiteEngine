@@ -253,11 +253,53 @@ validate).
     `ALL PASS`.
   - Pass signal: `npm run acceptance` exits 0 and its output contains `ALL PASS` twice and no `FAIL`.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Each roadmap Phase 2 acceptance criterion is named in a comment beside its B-check
-  - [ ] Docs, CHANGELOG, DEPENDENCIES and FOLLOW-UPS updated; `test/repo/docs.test.js` passes
-  - [ ] No regressions: full regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Each roadmap Phase 2 acceptance criterion is named in a comment beside its B-check
+  - [x] Docs, CHANGELOG, DEPENDENCIES and FOLLOW-UPS updated; `test/repo/docs.test.js` passes
+  - [x] No regressions: full regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `npm run acceptance`: exit 0. `phase-1.sh` (reinstalls with `npm ci`, then A1-A10): 36 `PASS`, 0 `FAIL`,
+    `ALL PASS` (`# tests 766 # pass 765 # fail 0`; coverage all files 99.72 / 94.09 / 98.98). `phase-2.sh`: 46 `PASS`,
+    0 `FAIL`, `ALL PASS`: B1 (data validate), B2 (provenance + completeness, 11/11), B3 one line per compliance
+    fixture (24 folders: exit code and exact open blocker/confirm ids, and warn ids where `expect.yaml` lists
+    them) plus `B3:goldens`, B4 (team-name table), B5 and `B5:guards` ("family room", "walk-in closet", "near the
+    park" not flagged; "empty nesters" flagged with reason and alternatives through `api.lintFairHousing`), B6a
+    (OR intake exit 1), B6b (acknowledged exit 0, `INTAKE-STATE-UNSUPPORTED` acknowledged, `STATE-MANUAL-REVIEW` warn
+    open), B7a/b/c (`altered-ca-no-original` exit 1 with `CA-ALTERED-IMAGE` blocker, `altered-tx-no-original` exit 0
+    with the `ALTERED-IMAGE` warn), B8 (`--broker-checklist` on tx-good/harbor: the file lists 28 rules, including all
+    20 TX/federal rules of severity confirm or confidence unverified computed in the script from
+    `data/compliance/**` with its own scope filter; header line present; no CA/FL/NY/WA id), B9 (MCP stdio tests
+    server, tools, lookup and mcp-plugin, 46/46), B10 (`team_name_check` over a stdio client agrees with all 7 rows
+    of `team-name-cases.yaml`), B11 (`check` tool on tx-good and ca-good deep-equals `re-engine check --format json`,
+    `duration_ms` aside), B12 (registry cross-check), B13 (`claude plugin validate .` exit 0, `Validation passed`,
+    Provides `mcpServers: website-engine`), B14 (`schemas:check`), B15 (`test:coverage`, all files 99.72 / 94.07 /
+    98.98). Output contains `ALL PASS` twice and no `FAIL`.
+  - Bite checks (reverted): an extra rule id in `altered-ca-no-original/expect.yaml` gives `FAIL B3:altered-ca-no-original`;
+    flipping the first row of `team-name-cases.yaml` gives `FAIL B10:team-name-tool`; renaming the registry
+    criterion in a `phase-2.sh` comment fails the criterion-comment test.
+  - Gate: `npm test` exit 0 (`# tests 766 # pass 765 # fail 0 # skipped 1`); `npm run schemas:check` exit 0;
+    `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` `ALL PASS`
+    (inside `npm run acceptance`); `test/repo/docs.test.js` 18/18; `test/repo/acceptance-script.test.js` 5/5 with
+    `release-clock.test.js` 3/3. No `packages/*/src`, `.claude-plugin/`, `.mcp.json` or `packages/mcp` change
+    (coverage and `claude plugin validate .` ran anyway inside both scripts). No dependency added.
+  - Files: new `scripts/acceptance/phase-2.sh`; `package.json` (`acceptance` runs phase-1.sh then phase-2.sh);
+    `test/repo/acceptance-script.test.js` (both scripts pin the clock; the `acceptance` script; B1-B15 present,
+    unique ids, `ALL PASS`/exit 1 ending, node:test only through the no-network hook; each of 16 roadmap criterion
+    phrases stands in the roadmap and in a `phase-2.sh` comment followed by a B-check); `docs/architecture.md`
+    (end-of-Phase-2 intro, §1.1 `packages/mcp` with lookups, `src/checks/compliance/`, `broker-checklist.js`,
+    `phase-2.sh`; §1.3 compliance plugins, Rules to confirm, broker checklist, lookup tools, compliance data paragraph;
+    §1.5 commands and `--broker-checklist`; §1.6 table at the end of Phase 2); `README.md` (Phase 2 status, commands
+    with `--broker-checklist`, MCP server section, acceptance line, layout); `CHANGELOG.md` (Phase 2 entry no longer
+    "in progress"; Stage 1 and Steps 2.1-2.4, 6.3 and 6.6 entries); `DEPENDENCIES.md` (Phase 2 final check);
+    `plan/FOLLOW-UPS.md` (all seven "For Phase 2" items were already marked done with their steps; new "For Phase 3"
+    item `browser.prominence` and "For Phase 6" item `compliance.legal-pages`).
 - **Notes:**
+  - `npm audit --omit=dev` was not run in this step: it is a registry call and the dispatch allowed no network beyond
+    what the tests do; `DEPENDENCIES.md` records `npm ls --omit=dev --all` instead and leaves the audit to the boss's
+    phase-level checks. Phase 2 added no registry package.
+  - Beyond the plan's list, B3 also checks each fixture directly from the script (24 PASS lines), and B10/B11 compare the
+    MCP tools with the table and the CLI over a stdio client in the script, in addition to running the tests.
+  - When run alone, `phase-2.sh` runs `npm ci` only if `node_modules` is missing; under `npm run acceptance`
+    phase-1.sh has just reinstalled it.

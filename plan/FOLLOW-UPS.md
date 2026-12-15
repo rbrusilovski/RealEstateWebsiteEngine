@@ -20,5 +20,17 @@ when it is handled; never delete one.
 ## For Phase 4 (from Phase 1 judgments)
 - Wire `test/template/**` into one of the Definition-of-done scripts (`npm test`, `npm run test:browser` or `npm run test:e2e`) so the whole-engine DoD command runs the offline template tests, and update `docs/architecture.md` and its docs test accordingly (from P1-R2-FIT-4; judge round 2)
 
+## For Phase 3 (from Phase 2)
+- Register the check producer `browser.prominence` that the Phase 2 later-phase rules name (`deferred`, phase 3:
+  TX broker-name ratio and IABS/CPN link-label sizes, FL team-name size, CA license-number size and broker-identity
+  prominence, Block R size and isolation, NY housing-notice placement "above the fold"), reading their `params`
+  from `data/compliance/`, so those rules leave "Rules to confirm" and are checked on computed styles
+  (`docs/contracts/check-plugins.md`, reserved producer ids) (from Phase 2 Steps 2.4, 3.4, 3.5, 4.2; step 6.6)
+
+## For Phase 6 (from Phase 2)
+- Register the check producer `compliance.legal-pages` for the later-phase rule `NAR-12-11` (privacy statement on
+  the site's legal pages), with the CalOPPA and CCPA context in `knowledge/compliance/privacy.md` (from Phase 2
+  Steps 2.4 and 6.4; step 6.6)
+
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).

@@ -23,6 +23,11 @@ else; `zod` and `yaml` have no dependencies.
 
 `npm audit --omit=dev` on 2026-12-15: found 0 vulnerabilities.
 
+Phase 2 final check (Step 6.6, 2026-12-15): Phase 2 added no registry package. `npm ls --omit=dev --all` shows
+`parse5` 8.1.1 (with `entities` 9.0.0), `yaml` 2.9.1 and `zod` 4.6.7 under the three workspaces, which matches the
+table above; the only new links are the workspace `@website-engine/mcp` and its `file:../cli` link. `npm audit
+--omit=dev` (a registry call) was not rerun in this step; the boss runs it in the phase-level checks before the PR.
+
 ## Outside the repo
 
 | Package | Version | Where | Purpose |

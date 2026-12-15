@@ -1,7 +1,24 @@
 # Changelog
 
-## 0.2.0 (unreleased) - Phase 2 compliance rules data and MCP server (in progress)
+## 0.2.0 (unreleased) - Phase 2 compliance rules data, compliance checks and MCP server
 
+Phase 2 (roadmap "Compliance rules data and compliance checks" and section 1.8 "MCP server") is complete:
+`npm run acceptance` runs `scripts/acceptance/phase-1.sh` and the new `scripts/acceptance/phase-2.sh`, and both
+end `ALL PASS`. No registry dependency was added in Phase 2.
+
+- MCP server foundation (Steps 1.1-1.4): ADR-0005 chooses a zero-dependency stdio JSON-RPC server over the
+  official SDK; new workspace `packages/mcp` (`bin/re-engine-mcp.js`, `src/server.js`, `src/tools/`); the
+  programmatic API `@website-engine/cli/api` (`packages/cli/src/api.js`) that the CLI commands and the MCP
+  tools share; tools `data_validate`, `data_stale`, `intake_validate`, `brief_validate`, `content_validate`
+  and `check` returning the CLI's JSON reports (`check` writes only into the caller's `out_dir`); the
+  plugin's `.mcp.json` declaring the `website-engine` server; the CLI/MCP registry cross-check
+  (`test/repo/mcp-registry.test.js`; `help` is CLI-only with a reason); `docs/contracts/mcp.md`.
+- Compliance data representation (Steps 2.1-2.4): data kinds `state-profile`, `mls-profile` and `term-list`
+  (a small header around `rules`); `applies_to.exclude_states`, and a finding for a rule outside the run's
+  scope is a plugin bug (`CHECK-CRASHED`); `docs/contracts/compliance-markup.md` with page kinds
+  (`applies_to.pages`), the `data-re-*` marks and the markup helpers; checklist-only rules
+  (`check: engine.checklist`, severity info) and later-phase rules (`deferred: { phase, reason }`, producers
+  `browser.prominence` and `compliance.legal-pages`), listed under "Rules to confirm" with a `reason`.
 - State compliance profiles `data/compliance/states/{CA,TX,FL,NY,WA}.yaml` and the federal-only
   `states/_unsupported.yaml`; the first compliance check plugin, `compliance.team-name`, checks the team
   name against each license state's team-name rule (`CA-TEAM-NAME` ... `WA-TEAM-NAME`, blockers) in
@@ -131,6 +148,11 @@
   file and date; evidence `oldest_kind`, `oldest_id`). `RELEASE-DATA-STALE` description and fix reworded;
   core-rules version 8. New repo test `test/repo/release-clock.test.js`: every test file and acceptance
   script that passes `--release` pins `RE_ENGINE_NOW` (or uses `runCli`).
+- Compliance data completeness (Step 6.3): `test/repo/compliance-completeness.test.js` checks every roadmap
+  data file and its `last_verified`, NAR Article 12 coverage, the seven roadmap-listed unverified items (a
+  readable table, each `unverified`/`info` and listed in "Rules to confirm" for an in-scope site), that the
+  TX inspector rule (22 TAC 535.221) is not encoded, a registered `compliance.*` plugin for every roadmap check
+  area and the state files' codes and ids. No data change was needed.
 - Compliance knowledge (Step 6.4): ten notes under `knowledge/compliance/` (`overview`, `fair-housing`,
   `state-disclosures`, `realtor-marks`, `tcpa-sms-consent`, `privacy`, `nar-settlement`, `altered-images`,
   `mls-idx-display`, `ad-targeting`) explain every compliance rule in prose with its sources, each with
@@ -145,6 +167,17 @@
   built on the rule registry and the team-name and fair-housing check code. Every answer starts with the
   broker-review line and cites each rule with its confidence and sources. New test
   `packages/mcp/test/lookup.test.js`; `docs/contracts/mcp.md` "Lookup tools".
+- Phase 2 acceptance (Step 6.6): `scripts/acceptance/phase-2.sh` (clock pinned, no network beyond the install
+  phase-1.sh does) runs checks B1-B15, each beside the roadmap acceptance criterion it proves: data validate,
+  provenance and completeness tests, every compliance fixture's exit code and rule ids (one line per fixture)
+  and the golden runner, the team-name table, the fair-housing linter and its guard phrases, OR intake without
+  and with acknowledgment, altered images (CA blocker, TX warn), `--broker-checklist` against rule ids computed
+  from `data/compliance/**`, the MCP stdio tests, `team_name_check` against the team-name table and the `check`
+  tool against `re-engine check --format json` over a stdio client, the registry cross-check,
+  `claude plugin validate .`, `schemas:check` and `test:coverage`. `npm run acceptance` now runs phase-1.sh and
+  then phase-2.sh; `test/repo/acceptance-script.test.js` covers both scripts and the criterion comments.
+  `README.md` and `docs/architecture.md` describe the Phase 2 layout, the compliance and MCP flow and
+  `--broker-checklist`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
