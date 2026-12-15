@@ -241,3 +241,27 @@ test('J1-15: data and knowledge unknown keys are reported one per key, at the ke
       [['KNOWLEDGE-FRONTMATTER', 11, '/author']]);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('J1-20: an explicit path with no data files exits 2; a schema/ directory outside the engine is not skipped', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-discover-'));
+  try {
+    const empty = path.join(dir, 'empty');
+    fs.mkdirSync(empty);
+    fs.writeFileSync(path.join(empty, 'notes.txt'), 'not data');
+    for (const cmd of ['validate', 'stale']) {
+      const r = await run(['data', cmd, empty]);
+      assert.equal(r.exitCode, 2, cmd);
+      assert.equal(r.stdout, '');
+      assert.match(r.stderr, new RegExp(`no data or knowledge files under ${empty.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    }
+    fs.mkdirSync(path.join(dir, 'pack', 'schema'), { recursive: true });
+    fs.copyFileSync(fixture('data/bad-missing-sources.yaml'), path.join(dir, 'pack', 'schema', 'rules.yaml'));
+    const r = await run(['data', 'validate', path.join(dir, 'pack'), '--format', 'json']);
+    assert.equal(r.exitCode, 1, r.stderr);
+    assert.ok(rulesOf(r).includes('DATA-SOURCES-MISSING'), JSON.stringify(rulesOf(r)));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  const repo = await run(['data', 'validate']);
+  assert.equal(repo.exitCode, 0, repo.stdout);
+  const explicitEngineData = await run(['data', 'validate', 'data', '--format', 'json']);
+  assert.equal(explicitEngineData.exitCode, 0, explicitEngineData.stdout);
+});

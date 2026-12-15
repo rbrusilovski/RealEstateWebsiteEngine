@@ -37,10 +37,12 @@ export function deepFreeze(value, seen = new WeakSet()) {
 
 /**
  * List data (.yaml/.yml) and knowledge (.md) files under the given paths, sorted.
- * README.md files and anything under a `schema/` directory of data are skipped.
+ * README.md files and anything under `<engineRoot>/data/schema/` are skipped.
  */
-export function discover(paths) {
+export function discover(paths, { engineRoot } = {}) {
   const out = [];
+  // J1-20: only the engine's generated-schema directory is skipped, not any directory named `schema`.
+  const schemaDir = engineRoot ? path.join(engineRoot, 'data', 'schema') : null;
   for (const p of paths) {
     const st = fs.statSync(p);
     if (st.isFile()) { out.push(p); continue; }
@@ -48,7 +50,7 @@ export function discover(paths) {
       if (e.type !== 'file') continue;
       const base = path.basename(e.file);
       if (base === 'README.md') continue;
-      if (e.file.split('/').includes('schema')) continue;
+      if (schemaDir && isWithin(schemaDir, e.abs)) continue;
       if (DATA_EXT.has(e.ext) || e.ext === '.md') out.push(e.abs);
     }
   }
@@ -101,7 +103,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     sources.forEach((s, i) => { if (s && typeof s === 'object') checkRef(abs, locate, [...base, 'sources', i, 'ref'], s.ref); });
   };
 
-  for (const abs of discover(paths)) {
+  for (const abs of discover(paths, { engineRoot })) {
     // J1-13: every data and knowledge file is read through the 5 MB cap; an oversize file is not parsed.
     // discover() never yields a symbolic link from a directory walk; an explicit file argument may be one.
     const read = readTextCapped(abs, { allowSymlink: true });

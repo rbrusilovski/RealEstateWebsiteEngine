@@ -4,7 +4,7 @@ import path from 'node:path';
 import { engineRoot as findEngineRoot } from '../util/paths.js';
 import { EngineError, UsageError } from '../util/errors.js';
 import { now as clockNow } from '../util/clock.js';
-import { loadCoreRules, loadData, defaultDataPaths } from '../data/load-data.js';
+import { loadCoreRules, loadData, defaultDataPaths, discover } from '../data/load-data.js';
 import { checkFormat } from '../reporters/emit.js';
 
 /**
@@ -21,6 +21,12 @@ export function prepareDataRun({ positionals, values, env, cwd }) {
     if (!fs.existsSync(p)) throw new EngineError(`path not found: ${isDefault ? p : positionals[i]}`);
   }
   const meta = loadCoreRules(root, { now });
+  // J1-20: an explicit path that holds nothing to validate is an error, never a clean pass.
+  for (const [i, p] of paths.entries()) {
+    if (!isDefault && discover([p], { engineRoot: root }).length === 0) {
+      throw new EngineError(`no data or knowledge files under ${positionals[i]} (expected .yaml, .yml or .md files)`);
+    }
+  }
   const display = isDefault ? 'data, knowledge (engine defaults)' : positionals.join(', ');
   return { root, now, paths, display, isDefault, meta };
 }

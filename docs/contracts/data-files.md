@@ -5,7 +5,10 @@ Schemas: `packages/schema/src/data/*.js`. JSON Schemas: `data/schema/*.schema.js
 
 ## Data file envelope
 
-Every `data/**/*.yaml` except `data/schema/` is a data file:
+Every `data/**/*.yaml` except the engine's own `data/schema/` is a data file. A directory given to
+`data validate` or `data stale` is walked for `.yaml`, `.yml` and `.md` files (README.md skipped); only the
+engine's `data/schema/` is skipped, never another directory named `schema`. An explicit path that yields no
+such file exits 2 with "no data or knowledge files under <path>", so a command never passes on nothing:
 
 ```yaml
 meta:
