@@ -13,7 +13,8 @@ website-engine/
   data/
     engine/core-rules.yaml        metadata for every rule the CLI emits
     schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
-    compliance/                   (Phase 2) compliance rule data
+    compliance/                   (Phase 2) compliance rule data: states/<CODE>.yaml for CA, TX, FL,
+                                  NY, WA and states/_unsupported.yaml (federal-only profile)
     quality/                      (Phase 3) quality rule data
   knowledge/                      README only; knowledge files arrive in Phase 2
   packages/
@@ -33,8 +34,9 @@ website-engine/
   test/
     setup/no-network.js           blocks non-loopback network in every test run
     helpers/                      CLI runner, fixture copy, temporary engine roots, Ajv
-    fixtures/                     clients/ (harbor-solo-tx), content-invalid/, data/, html/ (minimal, core/),
-                                  knowledge/, suppressions/, tools/
+    fixtures/                     clients/ (harbor-solo-tx and one client per Phase 2 state), compliance/
+                                  (team-name case table), content-invalid/, data/, html/ (minimal, core/,
+                                  compliance/), knowledge/, suppressions/, tools/
     repo/                         repo-level tests (manifest, schemas, hygiene, dependencies, docs)
   docs/                           architecture.md, contracts/, decisions/ (ADR-0001..0005), research/
   template/                       (Phase 4)

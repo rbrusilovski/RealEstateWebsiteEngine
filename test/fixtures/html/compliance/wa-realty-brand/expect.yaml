@@ -1,0 +1,6 @@
+# A Washington broker whose brand "Solberg Realty" uses an office term WAC 308-124B-210 bans in a broker's
+# name or brand. The pages are otherwise a compliant WA page set (fixture upkeep: later steps keep it
+# failing only on WA-TEAM-NAME).
+site: ./site
+exit: 1
+rules: [WA-TEAM-NAME]

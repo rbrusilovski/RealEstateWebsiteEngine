@@ -1,0 +1,47 @@
+# Florida state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (Florida, FREC). Later Phase 2 steps add the identity rules.
+meta:
+  id: state-fl
+  title: Florida state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+      url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising"
+      url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read Fla. Admin. Code 61J2-10.025 and 61J2-10.026 (niche report §4.2, Florida bullet, and §9, Florida column); confirm the regulator and every rule below."
+state:
+  code: FL
+  name: Florida
+  regulator: Florida Real Estate Commission (FREC)
+  supported: true
+rules:
+  - id: FL-TEAM-NAME
+    title: Florida team name
+    description: "A Florida team name may use \"team\" or \"group\" and must not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty or similar terms (Fla. Admin. Code 61J2-10.026)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [FL]
+    params:
+      allowed: [team, group]
+      banned: [agency, associates, brokerage, brokers, company, corporation, corp., inc., llc, lp, llp, partnership, properties, property, real estate, realty]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: \"Team names may use 'team' or 'group' ... and may not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty, or similar\" (also §9, Team-name rules row, Florida column). Re-read 61J2-10.026; the rule's list ends in \"or similar\", so the broker confirms names the list does not cover."
+    non_suppressible: true
+    fix: "Rename the team without any of the listed business-entity or brokerage terms, using \"team\" or \"group\" (for example \"Delgado Team\"); confirm the name with your broker of record."

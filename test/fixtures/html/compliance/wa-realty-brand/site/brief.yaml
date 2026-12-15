@@ -1,0 +1,32 @@
+schema_version: 1
+fixture: true
+client: Ingrid Solberg, Fernmoor Realty LLC
+attributes:
+  - word: Evergreen
+    not: Rustic kitsch
+  - word: Unhurried
+    not: Pushy
+  - word: Practical
+    not: Fussy
+audience:
+  who: Outdoor-minded buyers moving to Fernmoor from the city and long-time owners selling
+  site_jobs: [verify_referral, capture_seller_leads]
+direction:
+  id: modern-minimal
+  rationale: Her clients find her through trail groups and want a quiet, direct site.
+signature_move:
+  description: Each neighborhood page lists the nearest trailhead and the walk to it.
+  source_material: Interview answer about clients finding her on a hike.
+  source_ref: content/people/ingrid-solberg.md#interview[0]
+imagery:
+  existing: [headshots for every team member]
+  to_shoot: [Cedar Bench streets in morning light]
+  crop_ratios: ["4:3", "1:1"]
+not_this:
+  - stock photos of strangers
+  - skyline hero images
+approved_by:
+  type: operator
+  name: Fixture Operator
+  date: 2026-12-15
+  note: Fixture brief approved for tests.

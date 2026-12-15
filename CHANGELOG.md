@@ -2,6 +2,10 @@
 
 ## 0.2.0 (unreleased) - Phase 2 compliance rules data and MCP server (in progress)
 
+- State compliance profiles `data/compliance/states/{CA,TX,FL,NY,WA}.yaml` and the federal-only
+  `states/_unsupported.yaml`; the first compliance check plugin, `compliance.team-name`, checks the team
+  name against each license state's team-name rule (`CA-TEAM-NAME` ... `WA-TEAM-NAME`, blockers) in
+  `intake validate`, `content validate` and `check --site`.
 - Optional `mls.profile` in `site.yaml` and `intake.yaml` (the `meta.id` of an `mls-profile` data file;
   absent means `strict-default`); an id with no loaded profile is the new core rule `MLS-PROFILE-UNKNOWN`
   (blocker) in `content validate`, `intake validate` and `check --site` (core-rules version 5).

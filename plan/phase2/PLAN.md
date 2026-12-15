@@ -119,7 +119,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 2.5 [x] `mls.profile` in site and intake
 - Step 2.6 [x] Core-rules overflow fix lines
 - Step 3.1 [x] Per-state client fixtures and the compliance fixture runner
-- Step 3.2 [ ] State profiles and team-name validation
+- Step 3.2 [x] State profiles and team-name validation
 - Step 3.3 [ ] Unsupported state and segment acknowledgment in `intake validate`
 - Step 3.4 [ ] Identity and license-number checks
 - Step 3.5 [ ] Required links and license-type labels

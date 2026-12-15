@@ -1,0 +1,46 @@
+# Washington state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (Washington, DOL). Later Phase 2 steps add the identity rules.
+meta:
+  id: state-wa
+  title: Washington state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "WAC 308-124B-210, Advertising"
+      url: https://lawfilesext.leg.wa.gov/law/WAC/WAC%20308%20%20TITLE/WAC%20308%20-124B%20CHAPTER/WAC%20308%20-124B-210.htm
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Washington DOL, Real estate advertising guidelines"
+      url: https://dol.wa.gov/sites/default/files/2023-03/real-estate-advertising-guidelines.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read WAC 308-124B-210 and the DOL advertising guidelines (niche report §4.2, Washington bullet, and §9, Washington column); confirm the regulator and every rule below."
+state:
+  code: WA
+  name: Washington
+  regulator: Washington State Department of Licensing (DOL)
+  supported: true
+rules:
+  - id: WA-TEAM-NAME
+    title: Washington team name or brand
+    description: "A Washington team name or other name, title or brand a broker uses must not use terms suggesting a separate entity (\"Inc.\", \"LLC\", \"firm\", \"company\") or a firm or office (\"realty\", \"realtors\", \"real estate\") (WAC 308-124B-210)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [WA]
+    params:
+      banned: [inc., llc, firm, company, realty, realtors, real estate]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "WAC 308-124B-210, Advertising"
+        url: https://lawfilesext.leg.wa.gov/law/WAC/WAC%20308%20%20TITLE/WAC%20308%20-124B%20CHAPTER/WAC%20308%20-124B-210.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Washington bullet: brokers using another name/title/brand \"must not use terms suggesting a separate entity ('Inc.,' 'LLC,' 'firm,' 'company') or a firm/office ('realty,' 'realtors,' 'real estate'), and need advance written approval from the designated broker\" (also §9, Team-name rules row, Washington column). Re-read WAC 308-124B-210."
+    non_suppressible: true
+    fix: "Rename the team or brand without entity terms (Inc., LLC, firm, company) or office terms (realty, realtors, real estate), show the firm's licensed name with it, and get the designated broker's written approval before use."

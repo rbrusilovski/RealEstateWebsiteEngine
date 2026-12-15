@@ -5,9 +5,11 @@ a `meta` envelope (id, title, kind, domain, version, last_verified, confidence, 
 plus kind-specific top-level keys and an optional `rules` list. Validate with `re-engine data validate`.
 
 - `engine/core-rules.yaml`: metadata for every rule the CLI itself emits.
+- `compliance/states/`: state compliance profiles (`CA`, `TX`, `FL`, `NY`, `WA`, and `_unsupported` for every
+  other state) with their rules, such as each state's team-name rule (Phase 2).
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.
 
-Later phases add `compliance/` (Phase 2) and `quality/` (Phase 3). Each new rule must name the check plugin that
+Phase 2 fills `compliance/`; a later phase adds `quality/` (Phase 3). Each new rule must name the check plugin that
 reports it (`check`), and `re-engine data validate` cross-checks producers against registered plugins.

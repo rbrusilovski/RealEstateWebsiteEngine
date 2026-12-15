@@ -28,7 +28,8 @@ test('intake validate runs plugins registered for intake-validate', async () => 
     const r = await main(['intake', 'validate', 'test/fixtures/clients/harbor-solo-tx/intake.yaml', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, intakePlugin, contentPlugin] });
     assert.equal(r.exitCode, 0);
     const rep = JSON.parse(r.stdout);
-    assert.deepEqual(rep.checks.map((c) => c.id), ['fake.intake']);
+    // Step 3.2: compliance.team-name (a default plugin) also runs in intake validate.
+    assert.deepEqual(rep.checks.map((c) => c.id), ['compliance.team-name', 'fake.intake']);
     assert.deepEqual(rep.findings.map((f) => [f.rule, f.message]), [['FAKE-INTAKE', 'intake for Maren Okafor, Port Alder Homes']]);
   });
 });
@@ -43,6 +44,12 @@ test('content validate runs plugins registered for content-validate', async () =
 });
 
 test('no plugin registered for a validate command -> no checks section, engine data not loaded', async () => {
-  const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });
+  // Step 3.2: the default plugins now include compliance.team-name (content-validate), so this case uses
+  // plugins registered for check only.
+  const checkOnly = defaultPlugins.filter((p) => !(p.commands ?? ['check']).some((c) => c !== 'check'));
+  assert.deepEqual(checkOnly.map((p) => p.id), ['core.html-basics', 'core.site-gates']);
+  const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT, plugins: checkOnly });
   assert.deepEqual(JSON.parse(r.stdout).checks, []);
+  const withDefaults = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });
+  assert.deepEqual(JSON.parse(withDefaults.stdout).checks.map((c) => c.id), ['compliance.team-name']);
 });

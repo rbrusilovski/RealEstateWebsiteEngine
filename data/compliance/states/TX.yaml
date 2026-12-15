@@ -1,0 +1,52 @@
+# Texas state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (Texas, TREC). Later Phase 2 steps add the identity and required-link rules.
+meta:
+  id: state-tx
+  title: Texas state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "22 TAC §535.155, Advertisements"
+      url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "TREC, TREC's advertising rules: what you need to know"
+      url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read 22 TAC §535.155 and the TREC advertising article (niche report §4.2, Texas bullet, and §9, Texas column); confirm the regulator and every rule below."
+state:
+  code: TX
+  name: Texas
+  regulator: Texas Real Estate Commission (TREC)
+  supported: true
+rules:
+  - id: TX-TEAM-NAME
+    title: Texas team name
+    description: "A Texas team name must not imply an independent brokerage (no \"brokerage\", \"company\" or \"associates\") and must end in \"team\" or \"group\" (22 TAC §535.155; TREC advertising article)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [TX]
+    params:
+      required_any: [team, group]
+      required_at_end: true
+      banned: [brokerage, company, associates]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155, Advertisements"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "TREC, TREC's advertising rules: what you need to know (team names)"
+        url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"Team names must not imply an independent brokerage ('brokerage,' 'company,' 'associates'); TREC's article says team names must end in 'team' or 'group' and be registered before use\" (also §9, Team-name rules row, Texas column). Re-read 22 TAC §535.155 and the TREC article."
+    non_suppressible: true
+    fix: "Rename the team so it ends in \"team\" or \"group\" and does not include \"brokerage\", \"company\" or \"associates\" (for example \"Rivera Team\"); register the name with TREC before use and confirm it with your broker of record."

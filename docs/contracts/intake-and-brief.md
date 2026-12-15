@@ -25,12 +25,14 @@ missing>" value`, C7).
 values are `CONTENT-TODO-DRAFT` warnings. `mls.profile` (optional, Phase 2) names the MLS profile the
 client's listings follow, as in `site.yaml` (absent means `strict-default`); an id that is not the
 `meta.id` of a loaded `mls-profile` data file is `MLS-PROFILE-UNKNOWN` (blocker) at `/mls/profile`
-(`docs/contracts/content-model.md`, "MLS profile"). Phase 1 is schema only; Phase 2 adds the compliance plugin
-(team names, state support) through the C12 plugin step (`docs/contracts/check-plugins.md`).
+(`docs/contracts/content-model.md`, "MLS profile"). Phase 1 is schema only; Phase 2 adds the compliance plugins
+(team names, state support) through the C12 plugin step (`docs/contracts/check-plugins.md`). From Step 3.2,
+`compliance.team-name` checks `team.name` against the team-name rule of each license state (for example
+`CA-TEAM-NAME`, blocker, at `/team/name`); a TODO team name is left to `CONTENT-TODO-DRAFT`.
 
 `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
 builds and `check`. Phase 2 identity checks (team name, state identity elements) run on site content as
-well as on intake.
+well as on intake: the team-name check reads `team.name` here and `identity.team.name` in `site.yaml`.
 
 ## brief.yaml
 

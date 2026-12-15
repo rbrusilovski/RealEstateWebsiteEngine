@@ -11,6 +11,8 @@ import { imagePaths } from '../src/site/images.js';
 import { resolvePattern } from '../src/site/refs.js';
 import { mlsProfileId, docsNamingMlsProfile, DEFAULT_MLS_PROFILE } from '../src/site/mls-profile.js';
 import { makeEngineRoot, removeEngineRoot } from '../../../test/helpers/engine-root.js';
+import { htmlBasics } from '../src/checks/core/html-basics.js';
+import { siteGates } from '../src/checks/core/site-gates.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const HARBOR = fixture('clients/harbor-solo-tx');
@@ -337,20 +339,20 @@ test('J2-6: symlinked content/site/site.yaml -> CONTENT-PATH-ESCAPE, no CONTENT-
 const TEST_MLS = fs.readFileSync(fixture('data/good-mls-profile.yaml'), 'utf8').replace('id: fixture-mls', 'id: test-mls');
 
 /** content validate, intake validate and check --site on a harbor copy whose site.yaml and intake.yaml name `profile`. */
-async function mlsCase(root, profile, { files = ['content/site/site.yaml', 'intake.yaml'] } = {}) {
+async function mlsCase(root, profile, { files = ['content/site/site.yaml', 'intake.yaml'], plugins } = {}) {
   const site = copyFixture(HARBOR);
   try {
     for (const rel of files) editYaml(path.join(site, rel), (d) => (profile === undefined ? d.deleteIn(['mls', 'profile']) : d.setIn(['mls', 'profile'], profile)));
     const env = { ...ENV, RE_ENGINE_ROOT: root };
     const json = async (args) => {
-      const r = await main([...args, '--format', 'json'], { env, cwd: REPO_ROOT });
+      const r = await main([...args, '--format', 'json'], { env, cwd: REPO_ROOT, ...(plugins ? { plugins } : {}) });
       return { exit: r.exitCode, rep: r.stdout ? JSON.parse(r.stdout) : null, stderr: r.stderr };
     };
     return {
       cv: await json(['content', 'validate', site]),
       iv: await json(['intake', 'validate', path.join(site, 'intake.yaml')]),
       ck: await json(['check', 'test/fixtures/html/minimal', '--site', site]),
-      ckMd: (await main(['check', 'test/fixtures/html/minimal', '--site', site], { env, cwd: REPO_ROOT })).stdout,
+      ckMd: (await main(['check', 'test/fixtures/html/minimal', '--site', site], { env, cwd: REPO_ROOT, ...(plugins ? { plugins } : {}) })).stdout,
     };
   } finally { removeCopy(site); }
 }
@@ -411,14 +413,21 @@ test('Step 2.5: only mls-profile files count; a root with none reports "loaded p
 
 test('Step 2.5: engine data is loaded only when a profile is named (invalid engine data exits 2 then)', async () => {
   const root = makeEngineRoot({ 'compliance/mls/test-mls.yaml': TEST_MLS, 'broken.yaml': 'meta:\n  id: broken\n' });
+  // Step 3.2: compliance.team-name is registered for content-validate and intake-validate, so with the
+  // default plugins those commands now always load engine data; the Step 2.5 rule is shown with the
+  // Phase 1 plugins (none registered for a validate command).
+  const phase1Plugins = [htmlBasics, siteGates];
   try {
-    const none = await mlsCase(root, undefined, { files: ['content/site/site.yaml'] });
+    const none = await mlsCase(root, undefined, { files: ['content/site/site.yaml'], plugins: phase1Plugins });
     assert.equal(none.cv.exit, 0, 'no profile named: Phase 1 behaviour, engine data not loaded');
     assert.equal(none.iv.exit, 0);
-    const named = await mlsCase(root, 'test-mls', { files: ['content/site/site.yaml'] });
+    const named = await mlsCase(root, 'test-mls', { files: ['content/site/site.yaml'], plugins: phase1Plugins });
     assert.equal(named.cv.exit, 2);
     assert.match(named.cv.stderr, /engine rule data invalid/);
     assert.equal(none.ck.exit, 2, 'check always loads engine data');
+    const withValidatePlugin = await mlsCase(root, undefined, { files: ['content/site/site.yaml'] });
+    assert.equal(withValidatePlugin.cv.exit, 2, 'a registered content-validate plugin loads engine data');
+    assert.equal(withValidatePlugin.iv.exit, 2, 'a registered intake-validate plugin loads engine data');
   } finally { removeEngineRoot(root); }
 });
 

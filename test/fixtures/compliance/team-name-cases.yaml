@@ -1,0 +1,40 @@
+# Team-name test table (roadmap Phase 2 acceptance; plan/phase2/stage3.md Step 3.2). Each case names the
+# state's team-name rule in data/compliance/states/<STATE>.yaml. `surnames` are the team members' surnames
+# the CA surname rule compares against (fictional people). Read by packages/cli/test/compliance-team-name.test.js
+# and, from Step 6.5, by the MCP team_name_check lookup test.
+cases:
+  - state: CA
+    name: Rivera Group
+    surnames: [Rivera, Banerjee]
+    ok: true
+    rule: CA-TEAM-NAME
+  - state: CA
+    name: Rivera Brokerage Team
+    surnames: [Rivera, Banerjee]
+    ok: false
+    rule: CA-TEAM-NAME
+  - state: TX
+    name: Rivera Associates
+    surnames: [Rivera]
+    ok: false
+    rule: TX-TEAM-NAME
+  - state: FL
+    name: Rivera Realty Team
+    surnames: [Rivera]
+    ok: false
+    rule: FL-TEAM-NAME
+  - state: NY
+    name: Rivera Group
+    surnames: [Rivera]
+    ok: false
+    rule: NY-TEAM-NAME
+  - state: NY
+    name: Rivera Team
+    surnames: [Rivera]
+    ok: true
+    rule: NY-TEAM-NAME
+  - state: WA
+    name: Rivera Realty
+    surnames: [Rivera]
+    ok: false
+    rule: WA-TEAM-NAME

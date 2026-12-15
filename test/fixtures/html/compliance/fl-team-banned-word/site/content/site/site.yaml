@@ -1,0 +1,54 @@
+# Copy of test/fixtures/clients/palmetto-team-fl with one change: the team name "Delgado Realty Team"
+# uses "Realty", which Fla. Admin. Code 61J2-10.026 bans in team names (FL-TEAM-NAME).
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://delgado-team.test
+segment: team
+display_name: Delgado Realty Team, Coralline Key Realty LLC
+identity:
+  brokerage:
+    licensed_name: Coralline Key Realty LLC
+    license_number: "BK0999100"
+    phone: (239) 555-0120
+    address:
+      street: 9 Causeway Boulevard
+      city: Coralline Key
+      state: FL
+      postal_code: "33999"
+  team:
+    name: Delgado Realty Team
+    registered: true
+    members: [inez-delgado, marcus-thorne]
+  license_states: [FL]
+  primary_people: [inez-delgado, marcus-thorne]
+is_realtor_member: false
+mls:
+  names: [Gulf Keys MLS (fictional)]
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: Delgado Realty Team, Coralline Key Realty LLC
+  address:
+    street: 9 Causeway Boulevard
+    city: Coralline Key
+    state: FL
+    postal_code: "33999"
+  phone: (239) 555-0121
+contact:
+  phone: (239) 555-0121
+  email: inez@delgado-team.test
+markets:
+  - name: Coralline Key
+    kind: city
+    state: FL
+  - name: Mangrove Reach
+    kind: neighborhood
+    state: FL
+analytics:
+  provider: none
+compliance:
+  acknowledged: []

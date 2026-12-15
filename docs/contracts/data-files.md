@@ -54,6 +54,14 @@ state:
 rules: [ ... ]              # optional
 ```
 
+The engine ships `states/CA.yaml`, `TX.yaml`, `FL.yaml`, `NY.yaml` and `WA.yaml` (`meta.id` `state-ca` ...,
+`supported: true`) and `states/_unsupported.yaml` (`code: _unsupported`, `supported: false`, no rules). Each
+supported state's team-name rule (`<CODE>-TEAM-NAME`, `check: compliance.team-name`,
+`applies_to.states: [<CODE>]`) carries its terms in `params`: `required_any` (list; at least one must
+appear), `required_at_end` (boolean; it must be the last word), `banned` (list), `allowed` (list; permitted,
+not required) and `surname_required` (boolean); `docs/contracts/check-plugins.md` § Compliance plugins says
+how they are matched. `test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
+
 ### Kind `mls-profile`
 
 One file per MLS (`data/compliance/mls/<name>.yaml`; `_strict-default.yaml` has `meta.id:

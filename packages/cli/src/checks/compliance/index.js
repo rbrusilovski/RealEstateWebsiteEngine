@@ -1,0 +1,8 @@
+// Compliance check plugins (Phase 2), registered once in `checks/index.js`. Each later step adds its
+// plugin here; `markup.js` holds shared helpers, not a plugin.
+import { teamName } from './team-name.js';
+
+/** @type {import('../../types.js').CheckPlugin[]} */
+const compliance = [teamName];
+
+export default compliance;

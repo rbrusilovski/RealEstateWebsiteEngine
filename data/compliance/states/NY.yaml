@@ -1,0 +1,44 @@
+# New York state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (New York, DOS). Later Phase 2 steps add the identity, license-type and notice rules.
+meta:
+  id: state-ny
+  title: New York state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "19 NYCRR §175.25, Advertising"
+      url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read 19 NYCRR §175.25 (niche report §4.2, New York bullet, and §9, New York column); confirm the regulator and every rule below."
+state:
+  code: NY
+  name: New York
+  regulator: New York Department of State (DOS)
+  supported: true
+rules:
+  - id: NY-TEAM-NAME
+    title: New York team name
+    description: "A New York team name must include \"team\" and must not include \"associate\", \"realty\" or \"group\" (19 NYCRR §175.25(e))."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [NY]
+    params:
+      required_any: [team]
+      banned: [associate, realty, group]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising (team advertising)"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25(e)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"Team names must include 'team'; 'associate,' 'realty,' 'group' are prohibited\" (also §9, Team-name rules row, New York column, §175.25(e)). Re-read 19 NYCRR §175.25(e)."
+    non_suppressible: true
+    fix: "Rename the team so it includes \"team\" and does not include \"associate\", \"realty\" or \"group\" (for example \"Albright Team\"); confirm the name with your supervising broker."

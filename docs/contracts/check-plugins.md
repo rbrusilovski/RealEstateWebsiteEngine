@@ -60,8 +60,9 @@ or the exit code (see `findings-and-reports.md`).
 
 ## Registration
 
-`checks/index.js` exports `defaultPlugins = [htmlBasics, siteGates]`. A later phase adds one import and
-one spread per area:
+`checks/index.js` exports `defaultPlugins = [htmlBasics, siteGates, ...compliance]`: the core plugins, then
+the compliance plugins (Phase 2) from `checks/compliance/index.js`, which exports an array. A later phase
+adds one import and one spread per area:
 
 ```js
 import compliance from './compliance/index.js';   // exports an array
@@ -98,8 +99,9 @@ getBrowser })` accept injected plugins and browser providers for tests.
 `intake validate` and `content validate` run, through `runValidatePlugins`, every registered plugin whose
 `commands` include `intake-validate` or `content-validate` and whose inputs are satisfied (`intake` is the
 validated intake; `site` is the loaded site model). No suppressions or acknowledgments apply there.
-Phase 1 ships no such plugin; engine data is loaded only when one is registered. Phase 2 uses this for
-intake compliance checks (team names, state support).
+Engine data is loaded only when such a plugin is registered: Phase 1 shipped none; from Phase 2 Step 3.2
+`compliance.team-name` is registered for both commands, so they always load engine data. Phase 2 uses this
+for intake compliance checks (team names, state support).
 
 ## Core plugins (Phase 1)
 
@@ -108,6 +110,29 @@ intake compliance checks (team names, state support).
   repeated for a quirks page), `HTML-LANG`, `HTML-ONE-H1`.
 - `core.site-gates` (inputs `site`; tags core, release): `CONTENT-TODO` and `BRIEF-UNAPPROVED-CHECK`
   always; with `--release` also `FIXTURE-CONTENT`, `BRIEF-NOT-HUMAN-APPROVED`, `RELEASE-DATA-STALE`.
+
+## Compliance plugins (Phase 2)
+
+Code: `packages/cli/src/checks/compliance/` (one file per area; `markup.js` holds shared helpers, not a
+plugin; `index.js` exports the array registered in `checks/index.js`). Rule data: `data/compliance/**`.
+
+- `compliance.team-name` (`team-name.js`; inputs none, commands `intake-validate`, `content-validate`,
+  `check`; tags compliance, team-name; rules `CA-TEAM-NAME`, `FL-TEAM-NAME`, `NY-TEAM-NAME`,
+  `TX-TEAM-NAME`, `WA-TEAM-NAME`, one per state profile in `data/compliance/states/`, each scoped with
+  `applies_to.states`). It reads `team.name` and every person's surname from the intake (`intake validate`)
+  or `identity.team.name` and the team members' surnames (`identity.team.members`, else every person)
+  from the site (`content validate`, `check --site`), and reports, for each license state whose rule
+  applies (`ctx.applies`), the problems the rule's `params` find: `banned` terms present, none of
+  `required_any` present (or, with `required_at_end`, not the last word), no team member's surname
+  (`surname_required`); `allowed` only names terms the rule permits. Terms match whole words
+  case-insensitively, ignoring punctuation (`Corp.`, `Real Estate`), and a plural "s" also matches
+  (`associate` catches "Associates"). The finding is at `/team/name` (root `input`) or
+  `/identity/team/name` in `content/site/site.yaml` (root `site`), with `evidence: { state, name,
+  problems: [{ code, term? }] }`. No team, a TODO team name, a site.yaml that did not validate or `check`
+  without `--site` (no input to read; the plugin has no required input so it can run in all three
+  commands, and its status is then `ran` with no findings) reports nothing. `checkTeamName({ state, name,
+  surnames, rules })` returns the same verdict without a run (`ok` true, false, or null when the state
+  has no team-name rule), for the Step 6.5 lookup tool.
 
 ## Producers
 

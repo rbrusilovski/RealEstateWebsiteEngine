@@ -1,0 +1,54 @@
+# California state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (California, DRE). Later Phase 2 steps add the identity, license-number and other California rules.
+meta:
+  id: state-ca
+  title: California state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "DRE RE 559, Licensee advertising guidelines"
+      url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "DRE RE 27, Real estate advertising"
+      url: https://www.dre.ca.gov/files/pdf/re27.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read DRE RE 559 and RE 27 (niche report §4.2, California bullet, and §9, California column); confirm the regulator and every rule below."
+state:
+  code: CA
+  name: California
+  regulator: California Department of Real Estate (DRE)
+  supported: true
+rules:
+  - id: CA-TEAM-NAME
+    title: California team name
+    description: "A California team name must include the surname of a team member together with \"team\", \"group\" or \"associates\", and must not include \"broker\" or \"brokerage\" (B&P 10159.6-10159.7)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [CA]
+    params:
+      surname_required: true
+      required_any: [team, group, associates]
+      banned: [broker, brokerage]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (team names)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+      - title: "DRE RE 27, Real estate advertising (team names)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"team name must include a member's surname with 'team,' 'group,' or 'associates' and cannot include 'broker'/'brokerage'\" (also §9, Team-name rules row, California column). Re-read DRE RE 559 and RE 27 for B&P 10159.6-10159.7."
+    non_suppressible: true
+    fix: "Rename the team so it includes a team member's surname and \"team\", \"group\" or \"associates\", without \"broker\" or \"brokerage\" (for example \"Rivera Group\"); confirm the name with your broker of record."

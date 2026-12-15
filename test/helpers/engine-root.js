@@ -5,6 +5,9 @@ import path from 'node:path';
 import { REPO_ROOT } from './paths.js';
 
 const BASE_FILES = ['.claude-plugin/plugin.json', 'data/engine/core-rules.yaml', 'docs/research/niche.md', 'docs/research/design.md', 'docs/research/roadmap.md'];
+// Phase 2 Step 3.2: the registered compliance plugins declare rules that live here; `validatePlugin`
+// refuses a plugin whose rule is missing, so every temporary root carries the whole tree.
+const BASE_DIRS = ['data/compliance'];
 
 /**
  * YAML text of a data file holding fake rules (domain quality, provenance inherited from meta).
@@ -26,15 +29,18 @@ export function fakeRulesYaml(rules, { id = 'fake-rules' } = {}) {
 }
 
 /**
- * Create a temp engine root (copy of the repo's plugin manifest, core rules and research files).
- * `extraData` maps names under `data/` to YAML text; nested names (`compliance/x.yaml`,
- * `mls/test-mls.yaml`) get their directories created (Phase 2 Step 2.2).
+ * Create a temp engine root (copy of the repo's plugin manifest, core rules, research files and the whole
+ * `data/compliance/` tree). `extraData` maps names under `data/` to YAML text, written after the copy;
+ * nested names (`compliance/x.yaml`, `mls/test-mls.yaml`) get their directories created (Phase 2 Step 2.2).
  */
 export function makeEngineRoot(extraData = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-root-'));
   for (const rel of BASE_FILES) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(root, rel));
+  }
+  for (const rel of BASE_DIRS) {
+    if (fs.existsSync(path.join(REPO_ROOT, rel))) fs.cpSync(path.join(REPO_ROOT, rel), path.join(root, rel), { recursive: true });
   }
   for (const [name, text] of Object.entries(extraData)) {
     const file = path.join(root, 'data', name);

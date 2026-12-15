@@ -55,22 +55,32 @@ test('unapproved or missing brief -> BRIEF-UNAPPROVED-CHECK', async () => {
   assert.deepEqual(open(m.report, 'blocker'), ['BRIEF-UNAPPROVED-CHECK']);
 });
 
-test('J1-2: engine-domain data never makes a release stale (2030 clock -> open blockers exactly [FIXTURE-CONTENT])', async () => {
-  const r = await run(H, ['--release'], '2030-01-01T12:00:00Z');
+test('J1-2: engine-domain data never makes a release stale (2030 clock -> only compliance data is stale)', async () => {
+  // Phase 2 Step 3.2: the repo now holds compliance data (data/compliance/, last verified 2026-12-15), which
+  // is rightly stale in 2030; the engine-domain core rules (also 2026-12-15) must still never be.
+  const { loadEngineData } = await import('../src/data/load-data.js');
+  const { engineStale } = await import('../src/data/stale.js');
+  const now = new Date('2030-01-01T12:00:00Z');
+  const st = engineStale(loadEngineData(REPO_ROOT, { now }), { now });
+  assert.ok(st.items.length > 0);
+  assert.deepEqual(st.items.filter((i) => !i.path.startsWith('data/compliance/')), [], 'only compliance-domain items are stale');
+  const r = await run(H, ['--release'], now.toISOString());
   assert.equal(r.exitCode, 1);
-  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
+  assert.match(r.report.findings.find((f) => f.rule === 'RELEASE-DATA-STALE').location.file, /^data\/compliance\//);
 });
 
 test('J1-2: a stale compliance-domain file -> RELEASE-DATA-STALE (release only)', async () => {
   const fs = await import('node:fs');
   const { makeEngineRoot, removeEngineRoot } = await import('../../../test/helpers/engine-root.js');
   const { defaultPlugins } = await import('../src/checks/index.js');
-  // last_verified 2026-12-01; 2027-06-01 is 182 days later.
+  // last_verified 2026-12-01; 2027-03-10 is 99 days later. Step 3.2: the copied repo compliance data
+  // (2026-12-15) is 85 days old then, inside the 90-day limit, so only the fixture file is stale.
   const root = makeEngineRoot({ 'good-compliance-rules.yaml': fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8') });
   const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
   try {
     const go = async (args) => {
-      const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--format', 'json', ...args], { env: { RE_ENGINE_NOW: '2027-06-01T12:00:00Z', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
+      const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--format', 'json', ...args], { env: { RE_ENGINE_NOW: '2027-03-10T12:00:00Z', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
       return JSON.parse(res.stdout);
     };
     const rel = await go(['--release']);
@@ -90,12 +100,13 @@ test('J3-3: RELEASE-DATA-STALE names the oldest effective date, a rule older tha
   const { defaultPlugins } = await import('../src/checks/index.js');
   const { loadEngineData } = await import('../src/data/load-data.js');
   const { engineStale } = await import('../src/data/stale.js');
-  // Meta and two rules re-verified 2027-05-20; FX-PRIMARY-BLOCKER (the first rule) still 2026-12-01.
-  let text = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8').replaceAll('last_verified: 2026-12-01', 'last_verified: 2027-05-20');
-  const first = text.indexOf('last_verified: 2027-05-20', text.indexOf('- id: FX-PRIMARY-BLOCKER'));
-  text = `${text.slice(0, first)}last_verified: 2026-12-01${text.slice(first + 'last_verified: 2027-05-20'.length)}`;
+  // Meta and two rules re-verified 2027-03-01; FX-PRIMARY-BLOCKER (the first rule) still 2026-12-01.
+  // Step 3.2: at 2027-03-10 the copied repo compliance data (2026-12-15) is 85 days old, not stale.
+  let text = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8').replaceAll('last_verified: 2026-12-01', 'last_verified: 2027-03-01');
+  const first = text.indexOf('last_verified: 2027-03-01', text.indexOf('- id: FX-PRIMARY-BLOCKER'));
+  text = `${text.slice(0, first)}last_verified: 2026-12-01${text.slice(first + 'last_verified: 2027-03-01'.length)}`;
   const root = makeEngineRoot({ 'good-compliance-rules.yaml': text });
-  const now = new Date('2027-06-01T12:00:00Z');
+  const now = new Date('2027-03-10T12:00:00Z');
   const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
   try {
     const st = engineStale(loadEngineData(root, { now }), { now });
@@ -114,10 +125,12 @@ test('J2-2: a stale quality-domain file never makes a release stale; data stale 
   const fs = await import('node:fs');
   const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');
   const { defaultPlugins } = await import('../src/checks/index.js');
-  // fakeRulesYaml: domain quality, last_verified 2026-12-15; 2027-06-01 is 168 days later.
-  const root = makeEngineRoot({ 'quality-fake.yaml': fakeRulesYaml([{ id: 'FAKE-QUALITY', check: 'fake.quality', severity: 'warn' }]) });
+  // fakeRulesYaml (domain quality) re-dated to 2026-12-01; 2027-03-10 is 99 days later. Step 3.2: the
+  // copied repo compliance data (2026-12-15) is 85 days old then, so it does not gate the release either.
+  const quality = fakeRulesYaml([{ id: 'FAKE-QUALITY', check: 'fake.quality', severity: 'warn' }]).replace('last_verified: 2026-12-15', 'last_verified: 2026-12-01');
+  const root = makeEngineRoot({ 'quality-fake.yaml': quality });
   const fq = { id: 'fake.quality', title: 'Fake quality', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-QUALITY'], run() {} };
-  const env = { RE_ENGINE_NOW: '2027-06-01T12:00:00Z', RE_ENGINE_ROOT: root };
+  const env = { RE_ENGINE_NOW: '2027-03-10T12:00:00Z', RE_ENGINE_ROOT: root };
   try {
     const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--release', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, fq] });
     const rel = JSON.parse(res.stdout);

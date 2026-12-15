@@ -19,6 +19,8 @@ function tempEngine() {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(dir, rel));
   }
+  // Step 3.2: registered compliance plugins declare rules that live in data/compliance/ (as makeEngineRoot).
+  fs.cpSync(path.join(REPO_ROOT, 'data', 'compliance'), path.join(dir, 'data', 'compliance'), { recursive: true });
   return dir;
 }
 
@@ -194,6 +196,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
     engineRoot: root, meta, crossCheck: { plugins: [
       { id: 'core.html-basics', rules: ['HTML-PARSE', 'HTML-PARSE-ERROR', 'HTML-LANG', 'HTML-ONE-H1'] },
       { id: 'core.site-gates', rules: ['CONTENT-TODO', 'NOPE-MISSING'] },
+      // Step 3.2: the repo's compliance data needs its producer too.
+      { id: 'compliance.team-name', rules: ['CA-TEAM-NAME', 'FL-TEAM-NAME', 'NY-TEAM-NAME', 'TX-TEAM-NAME', 'WA-TEAM-NAME'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
@@ -356,7 +360,6 @@ test('J2-5: a symlinked rule file in engine data -> data validate exit 1, check 
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
   try {
     fs.copyFileSync(fixture('data/good-compliance-rules.yaml'), path.join(other, 'rules.yaml'));
-    fs.mkdirSync(path.join(root, 'data', 'compliance'));
     fs.symlinkSync(path.join(other, 'rules.yaml'), path.join(root, 'data', 'compliance', 'tx.yaml'));
     const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
     assert.equal(v.exitCode, 1, v.stderr);
@@ -376,11 +379,12 @@ test('J2-5: a symlinked directory under the data root -> DATA-SCHEMA, its files 
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
   try {
     fs.copyFileSync(fixture('data/bad-missing-sources.yaml'), path.join(other, 'bad.yaml'));
-    fs.symlinkSync(other, path.join(root, 'data', 'compliance'));
+    // Step 3.2: the link sits inside data/compliance/, which now holds the repo's real compliance data.
+    fs.symlinkSync(other, path.join(root, 'data', 'compliance', 'linked'));
     const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
     assert.equal(v.exitCode, 1, v.stderr);
     const f = JSON.parse(v.stdout).findings;
-    assert.deepEqual(f.map((x) => [x.rule, x.location.file]), [['DATA-SCHEMA', 'data/compliance']]);
+    assert.deepEqual(f.map((x) => [x.rule, x.location.file]), [['DATA-SCHEMA', 'data/compliance/linked']]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(other, { recursive: true, force: true });

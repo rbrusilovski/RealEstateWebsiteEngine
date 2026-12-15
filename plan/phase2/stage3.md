@@ -116,16 +116,57 @@ deferred rules, `mls.profile`).
     rule; provenance holds for every compliance rule; `tx-good` and the Phase 1 harbor checks still pass.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `re-engine data validate` exits 0 on the repo; every value traces to a niche-report sentence named in
+  - [x] Test passes (pass signal observed)
+  - [x] `re-engine data validate` exits 0 on the repo; every value traces to a niche-report sentence named in
         the rule's `verify_note`
-  - [ ] FOLLOW-UPS item "Run identity compliance checks ... on site content" marked done for team names
-  - [ ] No regressions: regression gate passes (harbor has no team, so Phase 1 acceptance is unaffected)
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] FOLLOW-UPS item "Run identity compliance checks ... on site content" marked done for team names
+  - [x] No regressions: regression gate passes (harbor has no team, so Phase 1 acceptance is unaffected)
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
-
+  - Action command (`node --test ... compliance-team-name.test.js compliance-provenance.test.js
+    compliance-fixtures.test.js`): exit 0, `# tests 26 / # pass 26 / # fail 0`. All seven table cases give the
+    expected verdict citing `CA-/TX-/FL-/NY-/WA-TEAM-NAME`; `fl-team-banned-word` and `wa-realty-brand` exit 1
+    with only `FL-TEAM-NAME` / `WA-TEAM-NAME`; `tx-good` exits 0; provenance holds for all five compliance rules
+    (plus a unit case per kind of gap). The CLI cases cover intake (root `input`, `/team/name`), content validate
+    and check --site (`/identity/team/name` with a line), a CA+TX intake (only `TX-TEAM-NAME`), a TODO team name
+    (no finding) and every base client (no team-name finding).
+  - Regression gate: `npm test` exit 0 (547 tests, 546 pass, 0 fail, 1 skipped: the pre-existing root-only
+    J1-19 skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate`
+    exit 0 (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`; `npm run test:coverage`
+    exit 0 (all files 99.67 lines / 96.33 branches / 98.80 functions; `team-name.js` 100 / 87.37 / 100). No
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not required.
+  - Data: `data/compliance/states/{CA,TX,FL,NY,WA}.yaml` (`state-ca` ... `state-wa`, `supported: true`, meta
+    confidence primary, one blocker team-name rule each with [P] sources from niche §4.2/§9 and a `verify_note`
+    quoting the §4.2 sentence) and `states/_unsupported.yaml` (`state-unsupported`, `_unsupported`, `supported:
+    false`, no rules, operator warning from §4.2 engine requirements and §4.10). FL keeps "team"/"group" as
+    `allowed` (the report says "may use"), not required.
+  - Files: the data files above; `packages/cli/src/checks/compliance/{team-name.js,index.js}`,
+    `packages/cli/src/checks/index.js`; `test/fixtures/compliance/team-name-cases.yaml`,
+    `packages/cli/test/compliance-team-name.test.js`, `test/repo/compliance-provenance.test.js`,
+    `test/fixtures/html/compliance/{fl-team-banned-word,wa-realty-brand}/` (dist, site copy, expect.yaml);
+    `test/helpers/engine-root.js`. Docs (Conventions): `docs/contracts/{check-plugins,data-files,
+    intake-and-brief,content-model}.md`, `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`;
+    `plan/FOLLOW-UPS.md`.
+  - Existing tests updated only because the new plugin and its data now exist (none weakened):
+    `check-plugins.test.js` (default plugin list adds `compliance.team-name`); `validate-plugins.test.js`
+    (intake validate's checks list adds it; the "no validate plugin" case now passes the check-only plugins
+    and also asserts the default list runs it); `content-validate.test.js` Step 2.5 case (runs with the Phase 1
+    plugins to show "engine data loaded only when a profile is named", and asserts that a registered validate
+    plugin now always loads it); `data-validate.test.js` (cross-check list names the new producer; its own
+    `tempEngine` copies `data/compliance/` like `makeEngineRoot`; the symlinked-directory case links
+    `data/compliance/linked` instead of replacing `data/compliance`); `check-release.test.js` (J1-2 at 2030:
+    the repo's compliance data is rightly stale, so it asserts every stale item is under `data/compliance/` and
+    none is engine data; J1-2/J3-3/J2-2 at 2027-03-10 instead of 2027-06-01, so the fixture data dated
+    2026-12-01 is stale and the copied repo data dated 2026-12-15 is not; J2-2's fake quality file re-dated to
+    2026-12-01). No `expect.yaml` or golden changed.
+- **Notes:** `compliance.team-name` has no required input (`inputs: []`) so one plugin can run in all three
+  commands (an `intake` input would skip it in content validate and check, a `site` input in intake validate);
+  in `check` without `--site` it is listed as `ran` with no findings. Terms match whole words with a plural
+  "s" (so NY's banned "associate" catches "Associates"); "Realtyline" is not flagged. Surnames: last word of
+  `full_name` after Jr./Sr./II-V; site runs use `identity.team.members`, intake runs every person (an intake
+  has no members list). One failed attempt: after the docs edits, `test/repo/docs.test.js` J1-9 failed on
+  the reworded `compliance/ (Phase 2)` and `quality/ (Phase 3)` lines; the wording was restored.
 ## Step 3.3: Unsupported state and segment acknowledgment in `intake validate`
 - **Goal:** `intake validate` holds an intake for an unsupported state or v1-unsupported segment until the
   operator acknowledges it in `intake.acknowledgments`, then passes with a warning; `check --site` applies
