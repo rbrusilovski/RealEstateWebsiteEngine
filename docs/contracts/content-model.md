@@ -36,7 +36,9 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
   symbolic links (or resolve outside the site) are `CONTENT-PATH-ESCAPE` (blocker, non-suppressible; the
   file is not read, because Astro would still build a skipped entry); such a `suppressions.yaml` stops
   `check` with exit 2. A path given as a command's own argument (`intake validate <file>`) is the
-  operator's choice and may be a link.
+  operator's choice and may be a link. A linked entry still counts as present and a linked collection
+  directory hides its ids, so references to them are not `CONTENT-REF` and a linked `content/site/` or
+  `site.yaml` is not also `CONTENT-LAYOUT-SITE-MISSING` (J2-6: one root cause, one finding).
 - Every text input (content, intake, brief, suppressions, data, knowledge) is capped at 5 MB and an
   oversize file is not parsed (J1-13): a content entry is `CONTENT-FILE-TOO-LARGE` (blocker,
   non-suppressible), intake and brief are `INTAKE-SCHEMA` / `BRIEF-SCHEMA`, data and knowledge files

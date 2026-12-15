@@ -295,3 +295,36 @@ test('J1-27: a !!timestamp value in site content -> CONTENT-SCHEMA', async () =>
     assert.match(hits[0].message, /Unresolved tag/);
   } finally { removeCopy(site); }
 });
+
+// J2-6: a symlinked entry, collection directory or site file is one root cause, one finding.
+const linkOutside = (rel, dir = false) => (site, outside) => {
+  const target = path.join(outside, path.basename(rel));
+  if (dir) fs.cpSync(path.join(site, rel), target, { recursive: true });
+  else fs.writeFileSync(target, fs.readFileSync(path.join(site, rel), 'utf8').replace(/^(full_name|title|tagline): .*$/m, (l) => `${l} ${MARKER}`));
+  fs.rmSync(path.join(site, rel), { recursive: true });
+  fs.symlinkSync(target, path.join(site, rel));
+};
+for (const [rel, dir] of [['content/people/maren-okafor.md', false], ['content/people', true]]) {
+  test(`J2-6: symlinked ${rel} -> exactly one CONTENT-PATH-ESCAPE, zero CONTENT-REF`, async () => {
+    const r = await escapeCase(linkOutside(rel, dir));
+    for (const [code, rep] of [[r.cv.exitCode, r.cvRep], [r.ck.exitCode, r.ckRep]]) {
+      assert.equal(code, 1);
+      assert.deepEqual(escapes(rep).map((f) => f.location.file), [rel]);
+      assert.deepEqual(rep.findings.filter((f) => f.rule === 'CONTENT-REF'), []);
+    }
+    assert.deepEqual(r.cvRep.findings.map((f) => f.rule), ['CONTENT-PATH-ESCAPE'], 'content validate: the escape is the only finding');
+  });
+}
+
+test('J2-6: symlinked content/site/site.yaml -> CONTENT-PATH-ESCAPE, no CONTENT-LAYOUT-SITE-MISSING', async () => {
+  const r = await escapeCase(linkOutside('content/site/site.yaml'));
+  for (const rep of [r.cvRep, r.ckRep]) {
+    assert.deepEqual(escapes(rep).map((f) => f.location.file), ['content/site/site.yaml']);
+    assert.ok(!rep.findings.some((f) => f.rule === 'CONTENT-LAYOUT-SITE-MISSING'));
+  }
+  const d = await escapeCase(linkOutside('content/site', true));
+  for (const rep of [d.cvRep, d.ckRep]) {
+    assert.deepEqual(escapes(rep).map((f) => f.location.file), ['content/site']);
+    assert.ok(!rep.findings.some((f) => f.rule === 'CONTENT-LAYOUT-SITE-MISSING'));
+  }
+});

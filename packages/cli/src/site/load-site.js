@@ -141,6 +141,10 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
   }
   const files = contentStat && !contentEscaped ? walk(contentDir) : [];
   const siteFiles = [];
+  // J2-6: collections whose directory is a symbolic link; their ids are unknown, so references into
+  // them are not reported (one root cause, one finding: the CONTENT-PATH-ESCAPE).
+  const opaqueCollections = new Set();
+  let siteEscaped = false;
 
   for (const w of files) {
     const rel = `${SITE_FILES.content}/${w.file}`;
@@ -148,6 +152,19 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     const collection = parts.length === 2 ? DIR_TO_COLLECTION.get(parts[0]) : undefined;
     if (w.type === 'symlink') {
       add('CONTENT-PATH-ESCAPE', { message: `${rel} is a symbolic link; it was not read (content files and directories must be regular files inside the site)`, location: { file: rel } });
+      // J2-6: classify the link so dependent findings do not cascade; it is recorded but never read.
+      if (parts.length === 1 && DIR_TO_COLLECTION.has(parts[0])) {
+        const c = DIR_TO_COLLECTION.get(parts[0]);
+        opaqueCollections.add(c);
+        if (c === 'site') siteEscaped = true;
+      } else if (collection) {
+        const ext = path.extname(parts[1]);
+        const id = path.basename(parts[1], ext);
+        if (ext === SITE_LAYOUT[collection].ext && (collection === 'site' ? id === SITE_ENTRY_ID : SLUG_RE.test(id))) {
+          if (collection === 'site') siteEscaped = true;
+          entries.get(collection).push({ id, collection, file: rel, abs: w.abs, escaped: true });
+        }
+      }
       continue;
     }
     if (!collection) {
@@ -175,7 +192,7 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
 
   // The site collection: exactly content/site/site.yaml.
   const siteEntry = siteFiles.find((f) => f.id === SITE_ENTRY_ID);
-  if (!siteEntry && !contentEscaped) {
+  if (!siteEntry && !contentEscaped && !siteEscaped) {
     add('CONTENT-LAYOUT-SITE-MISSING', { message: 'content/site/site.yaml is missing; every site needs exactly one site entry', location: { file: 'content/site/site.yaml' } });
   }
   for (const f of siteFiles) {
@@ -190,6 +207,11 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
     const def = SITE_LAYOUT[collection];
     const schema = content[def.schemaKey];
     for (const e of list) {
+      if (e.escaped) {
+        // J2-6: present but not read; its CONTENT-PATH-ESCAPE is already reported.
+        Object.assign(e, { raw: undefined, locate: () => ({ line: null, column: null }), body: undefined, bodyStartLine: undefined, data: null, valid: false });
+        continue;
+      }
       const doc = parseDocumentFile(e.abs, { realRoot });
       Object.assign(e, { raw: doc.raw, locate: doc.locate, body: doc.body, bodyStartLine: doc.bodyStartLine, data: null, valid: false });
       if (!doc.ok) {
@@ -211,7 +233,7 @@ export function loadSite(siteDir, { rules, docs = false } = {}) {
   }
 
   // References between entries.
-  for (const b of brokenRefs(entries)) {
+  for (const b of brokenRefs(entries, { opaque: opaqueCollections })) {
     const { line, column } = b.entry.locate(b.path);
     add('CONTENT-REF', {
       message: `${b.path.join('.')}: no ${b.target} entry with id "${b.value}" (expected content/${b.target}/${b.value}${SITE_LAYOUT[b.target].ext})`,

@@ -34,17 +34,20 @@ export function* resolvePattern(value, pattern, prefix = []) {
 
 /**
  * Broken references among loaded entries. Only string values are checked (others are schema issues).
+ * References into an `opaque` collection (its directory is a symbolic link, so its ids are unknown) are
+ * never reported (J2-6).
  * @param {Map<string, Array<{ id: string, raw: any }>>} entries
+ * @param {{ opaque?: Set<string> }} [opts]
  * @returns {Array<{ entry: any, path: Array<string|number>, value: string, target: string }>}
  */
-export function brokenRefs(entries) {
+export function brokenRefs(entries, { opaque = new Set() } = {}) {
   const ids = new Map([...entries].map(([c, list]) => [c, new Set(list.map((e) => e.id))]));
   const out = [];
   for (const [collection, fields] of Object.entries(REF_FIELDS)) {
     for (const entry of entries.get(collection) ?? []) {
       for (const f of fields) {
         for (const [p, v] of resolvePattern(entry.raw, f.path)) {
-          if (typeof v !== 'string') continue;
+          if (typeof v !== 'string' || opaque.has(f.target)) continue;
           if (!ids.get(f.target)?.has(v)) out.push({ entry, path: p, value: v, target: f.target });
         }
       }
