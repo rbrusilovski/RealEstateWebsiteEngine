@@ -133,7 +133,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 5.4 [x] Listing and statistic staleness check
 - Step 6.1 [x] Report header, Rules to confirm from data, `--broker-checklist`
 - Step 6.2 [x] Release staleness scoped to the site's rules
-- Step 6.3 [ ] Compliance data completeness tests
+- Step 6.3 [x] Compliance data completeness tests
 - Step 6.4 [ ] Compliance knowledge files
 - Step 6.5 [ ] MCP lookup tools
 - Step 6.6 [ ] Phase 2 acceptance script and docs

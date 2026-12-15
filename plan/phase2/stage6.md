@@ -128,13 +128,19 @@ validate).
   - Expected: all assertions hold; data validate exits 0.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] The seven-item map is written in the test as a table a reviewer can read
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] The seven-item map is written in the test as a table a reviewer can read
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js test/repo/compliance-completeness.test.js test/repo/compliance-provenance.test.js && node packages/cli/bin/re-engine.js data validate`: exit 0 (`# tests 11 # pass 11 # fail 0`; data validate `Result: PASS (exit 0)`).
+    The new test asserts: the 14 roadmap files exist with `last_verified: 2026-12-15` on every compliance file and rule; `federal.yaml` holds EHO-STATEMENT, EHO-WEBSITE-MANDATE, TCPA-WRITTEN-CONSENT, CAN-SPAM-POSTAL-ADDRESS, IDX-NO-COMPENSATION and FHA-AD-TARGETING (term list `not_exhaustive: true` with `reviewed_by`; NNRMLS profile labelled an example); `nar-code.yaml` holds NAR-12-1/-5/-7/-9/-11; the seven-item table (comment table plus `UNVERIFIED_ITEMS`) maps EHO-WEBSITE-MANDATE, NY-REASONABLE-ACCOMMODATION-LINK + NY-SOP-POSTING, CONSENT-10DLC-WORDING, CA-AB723-EFFECTIVE-DATE, MLS-LAST-UPDATED, MLS-NAR-2026-CHANGES and the five `<ST>-PROTECTED-CLASSES` rules, all `unverified`/`info`, each listed in `rules_to_confirm` of `check --site` for an in-scope client (harbor TX, hudson NY, cove CA, palmetto FL, cascade WA) and CA/NY ones not for harbor; no compliance file cites 535.221 or mentions an inspector; 15 roadmap check areas map to registered `compliance.*` plugins (file under `checks/compliance/`, declared rule ids); state files' `state.code`, `meta.id` (`state-<code>`, `state-unsupported`), `supported` and own-state rule scoping.
+    Mutation check (reverted): making `CONSENT-10DLC-WORDING` secondary and `consent.yaml` meta 2026-12-14 failed three tests.
+  - Gate: `npm test` exit 0 (`# tests 745 # pass 744 # fail 0 # skipped 1`); `npm run schemas:check` exit 0; `node packages/cli/bin/re-engine.js data validate` exit 0; `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`. No `packages/*/src`, `.claude-plugin/`, `.mcp.json` or `packages/mcp` change (coverage and plugin validate not required). No dependency added.
+  - Files: new `test/repo/compliance-completeness.test.js`; plan files. No data gap found, so no data file changed (no version bump).
 - **Notes:**
+  - Beyond the listed assertions, the test also checks the federal.yaml roadmap items, the term-list and example-profile labels, `state.supported: true` for the five supported states, and that each state file's rules start with its code and apply only to it (all already true).
 
 ## Step 6.4: Compliance knowledge files
 - **Goal:** `knowledge/compliance/` explains every compliance rule in prose with its sources, so a rule id
