@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { renderMarkdown, escapeText } from '../src/reporters/markdown.js';
+import { collapseLineBreaks } from '../src/util/text.js';
 import { renderJson } from '../src/reporters/json.js';
 import { emitReport, checkFormat } from '../src/reporters/emit.js';
 import { buildReport } from '../src/model/report.js';
@@ -130,4 +131,51 @@ test('J1-22: a dist file named like a Markdown link is escaped in location file 
 test('J1-22: escapeText escapes \\ [ ] ( ) ! * _ # ~ and keeps entities intact', () => {
   assert.equal(escapeText('\\ [ ] ( ) ! * _ # ~'), '\\\\ \\[ \\] \\( \\) \\! \\* \\_ \\# \\~');
   assert.equal(escapeText('`a|b` <c> & d'), '&#96;a&#124;b&#96; &lt;c&gt; &amp; d');
+});
+
+test('J1-28: a 1 MB run of spaces between two newlines goes through makeFinding and escapeText in linear time', () => {
+  const text = `start\n${' '.repeat(1024 * 1024)}\nend`;
+  const noBreak = `start${' '.repeat(1024 * 1024)}x\n`;
+  for (const input of [text, noBreak]) {
+    let t0 = performance.now();
+    const f = makeFinding(rule('X-RULE', 'warn'), { message: input });
+    const mf = performance.now() - t0;
+    t0 = performance.now();
+    const esc = escapeText(input);
+    const et = performance.now() - t0;
+    assert.ok(mf < 200, `makeFinding took ${mf} ms`);
+    assert.ok(et < 200, `escapeText took ${et} ms`);
+    assert.ok(f.message.length <= 500);
+    assert.ok(!esc.includes('\n'));
+  }
+  assert.equal(escapeText(text), 'start end');
+});
+
+test('J1-28: collapseLineBreaks matches the old \\s*[\\r\\n]+\\s* replacement on generated cases', () => {
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const alphabet = ['a', 'b', ' ', '\t', '\n', '\r', ' ', ' '];
+  for (let i = 0; i < 20000; i += 1) {
+    const s = Array.from({ length: rnd(12) }, () => alphabet[rnd(alphabet.length)]).join('');
+    assert.equal(collapseLineBreaks(s), s.replace(/\s*[\r\n]+\s*/g, ' '), JSON.stringify(s));
+    assert.equal(collapseLineBreaks(s, /\n+/), s.replace(/\s*\n\s*/g, ' '), JSON.stringify(s));
+  }
+});
+
+test('J1-28: the claim-label repro ("TODO: confirm" + 200 000 spaces + "x") runs content validate in under 5 s', async () => {
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    const f = path.join(site, 'content/claims/homes-closed-2025.yaml');
+    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('label: Homes closed in 2025', `label: "TODO: confirm${' '.repeat(200000)}x"`));
+    const t0 = performance.now();
+    const r = await main(['content', 'validate', site, '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15T12:00:00Z' }, cwd: REPO_ROOT });
+    const ms = performance.now() - t0;
+    assert.ok(ms < 5000, `took ${ms} ms`);
+    assert.equal(r.exitCode, 0, r.stdout);
+    const todo = JSON.parse(r.stdout).findings.find((x) => x.rule === 'CONTENT-TODO-DRAFT' && x.location.file === 'content/claims/homes-closed-2025.yaml');
+    assert.ok(todo && todo.message.length <= 500);
+    const md = await main(['content', 'validate', site], { env: { RE_ENGINE_NOW: '2026-12-15T12:00:00Z' }, cwd: REPO_ROOT });
+    assert.ok(performance.now() - t0 < 5000);
+    assert.equal(md.exitCode, 0);
+  } finally { removeCopy(site); }
 });

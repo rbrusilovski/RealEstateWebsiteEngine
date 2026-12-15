@@ -1,4 +1,5 @@
 // Markdown reporter (plan 6.3, C20). Deterministic; input-derived text is escaped.
+import { collapseLineBreaks } from '../util/text.js';
 
 const TITLES = {
   check: 're-engine check report',
@@ -15,8 +16,7 @@ const TITLES = {
  * entity is never escaped.
  */
 export function escapeText(s) {
-  return String(s ?? '')
-    .replace(/\s*[\r\n]+\s*/g, ' ')
+  return collapseLineBreaks(String(s ?? ''))
     .replace(/[\\[\]()!*_#~]/g, '\\$&')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

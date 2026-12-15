@@ -32,7 +32,8 @@ report: `packages/cli/schema/report.schema.json` (generated from `reportSchema`)
 - `location.root` is `dist`, `site`, `engine` or `input`; `file` is a POSIX path relative to that root;
   `line`/`column` are 1-based; `field` is a JSON Pointer (RFC 6901) into the document, e.g.
   `/images/0/alt`; `excerpt` is at most 80 characters. Every key is present (null when unknown).
-- `message` is at most 500 characters; `evidence` at most 2 KB of JSON.
+- `message` is at most 500 characters (cut first, never inside a surrogate pair, then line breaks are
+  collapsed in linear time); `evidence` at most 2 KB of JSON.
 - `id` = `<rule>#` + the first 10 hex digits of sha256 over rule, root, file, page, selector, field and an
   optional check-supplied `key`. Line and column are excluded, so ids survive unrelated edits. A check
   that can report one rule more than once for the same location passes a deterministic, line-independent

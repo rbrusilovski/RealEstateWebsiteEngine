@@ -1,5 +1,6 @@
 // Finding model (plan 6.2, C14, C23).
 import { createHash } from 'node:crypto';
+import { collapseLineBreaks } from '../util/text.js';
 import { z, SEVERITIES, CONFIDENCES, RULE_CATEGORIES } from '@website-engine/schema';
 
 export { SEVERITIES };
@@ -127,7 +128,8 @@ export function makeFinding(rule, f) {
     severity: rule.severity,
     category: rule.category,
     check: f.check ?? rule.check,
-    message: truncate(String(f.message).replace(/\s*\n\s*/g, ' '), MAX_MESSAGE),
+    // J1-28: truncate first, then collapse line breaks in linear time.
+    message: collapseLineBreaks(truncate(String(f.message), MAX_MESSAGE), /\n+/),
     fix: f.fix ?? rule.fix ?? null,
     location,
     evidence: sanitizeEvidence(f.evidence),
