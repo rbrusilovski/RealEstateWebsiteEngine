@@ -85,7 +85,7 @@ export function renderMarkdown(report, { display = {}, headerLines = [] } = {}) 
   for (const [title, list] of sections) {
     if (list.length === 0) continue;
     out.push('', `## ${title}`);
-    for (const f of list) out.push(...findingLines(f));
+    for (const f of list) for (const line of findingLines(f)) out.push(line);
   }
   if (report.rules_to_confirm.length > 0) {
     out.push('', '## Rules to confirm');

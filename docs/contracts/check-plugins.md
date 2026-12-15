@@ -41,6 +41,14 @@ a line is added above: `core.html-basics` keys HTML-PARSE-ERROR by the parse5 co
 code on the page, and body TODOs are keyed by a hash of the trimmed line text plus its ordinal among
 identical lines (J1-21).
 
+Findings cap (J2-11): `report()` keeps at most 100 findings of one rule per file (`location.root` plus
+`location.file`). Further reports of that rule in that file are not built; instead the report holds one
+overflow finding of the same rule (so the same severity) and file, with a fixed key (a stable id), whose
+message says how many more were left out (`evidence: { left_out, limit }`). The cap is applied when the
+finding is reported, so before suppressions and acknowledgments: a suppression or acknowledgment aimed at
+a dropped finding matches nothing and gives `SUPPRESSION-UNUSED` (or `ACK-UNUSED`). The site finding sink
+(content, intake and brief findings) applies the same cap.
+
 ## Registration
 
 `checks/index.js` exports `defaultPlugins = [htmlBasics, siteGates]`. A later phase adds one import and

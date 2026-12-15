@@ -60,5 +60,5 @@ export function documentTodos(doc) {
     const keys = bodyTodoKeys(found);
     body = found.map((t, i) => ({ path: [], value: t.text, line: t.line, column: null, inBody: true, key: keys[i] }));
   }
-  return [...values, ...body];
+  return values.concat(body);
 }

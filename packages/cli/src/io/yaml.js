@@ -1,5 +1,5 @@
 // YAML parsing with positions (plan 4, C17). Any document error or warning is a parse error.
-import { parseDocument, LineCounter, isMap, isSeq, isScalar } from 'yaml';
+import { parseDocument, LineCounter, isMap, isSeq, isScalar, isAlias, visit } from 'yaml';
 
 export const MAX_ALIAS_COUNT = 100;
 
@@ -15,13 +15,17 @@ function posOf(err, lineCounter, lineOffset) {
   return { line: line + lineOffset, column: col };
 }
 
+/** Site documents (content, intake, brief, suppressions) allow no YAML aliases at all (J2-11). */
+export const SITE_YAML = Object.freeze({ maxAliasCount: 0 });
+
 /**
  * Parse YAML text. `lineOffset` shifts reported lines (frontmatter after the opening fence).
+ * `maxAliasCount: 0` refuses every alias (`*name`) with a parse error at the first one (J2-11).
  * @param {string} text
- * @param {{ lineOffset?: number }} [opts]
+ * @param {{ lineOffset?: number, maxAliasCount?: number }} [opts]
  * @returns {YamlResult}
  */
-export function parseYamlText(text, { lineOffset = 0 } = {}) {
+export function parseYamlText(text, { lineOffset = 0, maxAliasCount = MAX_ALIAS_COUNT } = {}) {
   const lineCounter = new LineCounter();
   // J1-27: YAML 1.2 core schema only; no YAML 1.1 types (timestamp, binary, set, omap, yes/no booleans).
   // An explicit tag the core schema does not know (`!!timestamp`, `!!binary`, `!!set`, …) is a
@@ -68,9 +72,23 @@ export function parseYamlText(text, { lineOffset = 0 } = {}) {
     return { line: line + lineOffset, column: col };
   };
 
+  if (errors.length === 0 && maxAliasCount === 0) {
+    let alias = null;
+    visit(doc, { Alias: (_k, node) => { alias = node; return visit.BREAK; } });
+    if (alias && isAlias(alias)) {
+      const off = Array.isArray(alias.range) ? alias.range[0] : null;
+      const pos = typeof off === 'number' ? lineCounter.linePos(off) : null;
+      errors.push({
+        message: `YAML alias *${alias.source} is not allowed in this file (anchors and aliases are not supported in site files)`,
+        code: 'ALIAS_DISALLOWED',
+        line: pos ? pos.line + lineOffset : null,
+        column: pos ? pos.col : null,
+      });
+    }
+  }
   if (errors.length > 0) return { ok: false, value: undefined, errors, locate };
   try {
-    const value = doc.toJS({ maxAliasCount: MAX_ALIAS_COUNT });
+    const value = doc.toJS({ maxAliasCount });
     return { ok: true, value, errors: [], locate };
   } catch (e) {
     return { ok: false, value: undefined, errors: [{ message: String(e.message).split('\n')[0], code: 'ALIAS_LIMIT', line: null, column: null }], locate };

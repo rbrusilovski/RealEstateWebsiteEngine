@@ -43,6 +43,9 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
   oversize file is not parsed (J1-13): a content entry is `CONTENT-FILE-TOO-LARGE` (blocker,
   non-suppressible), intake and brief are `INTAKE-SCHEMA` / `BRIEF-SCHEMA`, data and knowledge files
   `DATA-SCHEMA`, and `suppressions.yaml` exits 2.
+- Site documents (content entries, `intake.yaml`, `brief.yaml`, `suppressions.yaml`) may use no YAML
+  aliases (J2-11): the first `*name` is that file's parse finding (`CONTENT-SCHEMA`, `INTAKE-SCHEMA`,
+  `BRIEF-SCHEMA`; for `suppressions.yaml`, `check` exits 2). Engine data keeps its alias limit.
 - Astro reads the same layout with `glob()` loaders (ADR-0004).
 
 ## Collections (required fields marked *)

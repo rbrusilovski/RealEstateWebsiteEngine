@@ -45,6 +45,13 @@ report: `packages/cli/schema/report.schema.json` (generated from `reportSchema`)
 
 Findings are sorted by severity (blocker, confirm, warn, info), rule, file, line, column, id.
 
+At most 100 findings of one rule per file are reported (J2-11; `location.root` plus `location.file`, for
+check plugins and for content, intake and brief findings). After the 100th, one overflow finding of the
+same rule, severity and file, with a fixed fingerprint key (so a stable id), says how many more were left
+out (`evidence: { left_out, limit }`). The cap is applied before suppressions and acknowledgments, so a
+suppression aimed at a dropped finding is `SUPPRESSION-UNUSED`. A large number of findings never crashes
+the CLI.
+
 ## Report JSON (`report_version: 1`)
 
 Top-level keys: `report_version`, `kind` (`check`, `data-validate`, `data-stale`, `intake-validate`,

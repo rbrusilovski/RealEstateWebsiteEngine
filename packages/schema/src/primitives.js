@@ -110,7 +110,7 @@ export function flattenIssues(issues) {
       const candidates = issue.errors.filter((b) => b.length > 0 && !isTypeMismatch(b));
       if (candidates.length === 1) {
         const nested = candidates[0].map((i) => ({ ...i, path: [...issue.path, ...i.path] }));
-        out.push(...flattenIssues(nested));
+        for (const i of flattenIssues(nested)) out.push(i);
         continue;
       }
     }

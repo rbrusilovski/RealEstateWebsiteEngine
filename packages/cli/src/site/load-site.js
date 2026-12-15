@@ -5,13 +5,14 @@ import {
   createContentSchemas, createIntakeSchema, createBriefSchema, SITE_LAYOUT, SITE_FILES, SITE_ENTRY_ID, SLUG_RE,
   flattenIssues,
 } from '@website-engine/schema';
-import { parseYamlText } from '../io/yaml.js';
+import { parseYamlText, SITE_YAML } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
 import { walk, readTextCapped, oversizeMessage } from '../io/walk.js';
 import { toPosixRel, isWithin } from '../util/paths.js';
 import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
 import { makeFinding } from '../model/finding.js';
+import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { brokenRefs } from './refs.js';
 import { imagePaths, checkImagePath } from './images.js';
 import { yamlMessage } from '../data/load-data.js';
@@ -26,10 +27,13 @@ const DIR_TO_COLLECTION = new Map(Object.entries(SITE_LAYOUT).map(([name, def]) 
  */
 export function findingSink(rules, root = 'site') {
   const findings = [];
+  // J2-11: at most 100 findings of one rule per file, then one overflow finding.
+  const capped = cappedAdder(findings, (ruleId, location, message) => makeFinding(rules.get(ruleId), { message, location, key: OVERFLOW_KEY }));
   const add = (ruleId, f) => {
     const rule = rules.get(ruleId);
     if (!rule) throw new EngineError(`rule ${ruleId} is missing from the engine core rules`);
-    findings.push(makeFinding(rule, { ...f, location: { root, ...f.location } }));
+    const location = { root, ...f.location };
+    capped(ruleId, location, () => makeFinding(rule, { ...f, location }));
   };
   return { findings, add };
 }
@@ -82,7 +86,7 @@ export function parseDocumentFile(abs, { allowSymlink = false, realRoot } = {}) 
   }
   const { text } = read;
   if (abs.endsWith('.md')) {
-    const fm = parseFrontmatter(text);
+    const fm = parseFrontmatter(text, SITE_YAML);
     if (!fm.hasFrontmatter) return { ok: false, raw: undefined, locate: noLocate, error: { message: 'Markdown entry has no YAML frontmatter (--- ... ---)', line: 1, column: 1 } };
     if (!fm.yaml.ok) {
       const e = fm.yaml.errors[0];
@@ -90,7 +94,7 @@ export function parseDocumentFile(abs, { allowSymlink = false, realRoot } = {}) 
     }
     return { ok: true, raw: fm.yaml.value, locate: fm.yaml.locate, body: fm.body, bodyStartLine: fm.bodyStartLine };
   }
-  const y = parseYamlText(text);
+  const y = parseYamlText(text, SITE_YAML);
   if (!y.ok) {
     const e = y.errors[0];
     return { ok: false, raw: undefined, locate: noLocate, error: { message: `YAML error: ${yamlMessage(e.message)}`, line: e.line, column: e.column } };

@@ -10,7 +10,7 @@ export function validateContent(siteAbs, { rules }) {
   const site = loadSite(siteAbs, { rules });
   const { findings, add } = findingSink(rules, 'site');
   for (const list of site.entries.values()) for (const e of list) if (e.raw !== undefined) reportTodoDrafts(add, e);
-  return { findings: [...site.issues, ...findings], site };
+  return { findings: site.issues.concat(findings), site };
 }
 
 export const contentValidateCommand = {

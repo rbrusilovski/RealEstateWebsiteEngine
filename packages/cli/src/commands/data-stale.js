@@ -22,7 +22,7 @@ export const dataStaleCommand = {
     const { knowledge } = ds;
     const roots = new Map([...ds.files.map((f) => [f.path, f.root]), ...knowledge.map((k) => [k.path, k.root])]);
     const rule = run.meta.get('DATA-STALE');
-    const findings = [...ds.issues];
+    const findings = ds.issues.slice();
     for (const it of staleItems(ds, knowledge, { now: run.now, days })) {
       const what = it.kind === 'rule' ? `rule ${it.id}` : it.kind === 'file' ? `data file ${it.id}` : 'knowledge note';
       findings.push(makeFinding(rule, {

@@ -1,7 +1,7 @@
 // Suppressions (plan 6.5, C8): load suppressions.yaml, validate entries, mark matching findings.
 import fs from 'node:fs';
 import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues } from '@website-engine/schema';
-import { parseYamlText } from '../io/yaml.js';
+import { parseYamlText, SITE_YAML } from '../io/yaml.js';
 import { readTextCapped, MAX_TEXT_BYTES } from '../io/walk.js';
 import { isWithin } from '../util/paths.js';
 import { compileGlob } from '../io/glob.js';
@@ -51,7 +51,7 @@ export function loadSuppressions(file, { realRoot } = {}) {
   if (!read.ok && read.reason === 'oversize') throw new EngineError(`suppressions.yaml is ${read.size} bytes, larger than the ${MAX_TEXT_BYTES / 1048576} MB limit; it was not parsed`);
   if (!read.ok) throw new EngineError(`suppressions.yaml is not a regular file: ${file}`);
   if (realRoot && !isWithin(realRoot, fs.realpathSync(file))) throw new EngineError('suppressions.yaml leads outside the site directory; it was not read');
-  const y = parseYamlText(read.text);
+  const y = parseYamlText(read.text, SITE_YAML);
   if (!y.ok) {
     const e = y.errors[0];
     throw new EngineError(`suppressions.yaml is not valid YAML (line ${e.line ?? '?'}): ${yamlMessage(e.message)}`);

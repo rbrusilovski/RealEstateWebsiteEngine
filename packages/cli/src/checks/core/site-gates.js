@@ -5,13 +5,13 @@ import { siteDocuments } from '../../site/load-site.js';
 import { toPointer } from '../../util/pointer.js';
 
 /** Paths of every `fixture: true` flag in a document (top level, licenses, anywhere). */
-export function fixtureFlags(value, p = []) {
-  const out = [];
-  if (Array.isArray(value)) value.forEach((v, i) => out.push(...fixtureFlags(v, [...p, i])));
+export function fixtureFlags(value, p = [], out = []) {
+  // J2-11: one shared output list, never a spread of a sub-result into push().
+  if (Array.isArray(value)) value.forEach((v, i) => fixtureFlags(v, [...p, i], out));
   else if (value && typeof value === 'object') {
     for (const [k, v] of Object.entries(value)) {
       if (k === 'fixture' && v === true) out.push([...p, k]);
-      else out.push(...fixtureFlags(v, [...p, k]));
+      else fixtureFlags(v, [...p, k], out);
     }
   }
   return out;

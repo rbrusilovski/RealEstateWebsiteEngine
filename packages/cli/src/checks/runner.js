@@ -8,6 +8,7 @@ import { loadSite } from '../site/load-site.js';
 import { loadSuppressions, applySuppressions } from '../suppressions/apply.js';
 import { applyAcknowledgments } from '../acknowledgments/apply.js';
 import { makeFinding, finalizeFindings } from '../model/finding.js';
+import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
@@ -79,13 +80,16 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
     }
     const own = [];
     let crash = null;
+    // J2-11: at most 100 findings of one rule per file, then one overflow finding (before suppressions).
+    const add = cappedAdder(own, (ruleId, location, message) => makeFinding(rules.get(ruleId), { message, location, key: OVERFLOW_KEY, check: plugin.id }));
     ctx.report = (ruleId, f) => {
       if (!plugin.rules.includes(ruleId)) {
         crash ??= `reported undeclared rule ${ruleId}`;
         return;
       }
       const root = f.location?.root ?? (plugin.inputs.includes('dist') ? 'dist' : 'site');
-      own.push(makeFinding(rules.get(ruleId), { ...f, location: { ...f.location, root }, check: plugin.id }));
+      const location = { ...f.location, root };
+      add(ruleId, location, () => makeFinding(rules.get(ruleId), { ...f, location, check: plugin.id }));
     };
     Object.freeze(ctx);
     try {
@@ -101,7 +105,7 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
       errors.push({ code: 'CHECK-CRASHED', message: `${plugin.id} ${crash}` });
     }
     entry.findings = own.length;
-    findings.push(...own);
+    for (const f of own) findings.push(f);
     for (const id of plugin.rules) {
       const r = rules.get(id);
       if (r.confidence === 'unverified' || r.confidence === 'secondary') {
@@ -164,7 +168,7 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   let supp = null;
   if (opts.site) {
     site = loadSite(opts.site, { rules, docs: true });
-    findings.push(...site.issues);
+    for (const f of site.issues) findings.push(f);
     supp = loadSuppressions(site.suppressionsFile, { realRoot: site.realRoot });
   }
 
@@ -175,17 +179,18 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
     options: { release, only, now, browser, command: 'check' },
     getBrowser,
   });
-  findings.push(...run.findings);
+  for (const f of run.findings) findings.push(f);
 
   if (site) {
     // J1-10: final ids (sort + duplicate suffixes) before matching, so `RULE#h-2` can be targeted and
     // `RULE#h` matches only the first of the duplicates.
+    // J2-11: never spread a finding list into a call (a large list overflows the stack).
     const final = finalizeFindings(findings);
     findings.length = 0;
-    findings.push(...final);
+    for (const f of final) findings.push(f);
     const makeSiteFinding = (ruleId, f) => makeFinding(rules.get(ruleId), { ...f, location: { root: 'site', ...f.location } });
-    findings.push(...applyAcknowledgments(final, { entry: site.entries.get('site')[0], rules, makeSiteFinding }));
-    findings.push(...applySuppressions(final, supp, { rules, brief: site.briefDoc?.raw ?? null, now, makeSiteFinding }));
+    for (const f of applyAcknowledgments(final, { entry: site.entries.get('site')[0], rules, makeSiteFinding })) findings.push(f);
+    for (const f of applySuppressions(final, supp, { rules, brief: site.briefDoc?.raw ?? null, now, makeSiteFinding })) findings.push(f);
   }
 
   return buildReport({

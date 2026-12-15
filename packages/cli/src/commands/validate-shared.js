@@ -43,7 +43,7 @@ export function reportTodoDrafts(add, doc) {
 /** Build, render and emit a validate report; returns the exit code. */
 export function finishValidate({ kind, now, files, findings, values, io, cwd, display, plugins }) {
   const report = buildReport({
-    kind, now, inputs: { files }, options: {}, findings: [...findings, ...(plugins?.findings ?? [])],
+    kind, now, inputs: { files }, options: {}, findings: findings.concat(plugins?.findings ?? []),
     checks: plugins?.checks, errors: plugins?.errors, rulesToConfirm: plugins?.rulesToConfirm,
   });
   io.stdout(emitReport(report, { format: values.format, outDir: values['out-dir'], cwd, display: { target: display } }));

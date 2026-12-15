@@ -23,10 +23,11 @@ export function splitFrontmatter(text) {
 /**
  * Parse frontmatter YAML with line numbers relative to the whole file.
  * @param {string} text
+ * @param {{ maxAliasCount?: number }} [opts] passed to parseYamlText
  */
-export function parseFrontmatter(text) {
+export function parseFrontmatter(text, opts = {}) {
   const split = splitFrontmatter(text);
   if (!split.hasFrontmatter) return { ...split, yaml: null };
-  const yaml = parseYamlText(split.yamlText, { lineOffset: split.yamlStartLine - 1 });
+  const yaml = parseYamlText(split.yamlText, { ...opts, lineOffset: split.yamlStartLine - 1 });
   return { ...split, yaml };
 }

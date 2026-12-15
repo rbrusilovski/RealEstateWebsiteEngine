@@ -164,7 +164,7 @@ export function compareFindings(a, b) {
  * that is already unique (including one suffixed by an earlier call) is kept (J1-10).
  */
 export function finalizeFindings(findings) {
-  const sorted = [...findings].sort(compareFindings);
+  const sorted = findings.slice().sort(compareFindings);
   const used = new Set();
   const next = new Map();
   for (const f of sorted) {
