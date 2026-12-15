@@ -9,10 +9,15 @@ const TITLES = {
   'content-validate': 're-engine content validate report',
 };
 
-/** Collapse newlines, then escape <, >, &, backticks and pipes (C20). */
+/**
+ * Collapse line breaks, then escape Markdown syntax (\ [ ] ( ) ! * _ # ~, J1-22) with backslashes and
+ * <, >, &, backticks and pipes as HTML entities (C20). Backslash escapes come first, so the `#` of an
+ * entity is never escaped.
+ */
 export function escapeText(s) {
   return String(s ?? '')
     .replace(/\s*[\r\n]+\s*/g, ' ')
+    .replace(/[\\[\]()!*_#~]/g, '\\$&')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
@@ -56,7 +61,7 @@ export function renderMarkdown(report, { display = {}, headerLines = [] } = {}) 
   const out = [`# ${TITLES[report.kind] ?? 're-engine report'}`];
   for (const h of headerLines) out.push(escapeText(h));
   const target = display.target ?? report.inputs.files.join(', ');
-  const parts = [`Target: ${escapeText(target || '(none)')}`];
+  const parts = [`Target: ${target ? escapeText(target) : '(none)'}`];
   if (report.kind === 'check') {
     parts.push(`Site: ${escapeText(display.site ?? 'none')}`);
     parts.push(`Mode: ${report.options.release ? 'release' : 'draft'}`);

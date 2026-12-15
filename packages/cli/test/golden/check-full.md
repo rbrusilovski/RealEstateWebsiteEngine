@@ -5,7 +5,7 @@ Result: ERROR (exit 2) — 1 blocker, 1 unacknowledged confirm, 1 warn, 1 info, 
 ## Blockers
 - `HTML-ONE-H1` about/index.html:12:5 (page /about/, selector h1) — Page has 2 &lt;h1&gt; elements; expected exactly 1.
   Fix: Keep a single h1 that names the page. · id `HTML-ONE-H1#0145979da7`
-  Excerpt: &lt;h1&gt;About &lt;script&gt;alert(1)&lt;/script&gt;
+  Excerpt: &lt;h1&gt;About &lt;script&gt;alert\(1\)&lt;/script&gt;
 
 ## Confirm (needs acknowledgment)
 - `NEEDS-OK` content/site/site.yaml:4 (field nap.phone) — Open confirm
@@ -27,7 +27,7 @@ Result: ERROR (exit 2) — 1 blocker, 1 unacknowledged confirm, 1 warn, 1 info, 
 ## Suppressed
 - `HTML-ONE-H1` listings/a/index.html (page /listings/a/) — Second h1 on listing
   Fix: Keep a single h1 that names the page. · id `HTML-ONE-H1#8add051e93`
-  Suppressed: Brief signature move repeats the street as a second heading. (brief_ref signature_move, by Op Name, 2026-12-15)
+  Suppressed: Brief signature move repeats the street as a second heading. (brief_ref signature\_move, by Op Name, 2026-12-15)
 
 ## Rules to confirm
 - `NEEDS-OK` (secondary) — A secondary rule &lt;b&gt; Verify: Ask the broker.

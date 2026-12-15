@@ -8,6 +8,9 @@ import { renderJson } from '../src/reporters/json.js';
 import { emitReport, checkFormat } from '../src/reporters/emit.js';
 import { buildReport } from '../src/model/report.js';
 import { makeFinding } from '../src/model/finding.js';
+import { main } from '../src/main.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { copyFixture, removeCopy } from '../../../test/helpers/fixture-copy.js';
 
 const GOLDEN = new URL('./golden/', import.meta.url);
 const now = new Date('2026-12-15T12:00:00.000Z');
@@ -83,4 +86,48 @@ test('emitReport writes report.md and report.json to --out-dir', () => {
   }
   assert.equal(checkFormat('md'), 'md');
   assert.throws(() => checkFormat('html'), /--format must be md or json/);
+});
+
+/** True when `md` has an unescaped occurrence of the Markdown syntax we escape (J1-22). */
+function unescapedSyntax(md) {
+  const bad = [];
+  if (/(^|[^\\])\[/m.test(md)) bad.push('[');
+  for (const t of ['](', '![', '**']) if (md.includes(t)) bad.push(t);
+  return bad;
+}
+
+test('J1-22: TODO values with a link, an image and emphasis render with no live Markdown syntax', async () => {
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    const f = path.join(site, 'content/posts/winter-market-notes.md');
+    const evil = 'TODO: see [click me](javascript:alert(1)) and ![x](https://tracker.example/p.png) **now** _really_ # ~~gone~~';
+    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('summary: Fewer listings, patient buyers, and why porches still sell houses.', `summary: "${evil}"`) + `\n${evil}\n`);
+    const r = await main(['content', 'validate', site], { env: { RE_ENGINE_NOW: '2026-12-15T12:00:00Z' }, cwd: REPO_ROOT });
+    assert.equal(r.exitCode, 0, r.stdout);
+    const lines = r.stdout.split('\n').filter((l) => l.includes('click me'));
+    assert.equal(lines.length, 2, r.stdout);
+    assert.deepEqual(unescapedSyntax(lines.join('\n')), []);
+    assert.ok(lines[0].includes('\\[click me\\]\\(javascript:alert\\(1\\)\\)'), lines[0]);
+    assert.ok(lines[0].includes('\\*\\*now\\*\\*'));
+  } finally { removeCopy(site); }
+});
+
+test('J1-22: a dist file named like a Markdown link is escaped in location file and page', async () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-md-'));
+  try {
+    const name = '[click me](javascript:alert(1)).html';
+    fs.writeFileSync(path.join(dist, name), '<!doctype html><html><head><meta charset="utf-8"><title>x</title></head><body><h1>x</h1></body></html>');
+    const r = await main(['check', dist], { env: { RE_ENGINE_NOW: '2026-12-15T12:00:00Z' }, cwd: REPO_ROOT });
+    assert.equal(r.exitCode, 1, r.stdout);
+    const line = r.stdout.split('\n').find((l) => l.startsWith('- `HTML-LANG`'));
+    assert.ok(line, r.stdout);
+    assert.deepEqual(unescapedSyntax(line), []);
+    assert.ok(line.includes('\\[click me\\]\\(javascript:alert\\(1\\)\\).html'), line);
+    assert.match(line, /page \/\\\[click me\\\]/);
+  } finally { fs.rmSync(dist, { recursive: true, force: true }); }
+});
+
+test('J1-22: escapeText escapes \\ [ ] ( ) ! * _ # ~ and keeps entities intact', () => {
+  assert.equal(escapeText('\\ [ ] ( ) ! * _ # ~'), '\\\\ \\[ \\] \\( \\) \\! \\* \\_ \\# \\~');
+  assert.equal(escapeText('`a|b` <c> & d'), '&#96;a&#124;b&#96; &lt;c&gt; &amp; d');
 });

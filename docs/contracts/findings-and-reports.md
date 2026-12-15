@@ -69,7 +69,9 @@ Result: FAIL (exit 1) — 1 blocker, 0 unacknowledged confirm, 0 warn, 0 info, 0
 ## Acknowledged / ## Suppressed / ## Rules to confirm / ## Checks (table) / ## Errors
 ```
 
-Empty sections are omitted. Input-derived text has newlines collapsed and `& < > \` |` escaped; paths are
+Empty sections are omitted. Every input-derived string (messages, excerpts, values, location file, page,
+field and selector) has newlines collapsed, the Markdown characters `\ [ ] ( ) ! * _ # ~` backslash-escaped
+(J1-22) and `& < > \` |` written as HTML entities, so input can never form a link, image or emphasis; paths are
 printed as given on the command line, never absolute (C20). `headerLines` lets Phase 2 add the
 "Compliance checklist for review by your broker of record. Not legal advice." line. Validate commands
 use the same reporter with their kind in the title.
