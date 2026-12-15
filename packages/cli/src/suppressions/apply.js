@@ -4,7 +4,7 @@ import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues } from '@website-
 import { parseYamlText } from '../io/yaml.js';
 import { readTextCapped, MAX_TEXT_BYTES } from '../io/walk.js';
 import { isWithin } from '../util/paths.js';
-import { matchGlob } from '../io/glob.js';
+import { compileGlob } from '../io/glob.js';
 import { EngineError } from '../util/errors.js';
 import { toPointer } from '../util/pointer.js';
 import { yamlMessage } from '../data/load-data.js';
@@ -64,11 +64,19 @@ export function loadSuppressions(file, { realRoot } = {}) {
   return { entries: y.value.suppressions, locate: y.locate };
 }
 
-/** True when every key given in `target` matches the finding. */
-export function targetMatches(target, f) {
+/** Compile a target's globs once (J1-17). */
+export function compileTarget(target) {
+  return {
+    page: target.page !== undefined ? compileGlob(target.page) : null,
+    file: target.file !== undefined ? compileGlob(target.file) : null,
+  };
+}
+
+/** True when every key given in `target` matches the finding. `compiled` comes from compileTarget. */
+export function targetMatches(target, f, compiled = compileTarget(target)) {
   if (target.finding !== undefined && target.finding !== f.id) return false;
-  if (target.page !== undefined && (f.location.page === null || !matchGlob(target.page, f.location.page))) return false;
-  if (target.file !== undefined && (f.location.file === null || !matchGlob(target.file, f.location.file))) return false;
+  if (compiled.page && (f.location.page === null || !compiled.page(f.location.page))) return false;
+  if (compiled.file && (f.location.file === null || !compiled.file(f.location.file))) return false;
   if (target.selector !== undefined && target.selector !== f.location.selector) return false;
   return true;
 }
@@ -106,9 +114,10 @@ export function applySuppressions(findings, supp, { rules, brief, now, makeSiteF
       return;
     }
     let matched = 0;
+    const compiled = compileTarget(e.target);
     for (const f of findings) {
       if (f.status !== 'open' || f.rule !== e.rule || f.severity === 'confirm') continue;
-      if (!targetMatches(e.target, f)) continue;
+      if (!targetMatches(e.target, f, compiled)) continue;
       f.status = 'suppressed';
       f.suppression = { justification: e.justification, brief_ref: e.brief_ref, added_by: e.added_by, date: e.date, expires: e.expires ?? null };
       matched += 1;

@@ -1,13 +1,16 @@
 // Acknowledgments (plan 6.5): site.compliance.acknowledged[] marks matching confirm findings.
-import { matchGlob } from '../io/glob.js';
+import { compileGlob } from '../io/glob.js';
 import { toPointer } from '../util/pointer.js';
 
-/** Target matching: exact finding id, or a glob over location.file / location.page (C8). */
-export function ackTargetMatches(target, f) {
+/**
+ * Target matching: exact finding id, or a glob over location.file / location.page (C8).
+ * `glob` is the target compiled once per acknowledgment (J1-17).
+ */
+export function ackTargetMatches(target, f, glob = target === undefined ? null : compileGlob(target)) {
   if (target === undefined) return true;
   if (target === f.id) return true;
-  if (f.location.file !== null && matchGlob(target, f.location.file)) return true;
-  if (f.location.page !== null && matchGlob(target, f.location.page)) return true;
+  if (f.location.file !== null && glob(f.location.file)) return true;
+  if (f.location.page !== null && glob(f.location.page)) return true;
   return false;
 }
 
@@ -32,8 +35,9 @@ export function applyAcknowledgments(findings, { entry, rules, makeSiteFinding }
       return;
     }
     let matched = 0;
+    const glob = ack.target === undefined ? null : compileGlob(ack.target);
     for (const f of findings) {
-      if (f.status !== 'open' || f.severity !== 'confirm' || f.rule !== ack.rule || !ackTargetMatches(ack.target, f)) continue;
+      if (f.status !== 'open' || f.severity !== 'confirm' || f.rule !== ack.rule || !ackTargetMatches(ack.target, f, glob)) continue;
       f.status = 'acknowledged';
       f.acknowledgment = { by: ack.by, role: ack.role, date: ack.date, note: ack.note };
       matched += 1;

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/main.js';
 import { resolveBriefRef, parseBriefRef, targetMatches } from '../src/suppressions/apply.js';
@@ -163,4 +164,21 @@ test('J1-10: duplicate fingerprints get final ids before suppressions and acknow
       assert.deepEqual(byRule(r, 'ACK-UNUSED'), [], target);
     }
   } finally { removeEngineRoot(root); }
+});
+
+test('J1-17: a backtracking-prone file target against a 40-character directory finishes check in under 5 s', async () => {
+  const dist = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-glob-'));
+  try {
+    const dir = path.join(dist, 'a'.repeat(40));
+    fs.mkdirSync(dir);
+    fs.copyFileSync(path.join(REPO_ROOT, 'test/fixtures/html/core/two-h1/index.html'), path.join(dir, 'index.html'));
+    const supp = `schema_version: 1\nsuppressions:\n  - rule: HTML-ONE-H1\n    target:\n      file: "*a*a*a*a*a*a*a*a*a*a*a*a*b"\n    justification: Brief signature move, the tide-table schedule repeats the street name as a heading.\n    brief_ref: signature_move\n    added_by: Fixture Operator\n    date: 2026-12-15\n`;
+    const t0 = performance.now();
+    const r = await withSuppressions(supp, dist);
+    const ms = performance.now() - t0;
+    assert.ok(ms < 5000, `took ${ms} ms`);
+    assert.equal(r.exitCode, 1);
+    assert.equal(byRule(r.report, 'HTML-ONE-H1')[0].status, 'open');
+    assert.equal(byRule(r.report, 'SUPPRESSION-UNUSED').length, 1);
+  } finally { fs.rmSync(dist, { recursive: true, force: true }); }
 });
