@@ -1,0 +1,86 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { renderMarkdown, escapeText } from '../src/reporters/markdown.js';
+import { renderJson } from '../src/reporters/json.js';
+import { emitReport, checkFormat } from '../src/reporters/emit.js';
+import { buildReport } from '../src/model/report.js';
+import { makeFinding } from '../src/model/finding.js';
+
+const GOLDEN = new URL('./golden/', import.meta.url);
+const now = new Date('2026-12-15T12:00:00.000Z');
+const rule = (id, severity) => ({ id, severity, category: 'seo', check: 'core.html-basics', confidence: 'engine', non_suppressible: false, fix: 'Keep a single h1 that names the page.', sources: [] });
+
+function sampleReport() {
+  const blocker = makeFinding(rule('HTML-ONE-H1', 'blocker'), { message: 'Page has 2 <h1> elements; expected exactly 1.', location: { root: 'dist', file: 'about/index.html', page: '/about/', line: 12, column: 5, selector: 'h1', excerpt: '<h1>About <script>alert(1)</script>' }, evidence: { count: 2 } });
+  const warn = makeFinding(rule('HTML-PARSE-ERROR', 'warn'), { message: 'Parse error duplicate-attribute | `code`\nnext line', location: { root: 'dist', file: 'index.html', page: '/', line: 3, column: 9 } });
+  const confirm = { ...makeFinding(rule('FIX-CONFIRM', 'confirm'), { message: 'Confirm the disclosure', location: { root: 'dist', file: 'index.html' } }), status: 'acknowledged', acknowledgment: { by: 'Op Name', role: 'broker', date: '2026-12-01', note: 'Broker confirmed.' } };
+  const supp = { ...makeFinding(rule('HTML-ONE-H1', 'blocker'), { message: 'Second h1 on listing', location: { root: 'dist', file: 'listings/a/index.html', page: '/listings/a/' } }), status: 'suppressed', suppression: { justification: 'Brief signature move repeats the street as a second heading.', brief_ref: 'signature_move', added_by: 'Op Name', date: '2026-12-15', expires: null } };
+  const info = makeFinding(rule('CHECK-SKIPPED', 'info'), { message: 'core.site-gates skipped: no --site', location: { root: 'input' } });
+  const conf = makeFinding(rule('NEEDS-OK', 'confirm'), { message: 'Open confirm', location: { root: 'site', file: 'content/site/site.yaml', field: 'nap.phone', line: 4 } });
+  return buildReport({
+    kind: 'check', now, inputs: { dist: '/abs/dist', site: '/abs/site' }, options: { release: false },
+    findings: [blocker, warn, confirm, supp, info, conf],
+    checks: [{ id: 'core.html-basics', title: 'HTML basics', status: 'ran', reason: null, findings: 3, duration_ms: 1 }, { id: 'core.site-gates', title: 'Site gates', status: 'skipped', reason: 'needs --site', findings: 0, duration_ms: 0 }],
+    rulesToConfirm: [{ id: 'NEEDS-OK', description: 'A secondary rule <b>', confidence: 'secondary', verify_note: 'Ask the broker.', sources: [] }],
+    errors: [{ code: 'BROWSER-UNAVAILABLE', message: 'No browser runtime' }],
+  });
+}
+
+function golden(name, actual) {
+  const file = new URL(name, GOLDEN);
+  if (process.env.UPDATE_GOLDEN === '1') fs.writeFileSync(file, actual);
+  assert.equal(actual, fs.readFileSync(file, 'utf8'));
+}
+
+test('markdown golden: full check report', () => {
+  golden('check-full.md', renderMarkdown(sampleReport(), { display: { target: 'test/fixtures/html/minimal', site: 'site-dir' } }));
+});
+
+test('markdown golden: passing validate report', () => {
+  const r = buildReport({ kind: 'content-validate', now, inputs: { files: ['/abs/site'] } });
+  golden('validate-pass.md', renderMarkdown(r, { display: { target: 'test/fixtures/clients/harbor-solo-tx' } }));
+});
+
+test('markdown escapes input-derived text and never prints absolute inputs (C20)', () => {
+  const md = renderMarkdown(sampleReport(), { display: { target: 'dist', site: null } });
+  assert.doesNotMatch(md, /<script>/);
+  assert.match(md, /&lt;script&gt;/);
+  assert.match(md, /&#124; &#96;code&#96; next line/);
+  assert.doesNotMatch(md, /\/abs\//);
+  assert.match(md, /Site: none/);
+  assert.equal(escapeText('a\r\n  b|c`d<e>&'), 'a b&#124;c&#96;d&lt;e&gt;&amp;');
+  assert.equal(escapeText(null), '');
+});
+
+test('header lines and data-stale days', () => {
+  const r = buildReport({ kind: 'data-stale', now, options: { days: 90 }, inputs: { files: ['/x'] } });
+  const md = renderMarkdown(r, { headerLines: ['Compliance checklist <for> review'] });
+  assert.match(md, /^# re-engine data stale report\nCompliance checklist &lt;for&gt; review\nTarget: \/x · Days: 90 · /);
+  assert.match(renderMarkdown(buildReport({ kind: 'check', now }), {}), /Target: \(none\)/);
+});
+
+test('json reporter round-trips', () => {
+  const r = sampleReport();
+  const text = renderJson(r);
+  assert.ok(text.endsWith('}\n'));
+  assert.deepEqual(JSON.parse(text), r);
+});
+
+test('emitReport writes report.md and report.json to --out-dir', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-emit-'));
+  try {
+    const r = sampleReport();
+    const out = emitReport(r, { format: 'json', outDir: 'nested/out', cwd: dir });
+    assert.deepEqual(JSON.parse(out), r);
+    assert.equal(fs.readFileSync(path.join(dir, 'nested/out/report.json'), 'utf8'), out);
+    assert.match(fs.readFileSync(path.join(dir, 'nested/out/report.md'), 'utf8'), /^# re-engine check report/);
+    assert.match(emitReport(r, {}), /^# re-engine check report/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  assert.equal(checkFormat('md'), 'md');
+  assert.throws(() => checkFormat('html'), /--format must be md or json/);
+});
