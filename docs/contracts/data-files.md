@@ -85,7 +85,9 @@ knowledge, site content, intake, brief, suppressions) is parsed as YAML 1.2 with
 tags such as `!!timestamp`, `!!binary` or `!!set`, and a `%YAML` directive naming any version other than 1.2,
 are parse errors with their position (J1-27); in site files they are `CONTENT-SCHEMA` (or `INTAKE-SCHEMA` /
 `BRIEF-SCHEMA`); duplicates of a rule id
-or `meta.id` are `DATA-DUPLICATE-ID`; everything else is `DATA-SCHEMA`.
+or `meta.id` are `DATA-DUPLICATE-ID`; an unknown key, wherever it sits (even under `applies_to` or a
+source, and in knowledge frontmatter), is `DATA-SCHEMA`, never one of the provenance ids above (J2-8);
+everything else is `DATA-SCHEMA`.
 
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
 registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).

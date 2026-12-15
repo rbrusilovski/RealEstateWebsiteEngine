@@ -25,6 +25,16 @@ export function yamlMessage(message) {
 }
 const DATA_EXT = new Set(['.yaml', '.yml']);
 
+/**
+ * Rule id of a (flattened) schema issue. An unknown key is always DATA-SCHEMA (J2-8): its path may
+ * contain `sources`, `confidence` or the like (e.g. `applies_to.confidence`), which must not read as a
+ * provenance problem.
+ */
+export function issueRuleId(iss, fallback) {
+  if (iss.code === 'unrecognized_keys') return 'DATA-SCHEMA';
+  return ruleIdForIssuePath(iss.path, fallback);
+}
+
 /** Deep-freeze a value graph (C2: ctx.data is read-only). */
 export function deepFreeze(value, seen = new WeakSet()) {
   if (value && typeof value === 'object' && !seen.has(value)) {
@@ -145,7 +155,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
       if (!r.success) {
         const seen = new Set();
         for (const iss of flattenIssues(r.error.issues)) {
-          const id = ruleIdForIssuePath(iss.path, 'KNOWLEDGE-FRONTMATTER');
+          const id = issueRuleId(iss, 'KNOWLEDGE-FRONTMATTER');
           const k = `${id}:${issuePath(iss)}`;
           if (seen.has(k)) continue;
           seen.add(k);
@@ -172,7 +182,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     const scope = (p) => (p[0] === 'rules' && p.length > 1 ? `rules.${String(p[1])}` : String(p[0] ?? ''));
     if (!r.success) {
       for (const iss of flattenIssues(r.error.issues)) {
-        const id = ruleIdForIssuePath(iss.path);
+        const id = issueRuleId(iss);
         const k = `${id}:${scope(iss.path)}`;
         if (seen.has(k)) continue;
         seen.add(k);

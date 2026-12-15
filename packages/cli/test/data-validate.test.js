@@ -241,7 +241,7 @@ test('J1-15: data and knowledge unknown keys are reported one per key, at the ke
     r = await run(['data', 'validate', path.join(dir, 'note.md'), '--format', 'json']);
     assert.equal(r.exitCode, 1);
     assert.deepEqual(JSON.parse(r.stdout).findings.map((f) => [f.rule, f.location.line, f.location.field]),
-      [['KNOWLEDGE-FRONTMATTER', 11, '/author']]);
+      [['DATA-SCHEMA', 11, '/author']]); // J2-8: unknown keys are DATA-SCHEMA in knowledge too
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
@@ -382,5 +382,29 @@ test('J2-7: future last_checked / retrieved: exactly one DATA-SEVERITY-POLICY ea
         assert.equal(JSON.parse(k.stdout).findings.length, 1, 'one finding per note');
       }
     }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('J2-8: unknown keys under applies_to (confidence, last_verified, verify_note, sources) are DATA-SCHEMA', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-keys-'));
+  const PROVENANCE = ['DATA-CONFIDENCE-INVALID', 'DATA-LAST-VERIFIED-MISSING', 'DATA-VERIFY-NOTE-MISSING', 'DATA-SOURCES-MISSING'];
+  const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+  const extra = { confidence: 'primary', last_verified: '2026-12-01', verify_note: 'x', sources: '[]' };
+  const withKeys = (keys) => good.replace('    category: compliance\n', `    category: compliance\n    applies_to:\n${keys.map((k) => `      ${k}: ${extra[k]}\n`).join('')}`);
+  try {
+    for (const k of Object.keys(extra)) {
+      const f = path.join(dir, `${k}.yaml`);
+      fs.writeFileSync(f, withKeys([k]));
+      const r = await run(['data', 'validate', f, '--format', 'json']);
+      assert.equal(r.exitCode, 1, k);
+      const found = JSON.parse(r.stdout).findings;
+      assert.deepEqual(found.map((x) => [x.rule, x.location.field]), [['DATA-SCHEMA', `/rules/0/applies_to/${k}`]], k);
+    }
+    const all = path.join(dir, 'all.yaml');
+    fs.writeFileSync(all, withKeys(Object.keys(extra)));
+    const r = await run(['data', 'validate', all, '--format', 'json']);
+    const rules = JSON.parse(r.stdout).findings.map((x) => x.rule);
+    assert.deepEqual(rules, ['DATA-SCHEMA'], 'one finding for the rule scope (C10), and it is DATA-SCHEMA');
+    for (const id of PROVENANCE) assert.ok(!rules.includes(id), id);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
