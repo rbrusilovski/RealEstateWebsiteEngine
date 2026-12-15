@@ -9,3 +9,17 @@ Every dependency of the engine, pinned exactly (`save-exact`), lockfile committe
 | `parse5` | 8.1.1 | packages/cli | runtime | WHATWG HTML parsing for checks. | Spec-compliant, source locations, parse error codes, quirks mode. | MIT |
 | `ajv` | 8.20.0 | root | dev | Tests only: validates reports and exported JSON Schemas (2020-12). | Independent JSON Schema validator. | MIT |
 | `ajv-formats` | 3.0.1 | root | dev | Tests only: `date`, `uri`, `email` formats for Ajv strict mode. | Official Ajv formats plugin. | MIT |
+
+Workspace links (not registry packages): `@website-engine/schema` is used by `packages/cli` through
+`file:../schema`.
+
+Transitive runtime dependencies (from `npm ls --omit=dev`): `entities` 9.0.0 (via `parse5`). Nothing
+else; `zod` and `yaml` have no dependencies.
+
+`npm audit --omit=dev` on 2026-12-15: found 0 vulnerabilities.
+
+## Outside the repo
+
+| Package | Version | Where | Purpose |
+|---|---|---|---|
+| `astro` | 7.5.1 | `/home/user/spikes/astro-schema` only (never committed) | T12 spike proving the shared Zod schemas work in Astro content collections (ADR-0004). Not a repo dependency; the template adds it in Phase 4. |
