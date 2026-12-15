@@ -1,0 +1,65 @@
+# Decisions log
+
+Every judgment call the orchestrator made instead of asking Ricky, plus one line per issue research loop.
+Newest at the bottom. Format: `D-<n> — <date> — <phase> — <decision> — <reasoning>`.
+
+Governing documents: the run spec (`process/SPEC-duet-prompt.md` in the project's shared folder) and the
+planning standard (`process/SPEC-planning-standard.md`). The roadmap (`docs/research/roadmap.md`, copy of
+the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
+
+## Entries
+
+- **D-001 — 2026-12-15 — resume note.** A fresh orchestrator session started at 12:38 UTC. State found:
+  `main` = `5a019f3` (Phase 1 plus HANDOFF.md); only branch `main`; no PRs ever opened; no `.github/`, no CI.
+  Phase 1 finished under the earlier process (6 review rounds, `process/phases/phase-1/judgment-6.md` ends
+  `VERDICT: CLEAN`). Re-checked here: `npm ci` clean, `npm test` 418 tests, 417 pass, 1 skipped, 0 fail.
+  The run spec's resume section ("Phase 1, review round 3", a Phase 1 PR) describes an earlier moment and is
+  out of date. Picking up at roadmap Phase 2, step 4a (planner). Phase 1 is not redone and gets no PR,
+  because Ricky's 11:02 UTC message asked for Phase 1 to finish under the old process and the fresh session
+  to start after it.
+- **D-002 — 2026-12-15 — all phases — where plan files and logs live.** The planning standard puts
+  `phase<N>/` folders and `HUMAN_CHECKS.md` "where Phase 1's plan lives" and also says to commit plan files
+  on the phase branch. Phase 1's plan sits in the shared folder, outside git, so both can't hold. Choice:
+  `plan/` at the repo root (`plan/phase<N>/`, `plan/HUMAN_CHECKS.md`), committed on each phase branch, so
+  plans ship with their PR and reviewers see them. This decisions log and `plan/FOLLOW-UPS.md` live beside
+  them. The shared folder's `engine/` snapshot (synced after each phase) mirrors them. Phase 1's plan stays
+  where it is, untouched.
+- **D-003 — 2026-12-15 — all phases — where review records live.** The run spec says to save each round
+  "wherever earlier rounds saved theirs": the shared folder's `process/phases/phase-<N>/`. Phase 2+ rounds
+  go to `process/phases/phase-<N>/round-<K>/` (brief, charges R1–R3, charge index, defense, rulings,
+  verdict report), with issue-research reports in `process/phases/phase-<N>/research/`.
+- **D-004 — 2026-12-15 — all phases — who plays the boss.** Agents started with the Agent tool here
+  can't start agents of their own (verified in Phase 1, HANDOFF §8), so a boss agent can't spawn coding
+  subagents. Conservative reading of the spec: this orchestrator session plays the boss role (splits the
+  execution prompt into tasks, dispatches coding subagents, checks their output, re-dispatches, opens the
+  PR, owns the defense, starts the issue research loop) and writes no code itself. All building and every
+  review fix is done by coding subagents. Because this session keeps the whole run in one context, the
+  boss's defense file is drafted by a helper agent under the boss's instructions (charges, plan, decisions
+  and code paths given) and checked by the boss before the judge sees it; it is marked
+  `Defense: boss (drafted by helper)`.
+- **D-005 — 2026-12-15 — all phases — CI.** The repo has no CI. Adding GitHub Actions to a private repo
+  spends Actions minutes, which edges toward a paid service, so none is added. Instead, at each review
+  round the boss runs the full local suite (`npm ci`, `npm test`, coverage, schemas check, acceptance,
+  `claude plugin validate .`) at the recorded head SHA and gives the output to reviewers as the CI status.
+  "Can't judge yet" applies if that suite wasn't run at the reviewed SHA.
+- **D-006 — 2026-12-15 — all phases — branch names and merge style.** No earlier PRs exist to copy.
+  Branches are `phase-<N>`. PRs merge with a merge commit (keeps each step's and each fix's commit
+  visible and nothing is rewritten). PRs are opened through `gh api` REST, the only GitHub route that works
+  from this sandbox.
+- **D-007 — 2026-12-15 — all phases — license.** Everything stays `UNLICENSED` and private, as Phase 1
+  left it. Choosing a license is Ricky's call and nothing in the run needs one.
+- **D-008 — 2026-12-15 — roadmap — MCP server gap.** The run spec says the engine combines a Claude Code
+  plugin, an MCP server and a knowledge base, with the roadmap deciding the split. The roadmap had no MCP
+  server. Added roadmap §1.8 (MCP server: a thin stdio adapter over the same functions as the CLI, with
+  lookup, validate and check tools, a CLI/MCP registry cross-check, an ADR for SDK vs zero-dependency
+  stdio), plus Phase 2 scope, deliverables, acceptance and split line, a rule that Phases 3–7 add a tool for
+  each new command, a Phase 7 skills-lint line, §1.1 layout lines and a DoD item. Put in Phase 2 because the
+  compliance lookups are the tools agents most need and the cross-check keeps later phases honest; the
+  split line lets the lookup tools move to Phase 3 if Phase 2 runs over.
+- **D-009 — 2026-12-15 — roadmap — process wording.** Roadmap §0 ("Every phase ends with judgment
+  `VERDICT: CLEAN` (PROCESS.md loop)") and §6 item 1 described Phase 1's process. Amended to say Phases 2–7
+  end with the run spec's ✅ (or light-review pass) and a merged PR. The other end-of-phase items
+  (PROGRESS.md entry, snapshot and bundle sync, DEPENDENCIES.md) stay.
+- **D-010 — 2026-12-15 — follow-ups seeded.** `process/CARRY-FORWARD.md` items from Phase 1's judgments
+  copied into `plan/FOLLOW-UPS.md` under the phase that owns them; each Phase 2 planner must account for
+  them.

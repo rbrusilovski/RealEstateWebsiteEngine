@@ -45,7 +45,7 @@ Nothing here is legal advice. Every compliance output the engine produces is a c
 - 2: usage, config or runtime error, including a missing browser runtime when browser checks were requested.
 
 **Every phase ends with:**
-- judgment `VERDICT: CLEAN` (PROCESS.md loop)
+- *(Amended 2026-12-15, decision D-009 in `plan/DECISIONS-LOG.md`.)* From Phase 2 on, the review and merge process is the one in the run spec (`process/SPEC-duet-prompt.md`): a ✅ verdict (or a light-review pass) on the phase PR, then the PR merged into `main`. Phase 1 ended with judgment `VERDICT: CLEAN` under the earlier PROCESS.md loop.
 - a PROGRESS.md entry
 - the `engine/` snapshot and `engine.bundle` synced as README.md describes
 - every dependency added listed in `DEPENDENCIES.md`
@@ -69,6 +69,7 @@ A dedicated rule (FIXTURE-CONTENT) makes `check --release` fail on any fixture c
 ```
 website-engine/
   .claude-plugin/plugin.json        plugin manifest
+  .mcp.json                         declares the engine's MCP server for the plugin (section 1.8)
   skills/<skill-name>/SKILL.md      Agent Skills (+ references/ for skill-only files)
   knowledge/                        distilled reference docs (Markdown + provenance frontmatter)
     compliance/  design/  real-estate/  ops/
@@ -82,6 +83,7 @@ website-engine/
   packages/
     schema/                         content, intake, brief, suppression schemas (shared by CLI + template)
     cli/                            re-engine (bin), checks/, browser/, reporters/
+    mcp/                            MCP server (stdio): callable tools over the same functions as the CLI (section 1.8)
     lead-handler/                   portable Fetch-API form handler + CRM adapters
   template/                         Astro starter (static output) + component library + directions
   examples/
@@ -225,6 +227,26 @@ Missing facts are entered as `TODO:` values. Those are allowed in drafts and are
   - `web-vitals`
 - **Test runner:** node:test, with no extra framework.
 
+### 1.8 MCP server (added 2026-12-15, decision D-008)
+
+The run spec says the engine combines three forms and that the roadmap decides how the work splits between them. The roadmap as first written had no MCP server; this section adds it.
+
+- **Plugin (skills, commands, subagents):** the process. What to do, in what order, which gate comes next, what needs the operator or broker.
+- **Knowledge base (`knowledge/` and `data/`):** the reasons (prose with sources) and the machine rules.
+- **MCP server (`packages/mcp`, stdio, declared in the plugin's `.mcp.json`):** callable tools, so an agent gets a structured answer in one call instead of shelling out to `re-engine` and parsing a report.
+
+Rules for the MCP server:
+- Every tool is a thin adapter over the same functions the `re-engine` commands use: one implementation, two front ends. The server holds no rules or logic of its own.
+- Tool families:
+  - lookup tools: read-only queries over the data, for example the requirements that apply to a state, segment and page kind; whether a team name is allowed in a state; a fair-housing lint of a piece of text; a rule's metadata and sources
+  - validate tools mirroring `intake validate`, `brief validate`, `content validate` and `data validate`
+  - a check tool mirroring `check`, returning the JSON report
+  - later phases add a tool for each command they add
+- Tools return the CLI's JSON report shapes and rule IDs with confidence. Compliance answers carry the same header as the report ("Compliance checklist for review by your broker of record. Not legal advice.").
+- Tools make no network calls. A tool that wraps a command that writes files writes only inside a directory the caller names.
+- A registry cross-check test asserts that every CLI command has an MCP tool or is listed as CLI-only with a reason, and that every tool's input schema is valid.
+- The Phase 2 planner chooses between the official MCP SDK (`@modelcontextprotocol/sdk`) and a minimal zero-dependency stdio implementation, records the choice as an ADR, and proves it with a real stdio client test (initialize, list tools, call tools). Risk R3 (first-run `npm ci`) applies to the server as it does to the CLI.
+
 ---
 
 ## 2. Phases
@@ -338,6 +360,7 @@ Other work:
 - Report header reads: "Compliance checklist for review by your broker of record. Not legal advice." The report also has a "Rules to confirm" section, and `--broker-checklist` output.
 - `docs/contracts/compliance-markup.md`.
 - `knowledge/compliance/{overview, fair-housing, state-disclosures, realtor-marks, tcpa-sms-consent, privacy, nar-settlement, altered-images, mls-idx-display, ad-targeting}.md`, each with sources, `last_checked` and a verify note. `ad-targeting.md` covers protected-trait and proxy targeting and the housing special ad category (N30).
+- MCP server foundation (section 1.8, added 2026-12-15, D-008): `packages/mcp` and the plugin's `.mcp.json`; compliance lookup tools over `data/compliance`; validate tools for the existing validate commands; a check tool; the CLI/MCP registry cross-check test; an ADR recording the SDK choice.
 
 **Out of scope:** computed-style size checks (Phase 3 browser harness, reading this data); rendering components (Phase 4).
 
@@ -346,6 +369,7 @@ Other work:
 - `packages/cli/src/checks/compliance/**`
 - `knowledge/compliance/**`
 - `docs/contracts/compliance-markup.md`
+- `packages/mcp/**`, `.mcp.json` (section 1.8)
 - `test/fixtures/html/compliance/**`: at least these, plus one good fixture per state:
   - tx-good, tx-missing-iabs, tx-wrong-label
   - ny-good, ny-missing-identity-on-search-page
@@ -376,6 +400,7 @@ Other work:
 - Intake for an unsupported state (fixture OR) exits 1 without acknowledgment, and 0 with a warning once acknowledged.
 - An altered image without an original link: blocker in the CA fixture, warn in the TX fixture.
 - `--broker-checklist` writes a file that lists every confirm and unverified rule for the site's state.
+- MCP (section 1.8): a test starts the server over stdio, lists its tools and calls each one; the team-name lookup tool returns the same verdicts as the team-name table above; the check tool returns a report equal to `re-engine check --format json` on the same fixture; the registry cross-check passes; `claude plugin validate .` still exits 0.
 
 **Satisfies:** N09 (check), N16, N21, N22 (check), N23, N24, N25 (check), N26, N27 (linter), N29 (data and check), N30, N31, N32, N33 (check), N34, N36, N37 (linter), N38, N43 (markup check), N48 (check), N49, N61.
 
@@ -383,7 +408,9 @@ Other work:
 - Legal accuracy. Mitigations: primary-only blockers, verify notes, and quarterly `data stale`.
 - False positives in the fair-housing linter. It flags rather than auto-rejects, and guard tests are required.
 
-**Split line:** if over budget, the staleness and Reg Z checks move to Phase 3, recorded in the build report.
+**Split line:** if over budget, the staleness and Reg Z checks move to Phase 3, recorded in the build report. The MCP lookup tools beyond the validate and check tools may move to Phase 3 on the same terms; the server, the check tool and the cross-check test stay in Phase 2.
+
+**MCP tools in later phases (added 2026-12-15, D-008):** every phase from 3 to 7 that adds a `re-engine` command adds its MCP tool (or lists the command as CLI-only with a reason) in the same phase; the registry cross-check test from Phase 2 enforces this.
 
 ### Phase 3: Quality gates (static checks, browser harness, review rubric)
 
@@ -787,6 +814,7 @@ Tests and supporting material:
   - `description` ≤ 1024 characters
   - every referenced path exists
   - every `re-engine <cmd>` mentioned in a skill exists in the CLI registry
+  - every MCP tool a skill names exists in the MCP server's registry (added 2026-12-15, D-008); skills name the MCP tool where one exists and the CLI command as the fallback, and exported plain skills keep the CLI form
 - `npm test && npm run test:e2e` exits 0.
 - `re-engine check` exits 0 for both demos.
 - `re-engine check --release` exits 1 for both demos, solely on FIXTURE-CONTENT (test asserts the only blocker IDs).
@@ -988,7 +1016,7 @@ Tests and supporting material:
 
 ## 6. Definition of done (whole engine)
 
-1. All 7 phases have a judge verdict of `VERDICT: CLEAN`, logged in PROGRESS.md, with the `engine/` snapshot and `engine.bundle` synced.
+1. All 7 phases are merged into `main` after the run spec's review loop (Phase 1: `VERDICT: CLEAN` under the earlier loop; Phases 2 to 7: ✅ or a light-review pass), logged in PROGRESS.md, with the `engine/` snapshot and `engine.bundle` synced. (Amended 2026-12-15, D-009.)
 2. From a fresh clone, all of these exit 0, with no network calls made by any test:
    - `npm ci && npm test && npm run test:browser && npm run test:e2e`
    - `claude plugin validate .`
@@ -1001,7 +1029,8 @@ Tests and supporting material:
    - has no rule that blocks on a non-primary source
 6. Client sites scaffolded by `re-engine new` build on their own, without the engine repo (portability test).
 7. All 10 skills pass the skills lint. `export-skills` output is self-contained. A recorded workflow dry run produced a passing site.
-8. DEPENDENCIES.md lists every dependency. There are no paid services, accounts, public repos or deploys. Lovable is not used.
+8. The MCP server starts over stdio from the plugin's `.mcp.json`; its client test passes; every `re-engine` command has an MCP tool or a CLI-only reason (section 1.8, added 2026-12-15, D-008).
+9. DEPENDENCIES.md lists every dependency. There are no paid services, accounts, public repos or deploys. Lovable is not used.
 
 ---
 
