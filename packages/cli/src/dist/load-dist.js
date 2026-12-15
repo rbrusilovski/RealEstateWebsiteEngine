@@ -4,8 +4,11 @@ import path from 'node:path';
 import { parse } from 'parse5';
 import { walk, MAX_TEXT_BYTES } from '../io/walk.js';
 import { EngineError } from '../util/errors.js';
+import { isWithin } from '../util/paths.js';
 
 export const PAGE_EXTENSIONS = Object.freeze(['.html', '.htm']);
+/** Default cap of `DistFile.readBytes()` (J1-7). */
+export const MAX_READ_BYTES = 50 * 1024 * 1024;
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 /** URL path a static host serves a file at: `index.html` -> `/`, `about/index.html` -> `/about/`. */
@@ -46,6 +49,19 @@ export function makePage(file, abs, size) {
 }
 
 /**
+ * Read a dist file's bytes with the loader's guarantees (J1-7): the path must still be a regular file
+ * (not a symbolic link) whose real path is inside the dist root, and at most `maxBytes` long.
+ * @returns {Buffer}
+ */
+export function readDistBytes(root, file, abs, { maxBytes = MAX_READ_BYTES } = {}) {
+  const st = fs.lstatSync(abs);
+  if (st.isSymbolicLink() || !st.isFile()) throw new EngineError(`dist file ${file} is not a regular file`);
+  if (!isWithin(fs.realpathSync(root), fs.realpathSync(abs))) throw new EngineError(`dist file ${file} resolves outside the dist directory`);
+  if (st.size > maxBytes) throw new EngineError(`dist file ${file} is ${st.size} bytes, more than the ${maxBytes}-byte limit of readBytes()`);
+  return fs.readFileSync(abs);
+}
+
+/**
  * Load a dist directory.
  * @returns {{ dist: { root: string, pages: any[], files: any[] }, skipped: Array<{ file: string, reason: string }> }}
  */
@@ -65,6 +81,7 @@ export function loadDist(distDir, { maxTextBytes = MAX_TEXT_BYTES } = {}) {
       ext: w.ext,
       size: w.size,
       readText: () => fs.readFileSync(w.abs, 'utf8'),
+      readBytes: ({ maxBytes } = {}) => readDistBytes(root, w.file, w.abs, { maxBytes }),
     }));
     if (PAGE_EXTENSIONS.includes(w.ext)) pages.push(makePage(w.file, w.abs, w.size));
   }

@@ -82,3 +82,31 @@ test('urlPathFor', () => {
   assert.equal(urlPathFor('a/b.html'), '/a/b.html');
   assert.equal(urlPathFor('x/index.htm'), '/x/');
 });
+
+test('J1-7: DistFile.readBytes() returns the exact bytes of a binary file; a smaller cap throws', async () => {
+  const { fixture } = await import('../../../test/helpers/paths.js');
+  const dir = fixture('clients/harbor-solo-tx/media/listings');
+  const { dist } = loadDist(dir);
+  const f = dist.files.find((x) => x.file === '412-heron-way-1.png');
+  const bytes = f.readBytes();
+  const expected = fs.readFileSync(path.join(dir, '412-heron-way-1.png'));
+  assert.ok(Buffer.isBuffer(bytes));
+  assert.equal(bytes.length, expected.length);
+  assert.ok(bytes.equals(expected));
+  assert.deepEqual([...bytes.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.throws(() => f.readBytes({ maxBytes: 8 }), (e) => e.name === 'EngineError' && /412-heron-way-1\.png/.test(e.message));
+});
+
+test('J1-7: readBytes() refuses a file that became a symbolic link after loading', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-bytes-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'a.bin'), Buffer.from([1, 2, 3]));
+    fs.writeFileSync(path.join(dir, 'outside.bin'), Buffer.from([9]));
+    const { dist } = loadDist(dir);
+    const f = dist.files.find((x) => x.file === 'a.bin');
+    assert.deepEqual([...f.readBytes()], [1, 2, 3]);
+    fs.rmSync(path.join(dir, 'a.bin'));
+    fs.symlinkSync(path.join(dir, 'outside.bin'), path.join(dir, 'a.bin'));
+    assert.throws(() => f.readBytes(), /not a regular file/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

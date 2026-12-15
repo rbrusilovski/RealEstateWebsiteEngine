@@ -25,7 +25,7 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | Key | Value |
 |---|---|
 | `options` | `{ release, only, now, command }` |
-| `dist` | `{ root, pages: Page[], files: DistFile[] }` or null. `Page = { file, urlPath, size, html, utf8, tree(), parseErrors() }` (parse5 tree with source locations, memoised). `DistFile = { file, ext, size, readText() }` for every regular file (C3) |
+| `dist` | `{ root, pages: Page[], files: DistFile[] }` or null. `Page = { file, urlPath, size, html, utf8, tree(), parseErrors() }` (parse5 tree with source locations, memoised). `DistFile = { file, ext, size, readText(), readBytes({ maxBytes }) }` for every regular file (C3). `readText()` is for text files (UTF-8); binary files (images, fonts) are read with `readBytes()`, which returns a Buffer with the loader's guarantees (a regular file, never a symbolic link, real path inside the dist root) and throws an engine error naming the file when it is larger than `maxBytes` (default 50 MB) |
 | `site` | `SiteModel` or null: `{ root, config, entries: Map<collection, Entry[]>, intake, intakeDoc, brief, briefDoc, suppressionsFile, issues }`; `Entry = { id, collection, file, abs, raw, data, valid, body, bodyStartLine, locate(path) }` |
 | `intake` | `{ file, data, raw }` (intake-validate plugins) or null |
 | `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` |

@@ -88,7 +88,8 @@
  * @property {string} file
  * @property {string} ext
  * @property {number} size
- * @property {() => string} readText   UTF-8 text of the file (oversize text files and symlinks are not listed)
+ * @property {() => string} readText   UTF-8 text of a text file (oversize text files and symlinks are not listed)
+ * @property {(opts?: { maxBytes?: number }) => Buffer} readBytes  exact bytes (contained, no symlinks; default cap 50 MB)
  *
  * @typedef {Object} Entry
  * @property {string} id
