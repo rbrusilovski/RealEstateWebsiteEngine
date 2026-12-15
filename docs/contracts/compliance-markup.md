@@ -156,7 +156,7 @@ page (fail closed), the visible text after a licensee's full name up to the end 
 
 Heuristics: a listings page of a site with an IDX vendor (`listing_mode: idx_vendor`) is checked even without an IDX
 mark (§ IDX blocks below);
-"Sold" text is tied to a listing by the listing's address near it; an image is altered when its `src`
+"Sold" text is tied to a listing by the listing's address near it (§ Listing blocks and sold claims below); an image is altered when its `src`
 matches a content image with `altered: true`. The altered label and original link must sit in the image's
 nearest common block.
 
@@ -190,6 +190,33 @@ nearest common block.
   field is about the client's own listings, never IDX content).
 - `data-re-idx="last-updated"` is not checked: whether the MLS requires it is the checklist-only
   `MLS-LAST-UPDATED`. Refresh frequency (`refresh_hours`) cannot be seen in built pages.
+
+### Listing blocks and sold claims (Step 5.2, `compliance.listings`)
+
+- **Listing blocks.** `listingBlocks(page, listings)` returns every visible `data-re-listing="<id>"` element (the
+  id is the content listing's file name, `content/listings/<id>.md`), plus, outside those elements, one block for
+  each place the page's visible text names a content listing's street address (`address.street`, its usual
+  street-type spelling also counts: "Court"/"Ct", "Street"/"St" ...; whole words, case ignored; never for a
+  listing with `display_address: false`). Such a block is the innermost element naming the address, grown to the
+  widest block around it that is narrower than the page (not `html`, `body` or `main`), names no other listing
+  and holds no marked listing (fail closed: every mention counts, marked page or not). A `listing` page with no
+  `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
+  names no listing ("has sold homes here since 2014") is not a listing claim.
+- **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
+  `params.sold_words` ("sold") or it holds a `data-re-sold-role` element.
+- **Role** (`LISTING-SOLD-ROLE`). `data-re-sold-role` marks the text stating the client's role; with any such
+  mark in a block, only the marks' text counts there, else the block's text. The text states a role when it
+  holds one of `params.role_phrases` for it (listing: "listing agent", "represented the seller" ...; buyer:
+  "buyer's agent", "represented the buyer" ...; both: "represented both", "buyer and seller" ...); naming both
+  the listing and the buyer side states `both`. A closed listing shown as sold (or with its closed status label)
+  needs exactly its content `client_role`; "Sold by [agent]" states no role.
+- **Status label** (`LISTING-STATUS-LABEL`). A block of a `closed` or `pending` listing holds one of
+  `params.status_labels` for that status in its visible text (closed: "sold", "closed"; pending: "pending",
+  "under contract" ...). No mark: the label is read from the text.
+- **Participation** (`NAR-12-7`). A sold claim in a block whose `data-re-listing` id is not a content listing (other
+  than a block inside an IDX block, which shows another firm's listing), or whose listing's `status` is not
+  `closed`, is reported; so is a sold claim for a listing with `prior_firm_name` whose block does not name that
+  firm.
 
 ## Consent, EHO and REALTOR® marks
 

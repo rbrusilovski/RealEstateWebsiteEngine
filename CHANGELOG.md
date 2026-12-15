@@ -90,6 +90,14 @@
   for word, else a "deemed reliable but not guaranteed" statement), the MLS icon, the listing firm on every
   listing, the copyright notice, and no confidential field or compensation offer. The `data-re-idx` marks are
   read as implemented.
+- Sold claims, status labels and MLS photos (Step 5.2): `nar-code.yaml` version 3 gains `NAR-12-7` (only a closed
+  transaction the client took part in is called sold; a sale at a prior firm names that firm), `LISTING-SOLD-ROLE`
+  (a sold listing states the client's role: listing side, buyer side or both), `LISTING-STATUS-LABEL` (a closed
+  or pending listing shows its status), all blockers, and `LISTING-MLS-PHOTO-RIGHTS` (info, unverified: MLS photos
+  for the broker to confirm). The new plugin `compliance.listings` (`check --site`) ties listing blocks
+  (`data-re-listing`, or the text around a listing's street address) to `content/listings/` and reads the role
+  from `data-re-sold-role`; both marks are read as implemented. The `tx-good` fixture gains a sold page with
+  harbor's closed listing and its role; new fixture `sold-without-role`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

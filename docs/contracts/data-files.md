@@ -213,11 +213,23 @@ which reads `site.yaml` `is_realtor_member`. Every rule has `applies_to.pages: [
 | `NAR-12-11` | blocker | later-phase (`compliance.legal-pages`, Phase 6) |
 
 Step 4.3 adds `NAR-12-1` to `nar-code.yaml` (version 2; check `compliance.free-claims`, every site; sources:
-the Article 12 page [P] and a secondary summary of the NAR settlement FAQs [S]); Step 5.2 adds 12-7.
+the Article 12 page [P] and a secondary summary of the NAR settlement FAQs [S]); Step 5.2 adds 12-7 (below).
 
 | Rule | Severity | Params |
 |---|---|---|
 | `NAR-12-1` | confirm | `phrases` ("free", "no cost to you", "seller pays" ...) and `guards` ("toll-free", "feel free", "carefree", "free of", "freeway" ...): phrase lists as in a term list |
+
+Step 5.2 adds `NAR-12-7` and three listing rules to `nar-code.yaml` (version 3; check `compliance.listings`, every
+site; `applies_to.pages: [all]` except the photo rule, which concerns content; sources: the Article 12 page [P]
+(SoP 12-7, 12-8, 12-10), 22 TAC §535.155(d)(14) [P], the NNRMLS rules [P] and the Carolwood footer [P] as niche
+§2.4 cites it).
+
+| Rule | Severity | Params |
+|---|---|---|
+| `NAR-12-7` | blocker | `sold_words` (`sold`): words that make a listing block a sold claim |
+| `LISTING-SOLD-ROLE` | blocker | `role_phrases`: `listing`, `buyer`, `both` phrase lists stating the client's role |
+| `LISTING-STATUS-LABEL` | blocker | `status_labels`: `closed` ("sold", "closed") and `pending` ("pending", "under contract" ...) |
+| `LISTING-MLS-PHOTO-RIGHTS` | info (unverified: the per-MLS copyright claim is [UNVERIFIED]) | none |
 
 ### Regulation Z trigger terms
 

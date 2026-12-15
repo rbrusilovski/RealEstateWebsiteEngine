@@ -326,6 +326,21 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   (`marked`, `profile_text`, `profile_icon`, `listings`, `missing`, `missing_listing_ids`, `fields`, `labels`)
   plus `profile`, `profile_requested`, `block` (`markup`, `parts` or `page`), `block_index` and `page_kind`.
   `blockProblems(block, values, params)` is the pure checker.
+- `compliance.listings` (`listings.js`, Step 5.2; inputs `dist` and `site`, command `check`; tags compliance,
+  listings; rules `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL` (blockers) and
+  `LISTING-MLS-PHOTO-RIGHTS` (info, unverified) in `data/compliance/nar-code.yaml`; every site, member or not).
+  It reads the site's valid listings (`siteListings(site)`: `status`, `client_role`, `prior_firm_name`,
+  `photo_rights`, image `rights`, street address) and every page's listing blocks (`listingBlocks(page,
+  listings)`, markup contract § Listing blocks and sold claims). Per block and rule, one finding located at the
+  block's start tag (at the page for a `listing` page read as one block), keyed `<listing id>#<n>` (the block's
+  place among that listing's blocks on the page); `evidence: { problem, listing, block, page_kind, ... }` with
+  problems `not-in-content`, `status-not-closed`, `prior-firm-not-named` (`NAR-12-7`), `no-role`, `wrong-role`
+  (`LISTING-SOLD-ROLE`, with `client_role`, `roles_named`, `marked`) and `no-status-label` (`LISTING-STATUS-LABEL`,
+  with `status`). `LISTING-MLS-PHOTO-RIGHTS`: one info finding per listing with `photo_rights: mls` or an image
+  with `rights: mls`, located at the listing file's `/photo_rights`, keyed by the listing id, for the broker to
+  confirm the MLS's terms. `listingProblems(block, listing, params, { inIdx, known })` is the pure checker. The MLS
+  profile's `sold_display_allowed` is not read: it governs IDX display of MLS sold data, not the client's own
+  closed transactions.
 
 ## Producers
 

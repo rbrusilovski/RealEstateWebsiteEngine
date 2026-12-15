@@ -1,6 +1,8 @@
 # A compliant Texas page set for the harbor-solo-tx client. Every later Phase 2 check step keeps it passing
 # (plan/phase2/PLAN.md Conventions, fixture upkeep). Step 4.4 adds the good lead form (contact page: a
 # separate, unchecked, texts-only SMS box with its disclosure) and the Privacy Policy and SMS Terms pages it links.
+# Step 5.2 adds sold/index.html: harbor's closed listing 88 Pelican Court with its status ("Sold") and the
+# client's role (data-re-sold-role, "represented the buyer"; client_role buyer).
 site: harbor-solo-tx
 exit: 0
 rules: []

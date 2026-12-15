@@ -217,6 +217,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.consent', rules: ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED'] },
       // Step 5.1: the IDX display rules (mls/_strict-default.yaml and federal.yaml).
       { id: 'compliance.idx', rules: ['IDX-COPYRIGHT', 'IDX-DISCLAIMER', 'IDX-LISTING-FIRM', 'IDX-MLS-ICON', 'IDX-NO-COMPENSATION', 'IDX-NO-CONFIDENTIAL'] },
+      // Step 5.2: the sold-claim, status-label and MLS photo rules (nar-code.yaml).
+      { id: 'compliance.listings', rules: ['LISTING-MLS-PHOTO-RIGHTS', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL', 'NAR-12-7'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);

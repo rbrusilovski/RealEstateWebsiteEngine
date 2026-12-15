@@ -109,13 +109,14 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
 test('site plugin skipped without --site: status skipped + CHECK-SKIPPED', async () => {
   const r = JSON.parse((await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT })).stdout);
   assert.equal(r.checks.find((c) => c.id === 'core.site-gates').status, 'skipped');
-  const [f] = r.findings.filter((x) => x.rule === 'CHECK-SKIPPED');
+  // Step 5.2: compliance.listings is skipped too, so pick the site-gates finding by its message.
+  const [f] = r.findings.filter((x) => x.rule === 'CHECK-SKIPPED' && x.message.startsWith('core.site-gates'));
   assert.match(f.message, /core\.site-gates skipped: needs --site/);
   assert.equal(f.check, 'engine.runner');
 });
 
 test('default plugins are html-basics and site-gates, then the compliance plugins (Phase 2)', () => {
-  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z', 'compliance.eho', 'compliance.consent', 'compliance.idx']);
+  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing', 'compliance.realtor', 'compliance.free-claims', 'compliance.reg-z', 'compliance.eho', 'compliance.consent', 'compliance.idx', 'compliance.listings']);
 });
 
 test('J1-3: check enforces the producer cross-check (rule with no registered producer -> exit 2)', async () => {

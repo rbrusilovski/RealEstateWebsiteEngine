@@ -137,13 +137,55 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     its severity; good fixtures exit 0; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Markup contract's sold-role mark matches the implementation
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Markup contract's sold-role mark matches the implementation
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-listings.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh` → combined exit 0
+    (`# tests 39`, `# pass 39`, `# fail 0`; acceptance ends `ALL PASS`). `sold-without-role` exits 1 with only
+    `LISTING-SOLD-ROLE` (no-role, client_role buyer, at the `data-re-listing` block); `tx-good` (now with
+    `sold/index.html`: harbor's closed 88 Pelican Court, "Sold", `data-re-sold-role` "represented the buyer")
+    exits 0; every other fixture unchanged (24/24 fixture tests). `compliance-listings.test.js` (15 tests): role
+    shown passes (marked or in block text); "Sold by Maren Okafor", an empty role mark and a wrong role fail;
+    `client_role: both` needs both sides; unmarked pages tie "Sold" to a listing by its street address
+    ("88 Pelican Ct." included) and a generic "has sold homes" is no claim; a `listing` page naming one listing
+    is one block; closed and pending listings without their label fail, "Closed" / "Under contract" pass;
+    `NAR-12-7` for a listing not in content, an active listing called sold, and a prior-firm sale not naming the
+    firm (an IDX block's other-firm listing is exempt); an MLS-photo listing gives `LISTING-MLS-PHOTO-RIGHTS`
+    (info, at `content/listings/88-pelican-ct.md` `/photo_rights`) and still exits 0; skipped without `--site`.
+  - Regression gate: `npm test` exit 0 (`# tests 690`, `# pass 689`, `# fail 0`, `# skipped 1`; was 674);
+    `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node packages/cli/bin/re-engine.js
+    data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0
+    (all files 99.70 lines / 94.26 branches / 98.97 functions; `listings.js` 100 / 90.91 / 95.65). No
+    `.claude-plugin/`, `.mcp.json` or `packages/mcp` change; no dependency added.
+  - Files: `data/compliance/nar-code.yaml` (version 2 → 3: `NAR-12-7`, `LISTING-SOLD-ROLE`,
+    `LISTING-STATUS-LABEL` blockers, primary [P]; `LISTING-MLS-PHOTO-RIGHTS` info, unverified; meta sources add
+    TREC §535.155 and NNRMLS), new `packages/cli/src/checks/compliance/listings.js` (registered in
+    `compliance/index.js`), `packages/cli/test/compliance-listings.test.js`, new fixture
+    `test/fixtures/html/compliance/sold-without-role/` (tx-good dist, sold card without role), `tx-good` gains
+    `dist/sold/index.html` and an `expect.yaml` comment (expectation unchanged). Docs:
+    `docs/contracts/compliance-markup.md` (§ Listing blocks and sold claims), `check-plugins.md`, `data-files.md`,
+    `docs/architecture.md`, `data/README.md`, `CHANGELOG.md`.
+  - Existing tests updated (only because a plugin and rules were added; none weakened): `check-exit-codes.test.js`
+    (minimal without `--site` gains the `compliance.listings` CHECK-SKIPPED), `check-plugins.test.js` (plugin list;
+    the skipped-plugin test picks the site-gates finding by message, since findings sort by id),
+    `validate-plugins.test.js` and `data-validate.test.js` (plugin lists), `compliance-free-regz.test.js`
+    (nar-code version 3), `compliance-realtor.test.js` (12-7 now exists with `compliance.listings`; its
+    "every nar-code rule cites only nar.realtor" loop skips the listing rules, which also cite TREC and MLS rules).
+- **Notes:** Choices: all four rules apply to every site, member or not (niche §2.4, §3.1-3.2 state them as engine
+  requirements for all clients; the nar-code header says so). `LISTING-MLS-PHOTO-RIGHTS` is in `nar-code.yaml`,
+  info/unverified (A3: the per-MLS copyright claim is [UNVERIFIED]; SoP 12-10 is general), and as an unverified
+  rule it is listed under "Rules to confirm" for every site. A sale at a prior firm without the firm named is
+  `NAR-12-7` (the current firm did not participate); a "sold" claim on a listing whose status is not closed is
+  `NAR-12-7` too. Role is required when a closed listing's block shows "sold", a role mark or a closed label; a
+  closed listing mentioned with none of these gives only `LISTING-STATUS-LABEL`. The MLS profile's
+  `sold_display_allowed` is not read (it is about IDX display of MLS sold data, not the client's own closed
+  sales). No new mark was needed. One failed attempt during build: the first heuristic also made a block from
+  the `<ul>` around a marked card (address text inside marked blocks was counted); fixed by counting only
+  mentions outside marked blocks.
 
 ## Step 5.3: Altered-image check
 - **Goal:** an altered listing image without an adjacent "virtually staged / digitally altered" label and

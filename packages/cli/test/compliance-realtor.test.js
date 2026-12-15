@@ -80,12 +80,13 @@ test('realtor-marks.yaml and nar-code.yaml hold the Step 4.2 rules with their pr
   assert.deepEqual([byId['NAR-12-11'].check, byId['NAR-12-11'].deferred.phase], ['compliance.legal-pages', 6]);
   // Step 4.3's NAR-12-1 (compliance.free-claims) also cites a secondary settlement summary; its own test
   // (compliance-free-regz.test.js) checks it.
-  for (const r of all.filter((x) => x.id !== 'NAR-12-1')) {
+  // Step 5.2's rules (compliance.listings) cite TREC and MLS rules too; compliance-listings.test.js checks them.
+  for (const r of all.filter((x) => x.id !== 'NAR-12-1' && x.check !== 'compliance.listings')) {
     assert.equal(r.confidence, 'primary', r.id);
     assert.ok(r.sources.every((s) => s.evidence_label === 'P' && s.url.startsWith('https://www.nar.realtor/')), r.id);
     assert.equal(r.non_suppressible, true, r.id);
   }
-  assert.ok(!all.some((r) => r.id === 'NAR-12-7'), '12-7 comes with Step 5.2');
+  assert.equal(byId['NAR-12-7'].check, 'compliance.listings', '12-7 came with Step 5.2');
   assert.equal(byId['NAR-12-1'].check, 'compliance.free-claims', '12-1 came with Step 4.3');
   assert.ok(defaultPlugins.includes(realtor));
 });

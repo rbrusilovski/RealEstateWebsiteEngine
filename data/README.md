@@ -15,7 +15,8 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
 - `compliance/realtor-marks.yaml` and `compliance/nar-code.yaml`: the REALTOR® membership marks rules and NAR
   Code of Ethics Article 12 rules (kind `rules`; `REALTOR-*`, `NAR-12-*`) checked by `compliance.realtor` for
   REALTOR® members, and the non-member rule (Phase 2). `NAR-12-1` ("free" claims) is checked by
-  `compliance.free-claims` on every site.
+  `compliance.free-claims` on every site; `NAR-12-7` (sold claims) and the listing rules `LISTING-SOLD-ROLE`,
+  `LISTING-STATUS-LABEL` and `LISTING-MLS-PHOTO-RIGHTS` by `compliance.listings` on every site.
 - `compliance/reg-z-triggers.yaml`: the Regulation Z mortgage-ad rule `REGZ-TRIGGER` (kind `rules`) checked by
   `compliance.reg-z` (Phase 2).
 - `compliance/consent.yaml`: the SMS consent markup rules `CONSENT-*` (kind `rules`) checked by

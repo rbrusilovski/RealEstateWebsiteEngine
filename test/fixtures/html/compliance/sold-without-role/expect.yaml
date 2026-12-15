@@ -1,0 +1,8 @@
+# tx-good with its sold page changed: 88 Pelican Court (closed, client_role buyer in harbor-solo-tx) is shown as
+# "Sold by Maren Okafor" with no role in the sale (Phase 2 Step 5.2, niche §2.4: no "Sold by [agent]" without a
+# role). The listing is a closed transaction the client took part in, so NAR-12-7 is not broken; the status label
+# ("Sold") is shown.
+site: harbor-solo-tx
+exit: 1
+rules: [LISTING-SOLD-ROLE]
+warn: []
