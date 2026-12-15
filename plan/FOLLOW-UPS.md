@@ -32,5 +32,17 @@ when it is handled; never delete one.
   the site's legal pages), with the CalOPPA and CCPA context in `knowledge/compliance/privacy.md` (from Phase 2
   Steps 2.4 and 6.4; step 6.6)
 
+## From Phase 2 review round 1 (upheld nits; judgment in process/phases/phase-2/round-1/judgment.md)
+
+- [ ] C4 (For Phase 7): the four lookup tools (`compliance_requirements`, `team_name_check`, `fair_housing_lint`, `rule_info`) are MCP-only; Phase 7 either adds `re-engine lookup …` or records how exported plain skills cover them.
+- [ ] C5: replace the stale `DEPENDENCIES.md` Phase 2 audit paragraph with the audit result (0 vulnerabilities at f627982); phrase README/CHANGELOG as "Phase 2 adds …" rather than "is complete".
+- [ ] C5 (For Phase 3): MCP protocol 2026-07-28 `server/discover` support (Claude Code probes it first and falls back; ADR-0005).
+- [ ] C8: whole-word `phrasePattern` matching for licensee names in `identity.js` and `license-labels.js`.
+- [ ] C9: use the schema's `isTodo` in `realtor.js`, `consent.js`, `listings.js`.
+- [ ] C10: in `realtor.js`, compare the logo file size with `MAX_LOGO_BYTES` before reading; report `not-official` instead of crashing.
+- [ ] C11: make the `listings.js` `PATTERNS` cache per run.
+- [ ] C15: cap the MCP stdio line buffer (answer `-32700`, drop to the next newline) with a `runStdio` test.
+- [ ] Boss (For Phase 3): `test/repo/test-globs.test.js` does not cover the `packages/mcp` workspace; `claude plugin validate` advises declaring `network.hosts` (plugin-directory advisory).
+
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).
