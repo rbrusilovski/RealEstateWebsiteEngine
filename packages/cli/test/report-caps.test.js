@@ -10,7 +10,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import { runChecks } from '../src/checks/runner.js';
 import { loadCoreRules } from '../src/data/load-data.js';
-import { makeFinding, MAX_EVIDENCE_BYTES } from '../src/model/finding.js';
+import { makeFinding, compareFindings, MAX_EVIDENCE_BYTES } from '../src/model/finding.js';
 import { buildReport, MAX_REPORT_FINDINGS, MAX_REPORT_FINDINGS_PER_RULE } from '../src/model/report.js';
 import { emitReport } from '../src/reporters/emit.js';
 import { EngineError } from '../src/util/errors.js';
@@ -359,6 +359,40 @@ test('J3-1 T4(e): buildReport with injected limits keeps findings in selection o
   assert.ok(!small.findings.some((f) => f.rule === 'REPORT-TRUNCATED'));
   assert.equal(MAX_REPORT_FINDINGS_PER_RULE, 1000);
   assert.equal(MAX_REPORT_FINDINGS, 10000);
+});
+
+test('J4-4: a cut report whose selection order differs from sort order stays sorted; REPORT-TRUNCATED sits in sort order, not last', () => {
+  const core = loadCoreRules(REPO_ROOT);
+  const meta = (id, severity) => ({ id, severity, category: 'quality', check: 'fake', confidence: 'engine', non_suppressible: false });
+  const mk = (id, severity, files, status = 'open') => files.map((file) => {
+    const f = makeFinding(meta(id, severity), { message: `${id} ${status} ${file}`, location: { root: 'dist', file }, key: status });
+    f.status = status;
+    if (status === 'suppressed') f.suppression = { justification: 'j', brief_ref: 'signature_move', added_by: 'x', date: '2026-12-15', expires: null };
+    if (status === 'acknowledged') f.acknowledgment = { by: 'b', role: 'broker', date: '2026-12-15', note: 'n' };
+    return f;
+  });
+  // Suppressed and acknowledged findings interleave by file with open ones of the same rule and sort before
+  // the open warn and info findings, so selection order (open first) differs from sort order. Z-INFO's
+  // per-rule limit forces the cut; the total limit keeps every other finding.
+  const all = () => [
+    ...mk('A-BLOCK', 'blocker', ['a1.html', 'a3.html'], 'suppressed'), ...mk('A-BLOCK', 'blocker', ['a2.html', 'a4.html']),
+    ...mk('B-CONFIRM', 'confirm', ['b1.html'], 'acknowledged'), ...mk('B-CONFIRM', 'confirm', ['b2.html']),
+    ...mk('C-WARN', 'warn', ['c1.html', 'c2.html']), ...mk('D-INFO', 'info', ['d1.html', 'd2.html']),
+    ...mk('Z-INFO', 'info', ['z1.html', 'z2.html', 'z3.html', 'z4.html', 'z5.html', 'z6.html']),
+  ];
+  const cut = buildReport({ kind: 'check', now: new Date(NOW), rules: core, findings: all(), limits: { perRule: 4, total: 100 } });
+  const t = cut.findings.find((f) => f.rule === 'REPORT-TRUNCATED');
+  assert.ok(t, 'no REPORT-TRUNCATED');
+  assert.equal(t.evidence.left_out, 2);
+  assert.equal(cut.findings.length, 16 - 2 + 1);
+  // The kept set includes the suppressed and acknowledged findings, so selection order is not sort order.
+  assert.equal(cut.findings.filter((f) => f.status !== 'open').length, 3);
+  assert.ok(cut.findings.every((f, i, a) => i === 0 || compareFindings(a[i - 1], f) <= 0),
+    cut.findings.map((f) => `${f.rule}:${f.status}:${f.location.file ?? '-'}`).join(' '));
+  const tIndex = cut.findings.indexOf(t);
+  assert.ok(cut.findings.some((f) => f !== t && compareFindings(t, f) < 0), 'fixture needs a kept finding sorting after the truncation finding');
+  assert.notEqual(tIndex, cut.findings.length - 1, 'REPORT-TRUNCATED was appended instead of placed in sort order');
+  assert.deepEqual(cut.findings.slice(tIndex - 2, tIndex + 2).map((f) => f.rule), ['C-WARN', 'C-WARN', 'REPORT-TRUNCATED', 'D-INFO']);
 });
 
 // ---- T5: rendering ----
