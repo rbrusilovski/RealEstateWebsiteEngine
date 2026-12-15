@@ -96,3 +96,10 @@ test('J1-9: architecture phases, fixture dirs, README --format sentence and repo
   const fr = read('docs', 'contracts', 'findings-and-reports.md').replace(/\s+/g, ' ');
   assert.ok(fr.includes('`report_version` policy: new optional keys and new `kind` values keep `report_version: 1`; removing or renaming keys'));
 });
+
+test('J2-2: only compliance-domain data can make a release stale', () => {
+  const doc = read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ');
+  assert.ok(doc.includes('Only compliance-domain data can make a release stale'));
+  assert.ok(doc.includes('Per-site `applies_to` scoping of the gate follows in Phase 2'));
+  assert.ok(!doc.includes('`compliance` and `quality` can make a release stale'), 'old quality-gate sentence still present');
+});

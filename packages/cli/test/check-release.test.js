@@ -84,6 +84,26 @@ test('J1-2: a stale compliance-domain file -> RELEASE-DATA-STALE (release only)'
   } finally { removeEngineRoot(root); }
 });
 
+test('J2-2: a stale quality-domain file never makes a release stale; data stale still reports it', async () => {
+  const fs = await import('node:fs');
+  const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');
+  const { defaultPlugins } = await import('../src/checks/index.js');
+  // fakeRulesYaml: domain quality, last_verified 2026-12-15; 2027-06-01 is 168 days later.
+  const root = makeEngineRoot({ 'quality-fake.yaml': fakeRulesYaml([{ id: 'FAKE-QUALITY', check: 'fake.quality', severity: 'warn' }]) });
+  const fq = { id: 'fake.quality', title: 'Fake quality', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-QUALITY'], run() {} };
+  const env = { RE_ENGINE_NOW: '2027-06-01T12:00:00Z', RE_ENGINE_ROOT: root };
+  try {
+    const res = await main(['check', 'test/fixtures/html/minimal', '--site', H, '--release', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, fq] });
+    const rel = JSON.parse(res.stdout);
+    assert.ok(!rel.findings.some((f) => f.rule === 'RELEASE-DATA-STALE'), 'quality data gated the release');
+    assert.deepEqual(open(rel, 'blocker'), ['FIXTURE-CONTENT']);
+    const st = await main(['data', 'stale', '--format', 'json'], { env, cwd: REPO_ROOT });
+    const rep = JSON.parse(st.stdout);
+    assert.ok(rep.findings.some((f) => f.rule === 'DATA-STALE' && f.location.file === 'data/quality-fake.yaml'), st.stdout);
+    assert.ok(fs.existsSync(path.join(root, 'data', 'quality-fake.yaml')));
+  } finally { removeEngineRoot(root); }
+});
+
 test('site content problems are findings of the check run', async () => {
   const r = await variant((s) => editYaml(path.join(s, 'content/listings/412-heron-way.md'), (d) => d.setIn(['agent'], 'nobody')));
   assert.equal(r.exitCode, 1);
