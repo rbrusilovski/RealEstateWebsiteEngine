@@ -111,6 +111,24 @@ test('J1-7: readBytes() refuses a file that became a symbolic link after loading
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('J2-13: readText() returns a normal text file, refuses a symlink swapped in after loading, throws over 5 MB', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-text-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'a.css'), 'body { color: red; }\n');
+    fs.writeFileSync(path.join(dir, 'b.css'), 'p {}\n');
+    fs.writeFileSync(path.join(dir, 'outside.txt'), 'SECRET');
+    const { dist } = loadDist(dir);
+    const a = dist.files.find((x) => x.file === 'a.css');
+    const b = dist.files.find((x) => x.file === 'b.css');
+    assert.equal(a.readText(), 'body { color: red; }\n');
+    fs.rmSync(path.join(dir, 'a.css'));
+    fs.symlinkSync(path.join(dir, 'outside.txt'), path.join(dir, 'a.css'));
+    assert.throws(() => a.readText(), (e) => e.name === 'EngineError' && /a\.css is not a regular file/.test(e.message));
+    fs.writeFileSync(path.join(dir, 'b.css'), Buffer.alloc(5 * 1024 * 1024 + 1, 0x20));
+    assert.throws(() => b.readText(), (e) => e.name === 'EngineError' && /b\.css is 5242881 bytes, more than the 5242880-byte limit of readText\(\)/.test(e.message));
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('J1-16: an <h1> inside <template> content is not document structure (html/core/h1-in-template -> exit 0)', async () => {
   const r = await check('test/fixtures/html/core/h1-in-template');
   assert.equal(r.exitCode, 0, r.stdout);

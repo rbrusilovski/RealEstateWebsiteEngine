@@ -53,11 +53,11 @@ export function makePage(file, abs, size) {
  * (not a symbolic link) whose real path is inside the dist root, and at most `maxBytes` long.
  * @returns {Buffer}
  */
-export function readDistBytes(root, file, abs, { maxBytes = MAX_READ_BYTES } = {}) {
+export function readDistBytes(root, file, abs, { maxBytes = MAX_READ_BYTES, api = 'readBytes()' } = {}) {
   const st = fs.lstatSync(abs);
   if (st.isSymbolicLink() || !st.isFile()) throw new EngineError(`dist file ${file} is not a regular file`);
   if (!isWithin(fs.realpathSync(root), fs.realpathSync(abs))) throw new EngineError(`dist file ${file} resolves outside the dist directory`);
-  if (st.size > maxBytes) throw new EngineError(`dist file ${file} is ${st.size} bytes, more than the ${maxBytes}-byte limit of readBytes()`);
+  if (st.size > maxBytes) throw new EngineError(`dist file ${file} is ${st.size} bytes, more than the ${maxBytes}-byte limit of ${api}`);
   return fs.readFileSync(abs);
 }
 
@@ -80,7 +80,8 @@ export function loadDist(distDir, { maxTextBytes = MAX_TEXT_BYTES } = {}) {
       file: w.file,
       ext: w.ext,
       size: w.size,
-      readText: () => fs.readFileSync(w.abs, 'utf8'),
+      // J2-13: readText() has the same guarantees as readBytes(), with the 5 MB text cap.
+      readText: () => readDistBytes(root, w.file, w.abs, { maxBytes: MAX_TEXT_BYTES, api: 'readText()' }).toString('utf8'),
       readBytes: ({ maxBytes } = {}) => readDistBytes(root, w.file, w.abs, { maxBytes }),
     }));
     if (PAGE_EXTENSIONS.includes(w.ext)) pages.push(makePage(w.file, w.abs, w.size));
