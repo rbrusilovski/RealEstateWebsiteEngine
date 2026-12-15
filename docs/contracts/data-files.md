@@ -114,12 +114,13 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 | `title` | optional |
 | `description` | at least 10 characters |
 | `category` | compliance, quality, seo, a11y, content, data, engine |
-| `check` | the check plugin id (e.g. `core.html-basics`) or an engine producer (`engine.dist`, `engine.runner`, `engine.content`, `engine.intake`, `engine.brief`, `engine.data`, `engine.suppressions`, `engine.acknowledgments`) |
+| `check` | the check plugin id (e.g. `core.html-basics`), an engine producer (`engine.dist`, `engine.runner`, `engine.content`, `engine.intake`, `engine.brief`, `engine.data`, `engine.suppressions`, `engine.acknowledgments`), `engine.checklist` for a checklist-only rule, or, with `deferred`, the producer id a later phase will register (see Producers) |
 | `applies_to` | optional `{ segments?, states? (codes or "*"), exclude_states? (codes, min 1), pages? (page kinds, `compliance-markup.md`) }`; absent = everywhere; a state may not be in both `states` and `exclude_states` (`DATA-SCHEMA`) |
 | `params` | optional object, validated by the plugin's `paramsSchemas[ruleId]` |
 | `severity` | blocker, confirm, warn, info (findings always copy it, K6) |
 | `confidence`, `sources`, `last_verified`, `verify_note` | required on compliance rules; elsewhere inherited from `meta` when absent |
 | `non_suppressible` | default false; compliance rules must be true |
+| `deferred` | optional `{ phase, reason }` (Phase 2): the rule is evaluated by roadmap phase `phase` (an integer 3 to 7, else `DATA-SCHEMA`; the lower bound is the phase after the one being built) and `reason` (at least 10 characters) says why; see Producers |
 | `fix` | default fix hint for findings |
 | `knowledge` | optional list of engine-relative paths that must exist |
 
@@ -144,6 +145,8 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
    compliance-domain `meta` needs a confidence other than `engine` (`DATA-CONFIDENCE-INVALID`) and every
    `meta.sources` entry needs a `url` and `retrieved` (`DATA-SOURCES-MISSING`, one finding per meta; a
    `ref` may be added, not substituted). This applies to compliance files of every kind.
+8. A checklist-only rule (`check: engine.checklist`) has severity `info` (`DATA-SEVERITY-POLICY`
+   otherwise), in every domain: nothing evaluates it, so it can never fail a run.
 
 All date comparisons use UTC calendar days: "today" is the UTC date of "now" (`RE_ENGINE_NOW` or the
 clock), and ages (`data stale`, `RELEASE-DATA-STALE`) count whole UTC days.
@@ -164,19 +167,43 @@ its root naming its longest list (for `suppressions.yaml`, the usual malformed-f
 file).
 
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a
-registered check plugin, and that every rule a plugin declares exists (`DATA-UNKNOWN-REF`).
+registered check plugin (for a `deferred` rule: that it is not registered yet; see Producers), and that
+every rule a plugin declares exists (`DATA-UNKNOWN-REF`).
 
 Data and knowledge findings use the same bucket cap as check findings (J3-1): at most 100 findings of
 one rule per file, then one overflow finding located at the file that says how many more were left out
 (so a note with thousands of unknown `rule_ids` gives 100 `DATA-UNKNOWN-REF` findings and one overflow).
 The report caps of `findings-and-reports.md` apply to `data validate` and `data stale` reports too.
 
+## Producers
+
 Every rule needs a registered producer: `check` and the validate commands that run plugins enforce the
 same producer cross-check when they load engine data, and stop with exit 2 (naming the rule and its
 `check`, and pointing to `re-engine data validate`) when a rule's producer is not registered (J1-3).
-Phase 2 defines how rules whose producer arrives in a later phase, and info-only unverified rules, are
-represented in data, and builds the report's "Rules to confirm" section from the data (see
-the project's `process/CARRY-FORWARD.md`).
+Two kinds of rule are evaluated by no Phase 2 check, and neither is ever silently unchecked (Phase 2):
+
+- **Checklist-only rules** (only the broker of record can confirm them): `check: engine.checklist`, an
+  engine producer that never reports anything, and severity `info` (policy item 8). They are typically
+  `confidence: unverified`.
+- **Later-phase rules** (a later roadmap phase's check evaluates them): `deferred: { phase, reason }`, with
+  `check` naming the producer id that phase will register. Fixed ids: `browser.prominence` (Phase 3:
+  computed-size and prominence rules, e.g. the TX broker-name ratio, TX link-label sizes, FL team-name
+  size, CA license-number size, CA broker-identity prominence, Block R size and isolation, NY "above the
+  fold") and `compliance.legal-pages` (Phase 6: legal-page rules, e.g. NAR 12-11). The cross-check accepts
+  a `deferred` rule only while its producer is unregistered; once that producer (or any engine producer)
+  is registered the `deferred` key is stale: `data validate` reports `DATA-UNKNOWN-REF` at the `deferred`
+  key (fix: remove it) and `check` stops with exit 2. A `phase` of 2 or less is `DATA-SCHEMA`.
+
+No finding ever carries either kind's rule id: plugins report only rules whose `check` is their own id
+(and plugin ids never start with `engine.`), and a later-phase producer is unregistered by definition.
+`check --site` lists every checklist-only and later-phase rule that applies to the site (`applies_to`
+against the site's segment and license states) under "Rules to confirm", whatever its confidence, with a
+`reason` of `checklist-only` or `checked from Phase N` (`findings-and-reports.md`). Without `--site`, and in
+the validate commands, they are not listed. Phase 2 (Step 6.1) also builds the report's "Rules to confirm"
+section from the data for the site's state independently of which plugins ran, and the `--broker-checklist`
+from it.
+
+## Scope (`applies_to`)
 
 `applies_to` scopes a rule (Phase 2): `segments` and `states` (`"*"` = every state) list where it applies,
 and `exclude_states` lists states it does not apply to, so "every state except CA" needs no list of the

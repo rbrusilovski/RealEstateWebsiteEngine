@@ -263,15 +263,61 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     report validates against `packages/cli/schema/report.schema.json`; no finding carries either id.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Contracts updated; `npm run schemas:check` exits 0
-  - [ ] FOLLOW-UPS item "Define how rules whose producer arrives in a later phase ..." marked done for its
+  - [x] Test passes (pass signal observed)
+  - [x] Contracts updated; `npm run schemas:check` exits 0
+  - [x] FOLLOW-UPS item "Define how rules whose producer arrives in a later phase ..." marked done for its
         representation half (step 2.4); the "Rules to confirm from the site's state" half stays for 6.1
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/rules-deferred.test.js`:
+    exit 0, `# tests 3 # pass 3 # fail 0`. Good root (`T-CHECKLIST` engine.checklist/info/unverified,
+    `T-CHECKLIST-CA` same scoped to CA, `T-DEFERRED` browser.prominence/primary blocker/`deferred: { phase: 3 }`):
+    `data validate` exit 0 with no finding; `check --site harbor-solo-tx` exit 0, JSON validates against
+    `packages/cli/schema/report.schema.json`, `rules_to_confirm` has `T-CHECKLIST` (`checklist-only`) and
+    `T-DEFERRED` (`checked from Phase 3`), not `T-CHECKLIST-CA`; the CA copy of harbor also lists
+    `T-CHECKLIST-CA`; no finding carries a `T-` id; Markdown shows `(unverified; checklist-only)` and
+    `(primary; checked from Phase 3)`; without `--site` neither is listed. Bad variants: checklist-only warn
+    -> `DATA-SEVERITY-POLICY`; deferred phase 2 -> `DATA-SCHEMA`; deferred rule whose producer
+    (`fake.registered`) is registered -> `DATA-UNKNOWN-REF` at the `deferred` key with a "Remove the
+    deferred key" fix; deferred `engine.checklist` rule -> `DATA-UNKNOWN-REF`; each `data validate` exit 1
+    and `check --site` exit 2 with the named message.
+  - Regression gate: `npm test` exit 0 (`# tests 509 # pass 508 # fail 0 # skipped 1`, the skip is the
+    pre-existing J1-19 root-readable case); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19
+    files)"); `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash
+    scripts/acceptance/phase-1.sh` ends `ALL PASS`; `npm run test:coverage` exit 0 (all files lines 99.65,
+    branches 96.74, functions 98.72; `rules/registry.js` 100/97.87/100, `runner.js` 100/94.07/100,
+    `load-data.js` 100/95.09/100). `claude plugin validate .` not required (no `.claude-plugin/`,
+    `.mcp.json` or `packages/mcp` change).
+  - Files: `packages/schema/src/data/rule.js` (`deferred` key, `CHECKLIST_PRODUCER`,
+    `DEFERRED_MIN_PHASE`/`MAX`), `packages/schema/src/data/policy.js` (policy item 8: checklist-only is
+    info), `packages/schema/src/index.js` (exports), `packages/cli/src/rules/registry.js`
+    (`ENGINE_PRODUCERS` + `engine.checklist`, `producerProblem`, `staleDeferredMessage`,
+    `unevaluatedReason`), `packages/cli/src/checks/runner.js` (`checkProducers` uses `producerProblem`;
+    `confirmEntry`, `unevaluatedRulesToConfirm`; `check --site` merges them into `rules_to_confirm`),
+    `packages/cli/src/data/load-data.js` (data validate's cross-check), `packages/cli/src/commands/data-validate.js`
+    (help sentence), `packages/cli/src/model/report.js` (optional `reason`), `packages/cli/src/reporters/markdown.js`,
+    `packages/cli/schema/report.schema.json` and `data/schema/{rule,data-file,state-profile,mls-profile,term-list}.schema.json`
+    (regenerated), `packages/cli/test/rules-deferred.test.js` (new), `docs/contracts/data-files.md`
+    (rule table `check`/`deferred` rows, policy item 8, new `## Producers` and `## Scope (applies_to)`
+    headings), `docs/contracts/check-plugins.md` (Producers section with the reserved producer table; run
+    step 7), `docs/contracts/findings-and-reports.md` (`rules_to_confirm[]` shape and `reason`),
+    `test/repo/docs.test.js` (new Step 2.4 test), `plan/FOLLOW-UPS.md`, `plan/phase2/PLAN.md` (board).
 - **Notes:**
+  - The data-validate cross-check lives in `packages/cli/src/data/load-data.js` (called by `api.dataValidate`),
+    not in `commands/data-validate.js`, which only got its help sentence; both front ends share
+    `producerProblem` from `rules/registry.js`.
+  - Rule ids for the bad variants (existing core rules, so `core-rules.yaml` is unchanged): checklist-only
+    non-info -> `DATA-SEVERITY-POLICY` (policy item 8); `deferred.phase` outside 3..7 -> `DATA-SCHEMA` (the
+    schema bound, `DEFERRED_MIN_PHASE = 3`, is raised by a later phase); stale deferred -> `DATA-UNKNOWN-REF`
+    (the producer cross-check id) with its own fix line. A `deferred` rule whose `check` is an engine
+    producer (e.g. `engine.checklist`) is stale too, since engine producers are always registered.
+  - "Nothing reports `engine.checklist` rules" holds structurally (plugins may declare only rules whose
+    `check` is their own id, plugin ids never start with `engine.`, and no engine component reports
+    data-defined rules); the test asserts no finding carries either id. No runtime guard was added.
+  - Checklist-only and deferred rules are listed only by `check --site` (not by the validate commands);
+    Step 6.1 extends "Rules to confirm" to the site's state data independently of which plugins ran.
 
 ## Step 2.5: `mls.profile` in site and intake
 - **Goal:** a site and an intake can name the MLS profile their listings follow, and validation fails when

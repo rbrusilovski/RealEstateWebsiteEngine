@@ -1,11 +1,49 @@
 // Rule registry (plan 6.1/6.6): effective rule metadata (own fields, else the file's meta for
 // non-compliance domains) for every rule collected from loaded data files (C2).
+import { CHECKLIST_PRODUCER } from '@website-engine/schema';
 
-/** Engine components that emit findings without being check plugins. */
+export { CHECKLIST_PRODUCER };
+
+/**
+ * Engine components that emit findings without being check plugins, plus `engine.checklist` (Phase 2
+ * Step 2.4), the producer of checklist-only rules, which nothing ever reports: such rules are listed under
+ * "Rules to confirm" only.
+ */
 export const ENGINE_PRODUCERS = Object.freeze([
   'engine.dist', 'engine.runner', 'engine.content', 'engine.intake', 'engine.brief',
-  'engine.data', 'engine.suppressions', 'engine.acknowledgments',
+  'engine.data', 'engine.suppressions', 'engine.acknowledgments', CHECKLIST_PRODUCER,
 ]);
+
+/**
+ * Producer cross-check for one rule (J1-3; Phase 2 Step 2.4), shared by `data validate` and every run that
+ * loads engine data. A rule's `check` must be an engine producer or a registered plugin id, except a
+ * later-phase rule (`deferred`), whose producer must NOT be registered yet: once that phase registers it,
+ * the `deferred` key is stale and must be removed.
+ * @param {{ id: string, check: string, deferred?: { phase: number } }} rule
+ * @param {Set<string>} pluginIds ids of the registered check plugins
+ * @returns {null | 'unregistered' | 'stale-deferred'}
+ */
+export function producerProblem(rule, pluginIds) {
+  const registered = ENGINE_PRODUCERS.includes(rule.check) || pluginIds.has(rule.check);
+  if (rule.deferred) return registered ? 'stale-deferred' : null;
+  return registered ? null : 'unregistered';
+}
+
+/** Message for a stale `deferred` rule (its producer is registered now). */
+export function staleDeferredMessage(rule) {
+  return `rule ${rule.id} is deferred to phase ${rule.deferred.phase}, but its producer "${rule.check}" is registered now; remove its deferred key`;
+}
+
+/**
+ * Why a rule that no plugin evaluates is listed under "Rules to confirm" (Step 2.4): `checklist-only`,
+ * `checked from Phase N` for a later-phase rule, otherwise null (an ordinary rule).
+ * @param {{ check: string, deferred?: { phase: number } }} rule
+ */
+export function unevaluatedReason(rule) {
+  if (rule.check === CHECKLIST_PRODUCER) return 'checklist-only';
+  if (rule.deferred) return `checked from Phase ${rule.deferred.phase}`;
+  return null;
+}
 
 const INHERITED = ['confidence', 'sources', 'last_verified', 'verify_note'];
 

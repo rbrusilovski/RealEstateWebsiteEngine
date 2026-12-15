@@ -12,7 +12,7 @@ import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
-import { ENGINE_PRODUCERS, appliesTo } from '../rules/registry.js';
+import { appliesTo, producerProblem, staleDeferredMessage, unevaluatedReason } from '../rules/registry.js';
 import { getBrowser as defaultGetBrowser } from './browser-provider.js';
 import { defaultPlugins } from './index.js';
 
@@ -149,26 +149,57 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
     for (const f of own) findings.push(f);
     for (const id of plugin.rules) {
       const r = rules.get(id);
-      if (r.confidence === 'unverified' || r.confidence === 'secondary') {
-        rulesToConfirm.set(id, {
-          id, description: r.description, confidence: r.confidence, verify_note: r.verify_note ?? null,
-          sources: (r.sources ?? []).map((s) => ({ title: s.title, ...(s.url ? { url: s.url } : {}), ...(s.ref ? { ref: s.ref } : {}), evidence_label: s.evidence_label })),
-        });
-      }
+      if (r.confidence === 'unverified' || r.confidence === 'secondary') rulesToConfirm.set(id, confirmEntry(r));
     }
   }
-  return { findings, checks, errors, rulesToConfirm: [...rulesToConfirm.values()].sort((a, b) => (a.id < b.id ? -1 : 1)) };
+  return { findings, checks, errors, rulesToConfirm: sortById([...rulesToConfirm.values()]) };
+}
+
+const sortById = (list) => list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+
+/**
+ * One `rules_to_confirm` entry; `reason` (Step 2.4) only for rules no plugin evaluates.
+ * @param {any} r effective rule
+ * @param {string|null} [reason]
+ */
+export function confirmEntry(r, reason = null) {
+  return {
+    id: r.id, description: r.description, confidence: r.confidence, verify_note: r.verify_note ?? null,
+    sources: (r.sources ?? []).map((s) => ({ title: s.title, ...(s.url ? { url: s.url } : {}), ...(s.ref ? { ref: s.ref } : {}), evidence_label: s.evidence_label })),
+    ...(reason ? { reason } : {}),
+  };
+}
+
+/**
+ * Rules no Phase 2 check evaluates (Step 2.4) that apply to the run's scope: checklist-only rules
+ * (`engine.checklist`, reason `checklist-only`) and later-phase rules (`deferred`, reason
+ * `checked from Phase N`), whatever their confidence, so neither kind is silently unchecked.
+ * @param {any} rules rule registry
+ * @param {{ segment?: string, states?: string[] }} scope
+ */
+export function unevaluatedRulesToConfirm(rules, scope) {
+  const out = [];
+  for (const r of rules.all()) {
+    const reason = unevaluatedReason(r);
+    if (reason && appliesTo(r, scope)) out.push(confirmEntry(r, reason));
+  }
+  return sortById(out);
 }
 
 /**
  * Producer cross-check (J1-3, same rule as `data validate`): every rule's `check` must be an engine
- * producer or a registered plugin id, otherwise the rule would never be evaluated. Throws EngineError.
+ * producer or a registered plugin id, otherwise the rule would never be evaluated; a later-phase
+ * (`deferred`) rule's producer must not be registered yet (Step 2.4). Throws EngineError.
  */
 export function checkProducers(rules, registry) {
   const ids = new Set(registry.all().map((p) => p.id));
   for (const r of rules.all()) {
-    if (ENGINE_PRODUCERS.includes(r.check) || ids.has(r.check)) continue;
-    throw new EngineError(`rule ${r.id} has check "${r.check}", which is neither an engine producer nor a registered check plugin; run re-engine data validate`);
+    const problem = producerProblem(r, ids);
+    if (problem === 'unregistered') {
+      throw new EngineError(`rule ${r.id} has check "${r.check}", which is neither an engine producer nor a registered check plugin; run re-engine data validate`);
+    }
+    // Step 2.4: a later-phase rule whose producer is registered now is stale.
+    if (problem === 'stale-deferred') throw new EngineError(`${staleDeferredMessage(r)}; run re-engine data validate`);
   }
 }
 
@@ -222,6 +253,11 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   });
   for (const f of run.findings) findings.push(f);
 
+  // Step 2.4: with --site, checklist-only and later-phase rules that apply to the site are listed under
+  // "Rules to confirm" although no plugin ran them (without --site, Phase 1 behaviour is unchanged).
+  let rulesToConfirm = run.rulesToConfirm;
+  if (site) rulesToConfirm = sortById([...rulesToConfirm, ...unevaluatedRulesToConfirm(rules, runScope({ site }))]);
+
   if (site) {
     // J1-10: final ids (sort + duplicate suffixes) before matching, so `RULE#h-2` can be targeted and
     // `RULE#h` matches only the first of the duplicates.
@@ -241,7 +277,7 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
     options: { release, only, browser, days: null },
     checks: run.checks,
     findings,
-    rulesToConfirm: run.rulesToConfirm,
+    rulesToConfirm,
     dataVersions: data.versions,
     errors: run.errors,
     rules,

@@ -90,7 +90,8 @@ getBrowser })` accept injected plugins and browser providers for tests.
    otherwise run. A thrown error or a report of an undeclared rule → status `crashed`, `CHECK-CRASHED`
    (blocker) and an `errors[]` entry (exit 2).
 6. Apply acknowledgments, then suppressions (`docs/contracts/suppressions-and-acks.md`).
-7. Build the report; `rules_to_confirm` lists the `unverified`/`secondary` rules of plugins that ran.
+7. Build the report; `rules_to_confirm` lists the `unverified`/`secondary` rules of plugins that ran
+   and, with `--site`, the checklist-only and later-phase rules that apply to the site (with a `reason`).
 
 ## Plugins in validate commands (C12)
 
@@ -113,9 +114,26 @@ intake compliance checks (team names, state support).
 Every rule needs a registered producer: a rule's `check` is either an engine producer (`engine.*`) or
 the id of a registered plugin. `check` and the validate commands that run plugins refuse engine data
 with a rule whose producer is not registered (exit 2, "run re-engine data validate"), so no rule is
-silently never evaluated (J1-3). Phase 2 defines how rules whose producer arrives in a later phase, and
-info-only unverified rules, are represented, and builds "Rules to confirm" from data (see
-the project's `process/CARRY-FORWARD.md`).
+silently never evaluated (J1-3). Two exceptions keep that promise (Phase 2; `data-files.md` § Producers):
+
+- **`engine.checklist`** is the engine producer of checklist-only rules (severity `info`; only the broker
+  of record can confirm them). Nothing ever reports such a rule: a plugin may declare only rules whose
+  `check` is its own id, and plugin ids never start with `engine.`.
+- **Later-phase producers.** A rule with `deferred: { phase, reason }` names the producer id that roadmap
+  phase will register, and the cross-check accepts it only while that id is unregistered. Registering the
+  producer makes the `deferred` key stale: `check` stops with exit 2 and `data validate` reports
+  `DATA-UNKNOWN-REF`, so the phase that registers it removes `deferred` from its rules in the same step.
+  Reserved producer ids, the same in every step:
+
+  | Producer id | Registered by | Evaluates |
+  |---|---|---|
+  | `browser.prominence` | Phase 3 (browser harness) | computed-size and prominence rules: TX broker-name ratio, TX link-label sizes, FL team-name size, CA license-number size, CA broker-identity prominence, Block R size and isolation, NY "above the fold" |
+  | `compliance.legal-pages` | Phase 6 (legal pages) | legal-page rules (NAR 12-11) |
+
+`check --site` lists the checklist-only and later-phase rules that apply to the site under "Rules to
+confirm" with a `reason` (`checklist-only`, `checked from Phase N`), although no plugin ran them; Phase 2
+(Step 6.1) also builds "Rules to confirm" from data for the site's state independently of which plugins
+ran.
 
 ## Severity by state and out-of-scope findings (A14, Phase 2)
 

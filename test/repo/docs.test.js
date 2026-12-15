@@ -178,3 +178,18 @@ test('Step 2.3: compliance-markup.md defines every page kind, the marks and the 
   assert.ok(flat.includes('## Which phase renders each mark'));
   assert.ok(read('docs', 'architecture.md').includes('`docs/contracts/compliance-markup.md`'));
 });
+
+test('Step 2.4: contracts document checklist-only and later-phase rules, the reserved producer ids and rules_to_confirm[].reason', () => {
+  const doc = (f) => read('docs', 'contracts', f).replace(/\s+/g, ' ');
+  for (const f of ['data-files.md', 'check-plugins.md']) {
+    for (const s of ['engine.checklist', 'deferred: { phase, reason }', '`browser.prominence`', '`compliance.legal-pages`', '`checked from Phase N`']) {
+      assert.ok(doc(f).includes(s), `${f}: ${s} missing`);
+    }
+  }
+  assert.match(read('docs', 'contracts', 'data-files.md'), /^## Producers$/m);
+  assert.ok(doc('data-files.md').includes('| `deferred` | optional `{ phase, reason }`'));
+  assert.ok(doc('data-files.md').includes('A checklist-only rule (`check: engine.checklist`) has severity `info`'));
+  assert.ok(doc('findings-and-reports.md').includes('`{ id, description, confidence, verify_note, sources[], reason? }`'));
+  assert.ok(doc('findings-and-reports.md').includes('`checklist-only` or `checked from Phase N`'));
+  assert.ok(!doc('check-plugins.md').includes('Phase 2 defines how rules whose producer arrives in a later phase'), 'old Phase 2 promise still present');
+});

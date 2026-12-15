@@ -90,7 +90,7 @@ export function renderMarkdown(report, { display = {}, headerLines = [] } = {}) 
   if (report.rules_to_confirm.length > 0) {
     out.push('', '## Rules to confirm');
     for (const r2 of report.rules_to_confirm) {
-      out.push(`- \`${r2.id}\` (${escapeText(r2.confidence)}) — ${escapeText(r2.description)}${r2.verify_note ? ` Verify: ${escapeText(r2.verify_note)}` : ''}`);
+      out.push(`- \`${r2.id}\` (${escapeText(r2.confidence)}${r2.reason ? `; ${escapeText(r2.reason)}` : ''}) — ${escapeText(r2.description)}${r2.verify_note ? ` Verify: ${escapeText(r2.verify_note)}` : ''}`);
     }
   }
   if (report.checks.length > 0) {

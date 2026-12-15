@@ -9,6 +9,14 @@ export const DOMAINS = Object.freeze(['engine', 'compliance', 'quality']);
 // Page kinds for `applies_to.pages` (Phase 2 Step 2.3; docs/contracts/compliance-markup.md § Page kinds).
 // `all` is the wildcard; every other value is a kind `pageKind(page)` can return.
 export const PAGE_KINDS = Object.freeze(['all', 'home', 'contact', 'listing', 'listings-index', 'person', 'neighborhood', 'post', 'legal', 'other']);
+// Checklist-only rules (Phase 2 Step 2.4): only the broker can confirm them; no check evaluates them, they
+// are always severity info and are listed under "Rules to confirm", never reported as findings.
+export const CHECKLIST_PRODUCER = 'engine.checklist';
+// Later-phase rules (Step 2.4): `deferred.phase` is the roadmap phase whose check evaluates the rule. The
+// lowest allowed value is the phase after the one being built (Phase 2 builds now, so 3); a later phase
+// raises it when it registers its producers. The roadmap has seven phases.
+export const DEFERRED_MIN_PHASE = 3;
+export const DEFERRED_MAX_PHASE = 7;
 
 /** @param {import('zod').z} z */
 export function createRuleSchema(z, source = createSourceSchema(z)) {
@@ -40,6 +48,13 @@ export function createRuleSchema(z, source = createSourceSchema(z)) {
     last_verified: isoDate(z).optional(),
     verify_note: nonEmpty(z, 10).optional(),
     non_suppressible: z.boolean().default(false),
+    // Step 2.4: evaluated by a later roadmap phase's check; `check` names the producer id that phase will
+    // register (e.g. browser.prominence). The producer cross-check rejects it once that producer is registered.
+    deferred: z.strictObject({
+      phase: z.int().min(DEFERRED_MIN_PHASE, { error: `deferred.phase must be a later roadmap phase (${DEFERRED_MIN_PHASE} to ${DEFERRED_MAX_PHASE})` })
+        .max(DEFERRED_MAX_PHASE, { error: `deferred.phase must be a later roadmap phase (${DEFERRED_MIN_PHASE} to ${DEFERRED_MAX_PHASE})` }),
+      reason: nonEmpty(z, 10),
+    }).optional(),
     fix: z.string().min(1).optional(),
     knowledge: z.array(z.string().regex(REF_RE, { error: 'knowledge paths must be relative POSIX paths inside the engine' })).optional(),
   });

@@ -99,7 +99,11 @@ files }` (absolute paths), `options { release, only, browser, days }`, `result {
 exit_code }`, `summary` (open findings per severity plus `suppressed` and `acknowledged` totals, counted
 over every finding of the run, including findings the report caps left out of `findings[]`),
 `checks[]` (`{ id, title, status: ran|skipped|crashed, reason, findings, duration_ms }`), `findings[]`,
-`rules_to_confirm[]` (rules of plugins that ran whose confidence is `unverified` or `secondary`),
+`rules_to_confirm[]` (`{ id, description, confidence, verify_note, sources[], reason? }`: rules of plugins
+that ran whose confidence is `unverified` or `secondary`, and, in `check --site`, every checklist-only or
+later-phase rule that applies to the site, whatever its confidence, with the optional `reason`
+`checklist-only` or `checked from Phase N`; sorted by `id`; the Markdown line shows the reason after the
+confidence),
 `data_versions` (`meta.id` -> `version`), `errors[]` (`{ code, message }`, causes of exit 2).
 
 `report_version` policy: new optional keys and new `kind` values keep `report_version: 1`; removing or

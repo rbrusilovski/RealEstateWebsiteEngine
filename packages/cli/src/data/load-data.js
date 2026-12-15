@@ -12,7 +12,7 @@ import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
 import { makeFinding } from '../model/finding.js';
 import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
-import { createRuleRegistry, effectiveRule, ENGINE_PRODUCERS } from '../rules/registry.js';
+import { createRuleRegistry, effectiveRule, producerProblem, staleDeferredMessage } from '../rules/registry.js';
 
 const schemas = createDataSchemas();
 
@@ -269,8 +269,12 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
     const pluginIds = new Set(crossCheck.plugins.map((p) => p.id));
     for (const r of rules) {
       const c = r.rule.check;
-      if (!ENGINE_PRODUCERS.includes(c) && !pluginIds.has(c)) {
+      const problem = producerProblem(r.rule, pluginIds);
+      if (problem === 'unregistered') {
         report('DATA-UNKNOWN-REF', r.abs, `rule ${r.rule.id}: check "${c}" is not a known engine producer or registered check plugin`, { location: () => at(r.locate, ['rules', r.index, 'check']), key: `check:${r.rule.id}` });
+      } else if (problem === 'stale-deferred') {
+        // Step 2.4: a later-phase rule whose producer is registered now would be checked and listed twice.
+        report('DATA-UNKNOWN-REF', r.abs, staleDeferredMessage(r.rule), { location: () => at(r.locate, ['rules', r.index, 'deferred']), key: `deferred:${r.rule.id}`, fix: 'Remove the deferred key: the phase that evaluates this rule has registered its producer.' });
       }
     }
     for (const p of crossCheck.plugins) {

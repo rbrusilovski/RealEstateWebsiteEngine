@@ -11,7 +11,7 @@ export const dataValidateCommand = {
   name: 'data validate',
   summary: 'Validate engine data files and knowledge notes (schema, provenance policy, references).',
   usage: 're-engine data validate [paths...] [--format md|json] [--out-dir DIR]',
-  description: 'Default paths: the engine data/ and knowledge/ directories. With default paths, rule producers are cross-checked against the check plugin registry.',
+  description: 'Default paths: the engine data/ and knowledge/ directories. With default paths, rule producers are cross-checked against the check plugin registry (the producer of a later-phase rule must not be registered yet).',
   options: { ...REPORT_OPTIONS },
   optionHelp: [...REPORT_OPTION_HELP],
   positionals: { min: 0, max: null, names: ['paths'] },

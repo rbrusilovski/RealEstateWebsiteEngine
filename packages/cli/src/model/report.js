@@ -52,6 +52,9 @@ export const reportSchema = z.strictObject({
     sources: z.array(z.strictObject({
       title: z.string(), url: z.string().optional(), ref: z.string().optional(), evidence_label: z.enum(['P', 'S', 'E']),
     })),
+    // Phase 2 Step 2.4 (optional, report_version 1): why a rule no plugin evaluated is listed,
+    // `checklist-only` or `checked from Phase N`.
+    reason: z.string().min(1).optional(),
   })),
   data_versions: z.record(z.string(), z.int()),
   errors: z.array(z.strictObject({ code: z.string(), message: z.string() })),

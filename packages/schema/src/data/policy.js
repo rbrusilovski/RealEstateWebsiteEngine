@@ -1,5 +1,5 @@
 // Provenance and confidence policy (plan 5.8, C10). Pure functions: no I/O.
-import { SEVERITIES, CONFIDENCES } from './rule.js';
+import { SEVERITIES, CONFIDENCES, CHECKLIST_PRODUCER } from './rule.js';
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -102,6 +102,12 @@ export function checkRulePolicy(rule, meta, { now } = {}) {
     if (confidence === 'unverified' && severity !== 'info') {
       add('DATA-SEVERITY-POLICY', ['severity'], 'confidence unverified allows severity info only');
     }
+  }
+
+  // Item 8 (Phase 2 Step 2.4): a checklist-only rule (check engine.checklist) is never evaluated, so it
+  // cannot fail a run: severity info only.
+  if (rule.check === CHECKLIST_PRODUCER && severity && severity !== 'info') {
+    add('DATA-SEVERITY-POLICY', ['severity'], `A checklist-only rule (check ${CHECKLIST_PRODUCER}) must have severity info (got ${severity})`);
   }
 
   // Item 3: primary needs a P source (any domain).

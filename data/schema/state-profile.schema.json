@@ -410,6 +410,25 @@
             "default": false,
             "type": "boolean"
           },
+          "deferred": {
+            "type": "object",
+            "properties": {
+              "phase": {
+                "type": "integer",
+                "minimum": 3,
+                "maximum": 7
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 10
+              }
+            },
+            "required": [
+              "phase",
+              "reason"
+            ],
+            "additionalProperties": false
+          },
           "fix": {
             "type": "string",
             "minLength": 1
