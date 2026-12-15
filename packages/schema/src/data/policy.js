@@ -109,6 +109,11 @@ export function checkRulePolicy(rule, meta, { now } = {}) {
     add('DATA-SEVERITY-POLICY', ['sources'], 'confidence primary needs at least one P (primary) source');
   }
 
+  // Item 6 (J1-26): category compliance only in the compliance domain, where items 1 and 2 police it.
+  if (rule.category === 'compliance' && meta && typeof meta === 'object' && meta.domain !== 'compliance') {
+    add('DATA-SEVERITY-POLICY', ['category'], `A rule with category compliance must be in a compliance-domain file (this file's domain is ${meta.domain ?? 'missing'}); move it to a compliance file`);
+  }
+
   // Item 5: last_verified not in the future.
   if (lastVerified && lastVerified > latestVerifiedIso(now)) {
     add('DATA-SEVERITY-POLICY', ['last_verified'], `last_verified ${lastVerified} is in the future`);

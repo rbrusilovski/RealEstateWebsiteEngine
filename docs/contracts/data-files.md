@@ -64,6 +64,9 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 4. Engine and quality rules may use confidence `engine` and may block.
 5. `last_verified` is not in the future: it may be at most one day after the UTC calendar date of
    "now" (data stamped with a local date east of UTC still passes).
+6. A rule with `category: compliance` must be in a file of `domain: compliance` (`DATA-SEVERITY-POLICY`
+   otherwise), so a misfiled legal rule can never escape items 1 and 2. The reverse is allowed: a
+   compliance-domain rule with another category is still policed by its domain.
 
 All date comparisons use UTC calendar days: "today" is the UTC date of "now" (`RE_ENGINE_NOW` or the
 clock), and ages (`data stale`, `RELEASE-DATA-STALE`) count whole UTC days.

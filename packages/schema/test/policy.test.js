@@ -95,3 +95,13 @@ test('J1-11: last_verified may be one day after the UTC date of now, not two', (
   assert.deepEqual(checkMetaPolicy({ ...engMeta, last_verified: '2026-12-15' }, { now }), []);
   assert.deepEqual(checkMetaPolicy({ ...engMeta, last_verified: '2026-12-16' }, { now }).map((i) => i.rule), ['DATA-SEVERITY-POLICY']);
 });
+
+test('J1-26 item 6: category compliance outside the compliance domain is DATA-SEVERITY-POLICY; the reverse is allowed', () => {
+  const qualityMeta = { ...compMeta, domain: 'quality' };
+  const issues = checkRulePolicy(comp({ category: 'compliance' }), qualityMeta, { now: '2026-12-15' });
+  assert.deepEqual(issues.map((i) => [i.rule, i.path.join('.')]), [['DATA-SEVERITY-POLICY', 'category']]);
+  assert.match(issues[0].message, /domain is quality/);
+  assert.deepEqual(ids(comp({ category: 'compliance' }), { ...engMeta }), ['DATA-SEVERITY-POLICY']);
+  assert.deepEqual(ids(comp({ category: 'compliance' })), []);
+  assert.deepEqual(ids(comp({ category: 'seo' })), []);
+});

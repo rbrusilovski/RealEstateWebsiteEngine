@@ -32,6 +32,7 @@ const BAD = {
   'bad-duplicate-id.yaml': ['DATA-DUPLICATE-ID'],
   'bad-yaml-syntax.yaml': ['DATA-YAML-PARSE'],
   'bad-unknown-kind.yaml': ['DATA-SCHEMA'],
+  'bad-compliance-category-outside-domain.yaml': ['DATA-SEVERITY-POLICY'], // J1-26
 };
 
 for (const [file, expected] of Object.entries(BAD)) {
