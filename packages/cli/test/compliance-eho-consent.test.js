@@ -61,8 +61,9 @@ const form = (inner) => `<form data-re-contact="form" action="/thanks/" method="
 // ---- data ---------------------------------------------------------------------------------------------
 
 test('federal.yaml (version 2) gains EHO-STATEMENT (warn) and three checklist-only rules; consent.yaml holds the CONSENT-* rules', () => {
-  // Step 5.1 adds IDX-NO-COMPENSATION and bumps the file to version 3; Step 5.3 adds ALTERED-IMAGE (version 4).
-  assert.equal(FED.meta.version, 4);
+  // Step 5.1 adds IDX-NO-COMPENSATION and bumps the file to version 3; Step 5.3 adds ALTERED-IMAGE (version 4);
+  // Step 6.4 adds knowledge paths (version 5).
+  assert.equal(FED.meta.version, 5);
   const e = rule(FED, EHO_RULE);
   assert.deepEqual([e.check, e.severity, e.confidence, e.non_suppressible], [EHO_PLUGIN_ID, 'warn', 'primary', true], 'recommended, not mandated (Part 109 removed in 1996)');
   assert.equal(e.sources[0].url, 'https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm');
@@ -76,7 +77,7 @@ test('federal.yaml (version 2) gains EHO-STATEMENT (warn) and three checklist-on
     const r = rule(FED, id);
     assert.deepEqual([r.check, r.severity, r.confidence, r.sources[0].url, r.sources[0].evidence_label], ['engine.checklist', 'info', confidence, url, 'P'], id);
   }
-  assert.deepEqual([CONSENT.meta.id, CONSENT.meta.kind, CONSENT.meta.version], ['consent', 'rules', 1]);
+  assert.deepEqual([CONSENT.meta.id, CONSENT.meta.kind, CONSENT.meta.version], ['consent', 'rules', 2]); // version 2 since Step 6.4 (knowledge paths)
   for (const id of CONSENT_RULES) {
     const r = rule(CONSENT, id);
     assert.deepEqual([r.check, r.severity, r.confidence, r.non_suppressible], [CONSENT_PLUGIN_ID, 'blocker', 'primary', true], id);

@@ -391,6 +391,11 @@ Every `knowledge/**/*.md` except `README.md`: Markdown with YAML frontmatter `ti
 rules), `fixture?`. A file without frontmatter is `KNOWLEDGE-FRONTMATTER`; missing fields map to the
 `DATA-*-MISSING` ids above (`last_checked` maps to `DATA-LAST-VERIFIED-MISSING`).
 
+`knowledge/compliance/` (Phase 2 Step 6.4) holds ten notes that explain the compliance rules: every
+compliance rule names its note(s) in `knowledge`, and each note lists those rules in `rule_ids`
+(`test/repo/knowledge-compliance.test.js` checks both directions, the broker-review line and that no note
+presents the fair-housing term list as approved or exhaustive).
+
 ## Staleness
 
 `re-engine data stale [--days N]` (default 90) reports `DATA-STALE` (warn) for each file, rule (own

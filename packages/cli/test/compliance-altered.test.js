@@ -82,7 +82,8 @@ test('data: CA-ALTERED-IMAGE blocks in CA (AB 723 [P]); the effective date is ch
   assert.deepEqual([gen.check, gen.severity, gen.confidence, gen.applies_to.exclude_states], [ALTERED_IMAGES_PLUGIN_ID, 'warn', 'primary', ['CA']]);
   assert.deepEqual(gen.params, ca.params, 'the same label and link everywhere (niche §4.8)');
   assert.deepEqual(ca.params.label_phrases, ['virtually staged', 'digitally altered']);
-  assert.deepEqual([CA.meta.version, FED.meta.version], [4, 4]);
+  // Step 6.4 adds knowledge paths to every rule (state-ca 5, federal 5).
+  assert.deepEqual([CA.meta.version, FED.meta.version], [5, 5]);
 });
 
 // ---- fixtures and both states -------------------------------------------------------------------------

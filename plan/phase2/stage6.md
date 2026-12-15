@@ -165,13 +165,22 @@ validate).
   - Expected: data validate exits 0 (frontmatter and `rule_ids` valid); every assertion holds.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `re-engine data stale` reports no knowledge file older than 90 days at the pinned clock
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] `re-engine data stale` reports no knowledge file older than 90 days at the pinned clock
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node packages/cli/bin/re-engine.js data validate && node --test --import ./test/setup/no-network.js test/repo/knowledge-compliance.test.js`: exit 0 (data validate `Result: PASS (exit 0)` over `data/` and `knowledge/`; `# tests 7 # pass 7 # fail 0`).
+    The test asserts: exactly the ten notes exist, each with `title`, `summary`, `sources` (https url, P/S label, `retrieved: 2026-12-15`), `last_checked: 2026-12-15`, `confidence`, `verify_note` and non-empty `rule_ids`; all 82 compliance rule ids are in some note's `rule_ids`, every rule's `knowledge` paths list it back and every note's ids name the note in their `knowledge` (both directions; `IDX-NO-COMPENSATION` has two notes); every note carries `BROKER_REVIEW_LINE` and names each of its rule ids in the body; no sentence calls a list, terms or words approved/exhaustive/complete/authoritative without a negation, and `fair-housing.md` says the list "is not exhaustive and is not an approved list"; `ad-targeting.md` covers ZIP-code exclusions, lookalike audiences, the housing special ad category, the 2025-09-17 withdrawal and "the Act remains enforceable" (N30); `privacy.md` covers CalOPPA, both CCPA thresholds, `NAR-12-11` and Phase 6; `data stale` at `RE_ENGINE_NOW=2026-12-15T12:00:00Z` reports no `knowledge/` item (at 2027-06-01 it reports all ten). Mutation check (reverted): moving `REGZ-TRIGGER` out of `overview.md`'s `rule_ids` failed two tests.
+  - `RE_ENGINE_NOW=2026-12-15T12:00:00Z node packages/cli/bin/re-engine.js data stale`: `Result: PASS (exit 0)`, no finding.
+  - Gate: `npm test` exit 0 (`# tests 752 # pass 751 # fail 0 # skipped 1`); `npm run schemas:check` exit 0 (`JSON Schemas up to date (19 files)`); `node packages/cli/bin/re-engine.js data validate` exit 0; `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`. No `packages/*/src`, `.claude-plugin/`, `.mcp.json` or `packages/mcp` change (coverage and plugin validate not required). No dependency added.
+  - Files: new `knowledge/compliance/{overview, fair-housing, state-disclosures, realtor-marks, tcpa-sms-consent, privacy, nar-settlement, altered-images, mls-idx-display, ad-targeting}.md`; every rule in the 12 rule-holding compliance files gains `knowledge:` (versions bumped: consent 2, fair-housing-terms 2, federal 5, strict-default 2, nar-code 5, realtor-marks 2, reg-z-triggers 2, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-wa 4; `example-nnrmls` and `state-unsupported` hold no rules, unchanged); new `test/repo/knowledge-compliance.test.js`; `knowledge/README.md` (compliance section).
+  - Files outside the deliverables (Conventions: temp engine roots, docs in sync, version records): `test/helpers/engine-root.js` and `packages/cli/test/data-validate.test.js` `tempEngine()` copy `knowledge/compliance/` too (the rules' `knowledge` paths must resolve in a temp root, else `DATA-UNKNOWN-REF`); `docs/contracts/data-files.md` (Knowledge files: the compliance notes and the two-way link), `docs/architecture.md` (§1.1 `knowledge/` line; §1.3 "(later) the knowledge text" -> `knowledge/compliance/`), `README.md` (layout row "none yet" -> `compliance/`), `CHANGELOG.md` (Step 6.4 entry with the versions).
+  - Tests updated only for the version bumps: `compliance-altered.test.js` (state-ca, federal 4 -> 5), `compliance-eho-consent.test.js` (federal 4 -> 5, consent 1 -> 2), `compliance-free-regz.test.js` (nar-code 4 -> 5, reg-z-triggers 1 -> 2), `compliance-idx.test.js` (federal 4 -> 5), `compliance-listings.test.js` (nar-code 4 -> 5); goldens `golden/broker-checklist-harbor-tx.md` and `broker-checklist-cove-team-ca.md` (Data versions line only). No `expect.yaml` changed.
 - **Notes:**
+  - Mapping: one note per topic; `REGZ-TRIGGER` (Reg Z, niche §4.9) has no topic file among the ten, so `overview.md` explains it beside how the layer works; the five `<ST>-PROTECTED-CLASSES` rules sit in `fair-housing.md`, `TX-LISTING-STATUS-STALE` in `mls-idx-display.md`, `NAR-12-11` in `privacy.md`. Knowledge sources are URL sources only (no niche `ref`); each `verify_note` names the niche sections to re-read.
+  - First full `npm test` failed 9 tests: two J2-5 tests (their own temp root lacked `knowledge/compliance/`, so the new `knowledge` paths were `DATA-UNKNOWN-REF`) and seven version or golden assertions; fixed as listed above.
 
 ## Step 6.5: MCP lookup tools
 - **Goal:** the MCP server answers four read-only lookups over the same functions the checks use:

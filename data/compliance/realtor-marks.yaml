@@ -7,7 +7,7 @@ meta:
   title: REALTOR® membership marks
   kind: rules
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -37,6 +37,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"uppercase with ® where possible (never all lowercase in text)\"; \"domains/emails may use lowercase and drop the ®, with the mark only next to the name, @, or extension\". A text linter flags (confirm, plan A5). Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Write the term as REALTOR® (or REALTORS®) in capital letters with the ® symbol; lower case is fine only inside a domain name or e-mail address."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-ADJACENT
     title: REALTOR® next to a member's or the brokerage's name
     description: "The term REALTOR® sits next to the member's or the brokerage's name, set off with punctuation (\"Sarah Rodriguez, REALTOR®\"), and is not used as an occupational term (NAR Membership Marks Manual)."
@@ -57,6 +59,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"must sit next to the member's or brokerage's name with punctuation ('Sarah Rodriguez, REALTOR®'); not an occupational term (use the 'member test')\"; engine requirement: \"MUST use 'real estate agent/professional' for occupational wording\". The separators are the engine's reading of \"with punctuation\". Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Put the term right after the member's or the brokerage's name with a comma, as in \"Maren Okafor, REALTOR®\"; for the occupation in general, write \"real estate agent\" or \"real estate professional\"."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-DESCRIPTOR
     title: No descriptive words with REALTOR®
     description: "No descriptive words go with the term REALTOR® (\"Top Chicago REALTOR®\", \"my REALTOR®\") (NAR Membership Marks Manual)."
@@ -79,6 +83,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"no descriptive words ('Top Chicago REALTOR®,' 'my REALTOR®')\"; engine requirement: \"MUST include a REALTOR®-term linter: uppercase + ®, adjacent to a name, no descriptors\". Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Drop the words before the term and describe the person instead: \"Maren Okafor, REALTOR®, has sold homes in Port Alder since 2014\"."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-FOOTNOTE
     title: REALTOR® definition footnote
     description: "A page that uses the term REALTOR® carries its definition (\"member of the National Association of REALTORS®\") at the bottom of the page (NAR Membership Marks Manual)."
@@ -99,6 +105,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"the definition ('member of the National Association of REALTORS®') at the bottom of the page where the term is first used\"; engine requirement: \"auto-insert the definition footnote on the first page of use\". Every page of a website can be the first one a visitor reads, so the check asks for the footnote on each page that uses the term, after its first use. Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Add the definition at the bottom of every page that uses the term, for example \"REALTOR® is a registered collective membership mark that identifies a real estate professional who is a member of the National Association of REALTORS®\", marked with data-re-realtor-footnote."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-BLOCK-R
     title: Block R logo only from the official file
     description: "The Block R logo is used only from the official file, unaltered: the client uploads the official file and the site shows exactly that file (NAR Membership Marks Manual)."
@@ -121,6 +129,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"the Block R logo only from official files, unaltered, same color block and identifier\"; engine requirement: \"MUST NOT allow the Block R logo unless the client uploads the official file\". Size and isolation are REALTOR-BLOCK-R-SIZE. Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Upload the official Block R file from NAR to media/realtor-marks/ in the client folder and show that file unchanged (no recolouring, cropping or re-encoding), or remove the logo."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-BLOCK-R-SIZE
     title: Block R logo size and isolation space
     description: "The Block R logo is at least 20 px and keeps clear isolation space of half the block's width on every side (NAR Membership Marks Manual)."
@@ -145,6 +155,8 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: Block R \"isolation space half the block width, minimum 20 px\"; engine requirement: \"MUST enforce min size and isolation\". Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Show the Block R logo at least 20 px tall with clear space of half the block's width around it (the template's logo slot does this)."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
   - id: REALTOR-NON-MEMBER
     title: REALTOR® marks only for members
     description: "Only members in good standing use the term REALTOR® or the Block R logo; a client who is not a member uses \"real estate agent\" or \"real estate professional\" (NAR Membership Marks Manual)."
@@ -163,3 +175,5 @@ rules:
     verify_note: "Niche report §4.3, REALTOR® marks: \"Use only while a member in good standing\"; engine requirement: \"MUST prevent non-REALTOR® clients from using the term/logo (is_realtor_member flag)\". A use that ends an association's name (\"National Association of REALTORS®\") is the association's name, not a use of the mark. Re-read the Membership Marks Manual."
     non_suppressible: true
     fix: "Replace the term with \"real estate agent\" or \"real estate professional\" and remove the Block R logo; if the client is a member, set is_realtor_member: true in site.yaml."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md

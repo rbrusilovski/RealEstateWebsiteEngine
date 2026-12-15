@@ -11,7 +11,7 @@ meta:
   title: Regulation Z mortgage advertising trigger terms
   kind: rules
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -120,3 +120,5 @@ rules:
     verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
     non_suppressible: true
     fix: "Next to the payment or rate example, in the same block, state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
+    knowledge:
+      - knowledge/compliance/overview.md

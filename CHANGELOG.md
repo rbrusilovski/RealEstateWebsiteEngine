@@ -131,6 +131,14 @@
   file and date; evidence `oldest_kind`, `oldest_id`). `RELEASE-DATA-STALE` description and fix reworded;
   core-rules version 8. New repo test `test/repo/release-clock.test.js`: every test file and acceptance
   script that passes `--release` pins `RE_ENGINE_NOW` (or uses `runCli`).
+- Compliance knowledge (Step 6.4): ten notes under `knowledge/compliance/` (`overview`, `fair-housing`,
+  `state-disclosures`, `realtor-marks`, `tcpa-sms-consent`, `privacy`, `nar-settlement`, `altered-images`,
+  `mls-idx-display`, `ad-targeting`) explain every compliance rule in prose with its sources, each with
+  frontmatter (`sources`, `last_checked`, `confidence`, `verify_note`, `rule_ids`) and the broker-review line.
+  Every compliance rule now names its note in `knowledge`; data versions bumped: `consent` 2,
+  `fair-housing-terms` 2, `federal` 5, `strict-default` 2, `nar-code` 5, `realtor-marks` 2, `reg-z-triggers` 2,
+  `state-ca` 5, `state-fl` 4, `state-ny` 5, `state-tx` 6, `state-wa` 4. New repo test
+  `test/repo/knowledge-compliance.test.js`; temporary test engine roots also copy `knowledge/compliance/`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

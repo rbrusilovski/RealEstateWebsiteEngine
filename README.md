@@ -57,7 +57,7 @@ unacknowledged confirms), 2 usage or runtime error. Details: `docs/contracts/cli
 | `packages/cli/` | `@website-engine/cli`: the `re-engine` CLI |
 | `packages/mcp/` | `@website-engine/mcp`: the engine's MCP server (stdio; ADR-0005) |
 | `data/` | rule data (`engine/core-rules.yaml`) and generated data JSON Schemas |
-| `knowledge/` | knowledge files (none yet) |
+| `knowledge/` | knowledge files (`compliance/`: one note per compliance topic) |
 | `docs/` | architecture, contracts, ADRs, research |
 | `scripts/` | JSON Schema export, acceptance script |
 | `test/` | repo tests, fixtures, helpers, no-network setup |

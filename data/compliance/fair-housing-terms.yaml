@@ -16,7 +16,7 @@ meta:
   title: Fair-housing advertising term list (not exhaustive)
   kind: term-list
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -387,6 +387,8 @@ rules:
     verify_note: "Niche report §4.1: the Act forbids any ad indicating a preference based on \"familial status\"; engine requirements: flag \"families/children/adults-only\". Re-read the HUD advertising page and the NAR deck."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-OCCUPANTS
     title: "Fair housing: Preferred occupants"
     description: "Copy must describe the property, not the ideal buyer or tenant (\"ideal for empty nesters\", \"perfect for students\") (NAR fair-housing advertising guidance)."
@@ -415,6 +417,8 @@ rules:
     verify_note: "Niche report §4.1: NAR rules of thumb, \"don't describe the ideal buyer (ideal for empty nesters, perfect for students)\"; engine requirements: flag students, singles, couples, empty nesters, retirees. Re-read the NAR deck and the NAR advertising page."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-RELIGION
     title: "Fair housing: Religion and religious landmarks"
     description: "Copy must not indicate a religious preference or use religious landmarks as selling points (Fair Housing Act; NAR guidance)."
@@ -443,6 +447,8 @@ rules:
     verify_note: "Niche report §4.1: religion is a Fair Housing Act class; NAR advises \"avoid racial, ethnic or religious landmarks\". Re-read the HUD advertising page and the NAR pages."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-RACE-NATIONAL-ORIGIN
     title: "Fair housing: Race, color, national origin and ethnic landmarks"
     description: "Copy must not indicate a preference based on race, color or national origin, use demographic code words or ethnic landmarks as selling points (Fair Housing Act; NAR guidance)."
@@ -471,6 +477,8 @@ rules:
     verify_note: "Niche report §4.1: race, color and national origin are Fair Housing Act classes; NAR advises avoiding code words for neighborhood demographics and ethnic landmarks; language fluency is fine to promote. Re-read the HUD advertising page and the NAR pages."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-DISABILITY
     title: "Fair housing: Disability"
     description: "Copy must not exclude or describe people by disability (\"no wheelchairs\", \"able-bodied\") (Fair Housing Act, HUD advertising page)."
@@ -495,6 +503,8 @@ rules:
     verify_note: "Niche report §4.1: disability is a Fair Housing Act class; engine requirements: flag disability terms like \"no wheelchairs\", \"able-bodied\". Re-read the HUD advertising page."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-SEX-ORIENTATION-GENDER
     title: "Fair housing: Sex, sexual orientation and gender identity"
     description: "Copy must not limit or describe occupants by sex, sexual orientation or gender identity (Fair Housing Act for sex; NAR Code Article 10 and state law for sexual orientation and gender identity)."
@@ -519,6 +529,8 @@ rules:
     verify_note: "Niche report §4.1: sex is a Fair Housing Act class; NAR Code Article 10 (June 2025) covers sexual orientation and gender identity; HUD withdrew its 2021 EO 13988 memo, but many states and NAR still protect those classes, so the engine keeps them. Re-read the HUD page and NAR Article 10."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-EXCLUSIVITY
     title: "Fair housing: Exclusivity words applied to neighborhoods"
     description: "Copy must not call a neighborhood \"exclusive\", \"private\" or \"restricted\" in a way that signals some people are unwelcome (NAR fair-housing advertising guidance)."
@@ -543,6 +555,8 @@ rules:
     verify_note: "Niche report §4.1: NAR cites \"exclusive neighborhood\" as a phrase whose meaning shifts; engine requirements: flag \"exclusive\"/\"private\"/\"restricted\" applied to neighborhoods. Re-read the NAR deck."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-SAFETY-CODE-WORDS
     title: "Fair housing: Safety code words"
     description: "Copy must not use neighborhood code words such as \"safe\", \"crime-free\", \"good area\" or \"up-and-coming\" (NAR fair-housing advertising guidance)."
@@ -571,6 +585,8 @@ rules:
     verify_note: "Niche report §4.1: NAR advises avoiding code words for neighborhood demographics; engine requirements list \"safe\"/\"crime-free\"/\"good area\"/\"up-and-coming\". Re-read the NAR pages."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-SOURCE-OF-INCOME
     title: "Fair housing: Source-of-income exclusions"
     description: "Copy must not exclude people by source of income (\"No Section 8\"), which can violate state and local source-of-income protections (Florida Realtors; secondary source)."
@@ -591,6 +607,8 @@ rules:
     verify_note: "Niche report §4.1: Florida Realtors adds that phrases like \"No Section 8\" can violate local source-of-income protections [S]; local coverage varies and is unverified (§4.1 open questions). Re-read the Florida Realtors article and ask the broker about local rules."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
   - id: FH-DEMOGRAPHICS-RATINGS
     title: "Fair housing: Demographic composition and school or neighborhood ratings"
     description: "Copy must not describe a neighborhood's demographic composition or rate schools or neighborhoods as good, bad or best (NAR Standard of Practice 10-1; HUD advertising page)."
@@ -619,3 +637,5 @@ rules:
     verify_note: "Niche report §4.1: SoP 10-1 (no volunteering the racial, religious or ethnic composition of a neighborhood) and the engine requirement \"MUST NOT generate demographic composition content ... and MUST NOT rate schools or neighborhoods\" (N27). Re-read SoP 10-1 and the NAR deck."
     non_suppressible: true
     fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md

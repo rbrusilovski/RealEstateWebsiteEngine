@@ -23,7 +23,8 @@ website-engine/
                                   mls/_strict-default.yaml (strict default MLS profile and the IDX
                                   display rules) and mls/example-nnrmls.yaml (example profile)
     quality/                      (Phase 3) quality rule data
-  knowledge/                      README only; knowledge files arrive in Phase 2
+  knowledge/                      README and compliance/ (ten notes explaining every compliance rule,
+                                  linked both ways by rule_ids and the rules' knowledge paths)
   packages/
     schema/                       @website-engine/schema: Zod factories for content, intake, brief,
                                   suppressions and data files; json/ holds exported JSON Schemas
@@ -84,7 +85,7 @@ re-engine commands ─┐
 MCP tools ──────────┘   (agent ─ .mcp.json ─> packages/mcp server, stdio JSON-RPC ─> tools/call)
 ```
 
-- One rule id appears in the rule data, the finding and (later) the knowledge text.
+- One rule id appears in the rule data, the finding and the knowledge text (`knowledge/compliance/`).
 - The CLI's own rules live in `data/engine/core-rules.yaml`; plugins may only report rules whose
   `check` names them.
 - The MCP server (`packages/mcp`, declared in `.mcp.json`) holds no rules: each tool maps its arguments,

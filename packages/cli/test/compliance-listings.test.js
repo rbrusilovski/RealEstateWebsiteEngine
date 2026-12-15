@@ -75,7 +75,7 @@ test('the rules: NAR-12-7, LISTING-SOLD-ROLE and LISTING-STATUS-LABEL block (pri
   }
   const photos = rule('LISTING-MLS-PHOTO-RIGHTS');
   assert.deepEqual([photos.severity, photos.confidence, photos.check], ['info', 'unverified', LISTINGS_PLUGIN_ID]);
-  assert.equal(NAR.meta.version, 4, 'Step 5.2 made it 3; Step 5.4 adds LISTING-STATUS-STALE and STAT-STALE');
+  assert.equal(NAR.meta.version, 5, 'Step 5.2 made it 3; Step 5.4 adds LISTING-STATUS-STALE and STAT-STALE; Step 6.4 knowledge paths');
 });
 
 test("tx-good: harbor's closed listing renders with its role and status, and the check passes", async () => {

@@ -6,8 +6,9 @@ import { REPO_ROOT } from './paths.js';
 
 const BASE_FILES = ['.claude-plugin/plugin.json', 'data/engine/core-rules.yaml', 'docs/research/niche.md', 'docs/research/design.md', 'docs/research/roadmap.md'];
 // Phase 2 Step 3.2: the registered compliance plugins declare rules that live here; `validatePlugin`
-// refuses a plugin whose rule is missing, so every temporary root carries the whole tree.
-const BASE_DIRS = ['data/compliance'];
+// refuses a plugin whose rule is missing, so every temporary root carries the whole tree. Step 6.4: the
+// compliance rules' `knowledge` paths must resolve inside the engine, so the notes they name come along.
+const BASE_DIRS = ['data/compliance', 'knowledge/compliance'];
 
 /**
  * YAML text of a data file holding fake rules (domain quality, provenance inherited from meta).
@@ -30,7 +31,7 @@ export function fakeRulesYaml(rules, { id = 'fake-rules' } = {}) {
 
 /**
  * Create a temp engine root (copy of the repo's plugin manifest, core rules, research files and the whole
- * `data/compliance/` tree). `extraData` maps names under `data/` to YAML text, written after the copy;
+ * `data/compliance/` and `knowledge/compliance/` trees). `extraData` maps names under `data/` to YAML text, written after the copy;
  * nested names (`compliance/x.yaml`, `mls/test-mls.yaml`) get their directories created (Phase 2 Step 2.2).
  */
 export function makeEngineRoot(extraData = {}) {

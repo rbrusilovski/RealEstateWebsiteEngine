@@ -12,7 +12,7 @@ meta:
   title: SMS and call consent on lead forms
   kind: rules
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -53,6 +53,8 @@ rules:
     verify_note: "Niche report §4.5: 10DLC \"campaigns are rejected if the SMS opt-in box is pre-checked\" (Twilio error 30925); prior express written consent includes a disclosure that the person is \"not required to sign as a condition of purchase\" (47 CFR §64.1200(f)(9)); engine requirements: \"an optional, unchecked SMS/call consent checkbox\", \"MUST NOT submit the consent checkbox pre-checked or make it required\". The static check reads the markup (the checked and required attributes); scripts are not run. Re-read Twilio error 30925 and §64.1200(f)(9)."
     non_suppressible: true
     fix: "Remove the checked and required attributes from the SMS consent checkbox, so it starts unchecked and the form can be sent without it."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
   - id: CONSENT-SMS-SEPARATE
     title: SMS consent is its own texts-only checkbox, separate from terms acceptance
     description: "A lead form that collects a phone number has its own texts-only consent checkbox; agreeing to the terms of use or the privacy policy does not count as SMS consent, so the SMS box is never combined with terms or privacy acceptance and a terms box never asks for texts."
@@ -94,6 +96,8 @@ rules:
     verify_note: "Niche report §4.5: \"agreeing to Terms/Privacy does not count as SMS consent; a separate texts-only checkbox next to wording about what the texts are is recommended\" (Twilio error 30925); engine requirement: \"MUST render on every lead form that collects a phone number: an optional, unchecked SMS/call consent checkbox, separate from any terms/privacy acceptance\". A phone form with no SMS box is reported too (the engine requirement, fail closed). The phrase lists are the engine's reading of a terms-acceptance label. Re-read Twilio error 30925."
     non_suppressible: true
     fix: "Give the form its own unchecked checkbox that asks only for consent to texts (mark it data-re-consent=\"sms\"), and keep any terms or privacy acceptance in a separate control (data-re-consent=\"terms\") that does not mention texts."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
   - id: CONSENT-SMS-DISCLOSURE
     title: The SMS consent box has its disclosure
     description: "Next to the SMS consent checkbox, a disclosure names the business that will text, says consent is not a condition of purchase, and links to the privacy policy and the SMS terms."
@@ -136,6 +140,8 @@ rules:
     verify_note: "Niche report §4.5: prior express written consent clearly authorizes the seller, with a clear and conspicuous disclosure that the person is not required to sign as a condition of purchase (47 CFR §64.1200(f)(9)); naming the specific business remains best practice; Twilio's 10DLC registration has Privacy Policy URL and Terms URL fields (since 2026-02-18); engine requirement: a \"configurable disclosure naming the business, purpose, that consent is not a condition of purchase, frequency, rates, STOP/HELP, and links to privacy policy and SMS terms\". This rule checks the business name, the condition-of-purchase sentence and the two links; frequency, rates and STOP/HELP are CONSENT-10DLC-WORDING (unverified). Re-read §64.1200(f)(9) and the Twilio changelog."
     non_suppressible: true
     fix: "Next to the SMS box, say which business will text (the brokerage, team or agent name), that consent is not a condition of purchase, and link the Privacy Policy and SMS Terms pages; mark the text data-re-consent-disclosure."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
   - id: CONSENT-10DLC-WORDING
     title: 10DLC consent wording (frequency, rates, STOP and HELP)
     description: "The SMS consent disclosure and SMS terms commonly state the message frequency, \"Msg & data rates may apply\", how to opt out (STOP) and get help (HELP), and that mobile numbers are not shared with third parties for marketing; the exact wording carriers require was not confirmed on a primary carrier document, so the broker of record confirms it (unverified)."
@@ -152,3 +158,5 @@ rules:
     verify_note: "Niche report §4.5: \"Commonly required wording (message frequency, 'Msg & data rates may apply,' STOP/HELP, no sharing of mobile numbers with third parties for marketing) is widely cited by vendors but was not confirmed on a primary carrier document here [UNVERIFIED exact wording]\"; §10 open question 8. Kept unverified and checklist-only (plan A3, A4). Ask the texting provider for its campaign requirements."
     non_suppressible: true
     fix: "Check the SMS disclosure and SMS terms against your texting provider's 10DLC campaign requirements (frequency, rates, STOP and HELP, no sharing of numbers for marketing) and confirm with your broker of record."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md

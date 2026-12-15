@@ -5,7 +5,7 @@ meta:
   title: Florida state compliance profile
   kind: state-profile
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -45,6 +45,8 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: \"Team names may use 'team' or 'group' ... and may not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty, or similar\" (also §9, Team-name rules row, Florida column). Re-read 61J2-10.026; the rule's list ends in \"or similar\", so the broker confirms names the list does not cover."
     non_suppressible: true
     fix: "Rename the team without any of the listed business-entity or brokerage terms, using \"team\" or \"group\" (for example \"Delgado Team\"); confirm the name with your broker of record."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
   - id: FL-IDENTITY
     title: Florida brokerage name next to each contact point
     description: "On internet advertising the licensed name of the Florida brokerage firm is adjacent to or immediately above or below each point of contact information (Fla. Admin. Code 61J2-10.025(1), (3)(a))."
@@ -68,6 +70,8 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked as the same block (docs/contracts/compliance-markup.md); computed distance is Phase 3's. Re-read 61J2-10.025."
     non_suppressible: true
     fix: "Put the brokerage's licensed name in the same block as every phone number, e-mail link and contact form (directly above, below or beside it)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
   - id: FL-TEAM-NAME-SIZE
     title: Florida team name not larger than the brokerage name
     description: "A Florida team name is not in larger print than the brokerage name (Fla. Admin. Code 61J2-10.026)."
@@ -92,6 +96,8 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: team names \"must not be in larger print than the brokerage name\" (also §9, Team-name rules row, Florida column, and §4.2 engine requirements: \"FL team name ≤ brokerage name\"). Re-read 61J2-10.026."
     non_suppressible: true
     fix: "Render the team name no larger than the brokerage name wherever both appear (the template's compliance type tokens do this)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
   - id: FL-PROTECTED-CLASSES
     title: Florida protected classes beyond the federal list
     description: "Florida and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no Florida list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
@@ -114,3 +120,5 @@ rules:
     verify_note: "Niche report §9, Fair housing row, Florida column: \"+ FL; local source-of-income rules [S]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
     non_suppressible: true
     fix: "Ask your broker of record which classes Florida and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
+    knowledge:
+      - knowledge/compliance/fair-housing.md

@@ -21,6 +21,8 @@ function tempEngine() {
   }
   // Step 3.2: registered compliance plugins declare rules that live in data/compliance/ (as makeEngineRoot).
   fs.cpSync(path.join(REPO_ROOT, 'data', 'compliance'), path.join(dir, 'data', 'compliance'), { recursive: true });
+  // Step 6.4: the compliance rules' `knowledge` paths must resolve inside the engine root.
+  fs.cpSync(path.join(REPO_ROOT, 'knowledge', 'compliance'), path.join(dir, 'knowledge', 'compliance'), { recursive: true });
   return dir;
 }
 

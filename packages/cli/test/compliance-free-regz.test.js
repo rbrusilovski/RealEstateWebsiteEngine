@@ -54,13 +54,13 @@ const byPhrase = (findings) => findings.map((f) => [f.evidence.phrase, f.evidenc
 // ---- data ---------------------------------------------------------------------------------------------
 
 test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and REGZ-TRIGGER (reg-z-triggers.yaml) carry their producer, severity and primary source', () => {
-  assert.equal(NAR.meta.version, 4, 'Step 4.3 made it 2; Step 5.2 adds 12-7 and the listing rules; Step 5.4 the staleness rules');
+  assert.equal(NAR.meta.version, 5, 'Step 4.3 made it 2; Step 5.2 adds 12-7 and the listing rules; Step 5.4 the staleness rules; Step 6.4 knowledge paths');
   assert.deepEqual([FREE.check, FREE.severity, FREE.confidence, FREE.non_suppressible], [FREE_CLAIMS_PLUGIN_ID, 'confirm', 'primary', true], 'a copy linter flags (plan A5)');
   assert.equal(FREE.sources[0].url, 'https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12');
   assert.equal(FREE.sources[0].evidence_label, 'P');
   for (const p of ['free', 'no cost to you', 'seller pays']) assert.ok(FREE.params.phrases.includes(p), p);
   for (const g of ['toll-free', 'feel free', 'carefree', 'free of', 'freeway']) assert.ok(FREE.params.guards.includes(g), g);
-  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 1]);
+  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 2]); // version 2 since Step 6.4 (knowledge paths)
   assert.deepEqual([TRIGGER.check, TRIGGER.severity, TRIGGER.confidence, TRIGGER.non_suppressible], [REGZ_PLUGIN_ID, 'blocker', 'primary', true]);
   assert.equal(TRIGGER.sources[0].url, 'https://www.consumerfinance.gov/rules-policy/regulations/1026/24/');
   assert.equal(TRIGGER.sources[0].evidence_label, 'P');
