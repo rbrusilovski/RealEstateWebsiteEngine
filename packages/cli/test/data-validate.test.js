@@ -1,0 +1,222 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/main.js';
+import { loadData, loadCoreRules, loadEngineData, deepFreeze } from '../src/data/load-data.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+
+const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
+const run = (args, env = {}) => main(args, { env: { ...ENV, ...env }, cwd: REPO_ROOT });
+const rulesOf = (r) => [...new Set(JSON.parse(r.stdout).findings.map((f) => f.rule))].sort();
+
+/** Minimal engine root in a temp dir (plugin manifest, core rules, research copies). */
+function tempEngine() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-root-'));
+  for (const rel of ['.claude-plugin/plugin.json', 'data/engine/core-rules.yaml', 'docs/research/niche.md', 'docs/research/design.md', 'docs/research/roadmap.md']) {
+    fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(dir, rel));
+  }
+  return dir;
+}
+
+const BAD = {
+  'bad-missing-sources.yaml': ['DATA-SOURCES-MISSING'],
+  'bad-missing-last-verified.yaml': ['DATA-LAST-VERIFIED-MISSING'],
+  'bad-missing-verify-note.yaml': ['DATA-VERIFY-NOTE-MISSING'],
+  'bad-confidence-value.yaml': ['DATA-CONFIDENCE-INVALID'],
+  'bad-blocker-secondary.yaml': ['DATA-SEVERITY-POLICY'],
+  'bad-unverified-warn.yaml': ['DATA-SEVERITY-POLICY'],
+  'bad-engine-confidence-compliance.yaml': ['DATA-CONFIDENCE-INVALID'],
+  'bad-duplicate-id.yaml': ['DATA-DUPLICATE-ID'],
+  'bad-yaml-syntax.yaml': ['DATA-YAML-PARSE'],
+  'bad-unknown-kind.yaml': ['DATA-SCHEMA'],
+};
+
+for (const [file, expected] of Object.entries(BAD)) {
+  test(`data validate ${file} -> exit 1 with exactly ${expected.join(', ')}`, async () => {
+    const r = await run(['data', 'validate', `test/fixtures/data/${file}`, '--format', 'json']);
+    assert.equal(r.exitCode, 1, r.stderr);
+    assert.deepEqual(rulesOf(r), expected);
+    const rep = JSON.parse(r.stdout);
+    assert.equal(rep.kind, 'data-validate');
+    assert.equal(rep.findings.length, 1, 'one root cause, one finding (C10)');
+    assert.equal(rep.findings[0].location.root, 'engine'); // fixtures live inside the engine root
+    assert.ok(rep.findings[0].location.line >= 1);
+  });
+}
+
+test('good compliance file and the engine core rules validate clean', async () => {
+  for (const p of ['test/fixtures/data/good-compliance-rules.yaml', 'data/engine/core-rules.yaml']) {
+    const r = await run(['data', 'validate', p]);
+    assert.equal(r.exitCode, 0, r.stdout);
+    assert.match(r.stdout, /^# re-engine data validate report/);
+    assert.match(r.stdout, /Result: PASS \(exit 0\)/);
+  }
+});
+
+test('knowledge notes: good passes, each bad note gets its specific rule id', async () => {
+  const cases = {
+    'good-note.md': [],
+    'bad-no-frontmatter.md': ['KNOWLEDGE-FRONTMATTER'],
+    'bad-missing-sources.md': ['DATA-SOURCES-MISSING'],
+    'bad-missing-last-checked.md': ['DATA-LAST-VERIFIED-MISSING'],
+  };
+  for (const [file, expected] of Object.entries(cases)) {
+    const r = await run(['data', 'validate', `test/fixtures/knowledge/${file}`, '--format', 'json']);
+    assert.equal(r.exitCode, expected.length ? 1 : 0, file);
+    assert.deepEqual(rulesOf(r), expected, file);
+  }
+});
+
+test('a directory path loads every file; duplicates across files are reported', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-data-'));
+  try {
+    const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'a.yaml'), good);
+    fs.writeFileSync(path.join(dir, 'b.yaml'), good);
+    fs.writeFileSync(path.join(dir, 'README.md'), '# not a knowledge note\n');
+    const r = await run(['data', 'validate', dir, '--format', 'json']);
+    assert.equal(r.exitCode, 1);
+    const rep = JSON.parse(r.stdout);
+    assert.deepEqual(rulesOf(r), ['DATA-DUPLICATE-ID']);
+    // one meta.id duplicate + three rule id duplicates
+    assert.equal(rep.findings.length, 4);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('missing path -> exit 2 on stderr; bad --format -> exit 2', async () => {
+  const r = await run(['data', 'validate', 'nope/does-not-exist.yaml']);
+  assert.equal(r.exitCode, 2);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /path not found: nope\/does-not-exist\.yaml/);
+  const f = await run(['data', 'validate', 'data', '--format', 'xml']);
+  assert.equal(f.exitCode, 2);
+  assert.match(f.stderr, /--format must be md or json/);
+});
+
+test('--out-dir writes report.md and report.json', async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-out-'));
+  try {
+    const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--out-dir', path.join(out, 'nested')]);
+    assert.equal(r.exitCode, 0);
+    assert.equal(fs.readFileSync(path.join(out, 'nested', 'report.md'), 'utf8'), r.stdout);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 1);
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});
+
+test('refs: a source ref or rule knowledge path that does not exist -> DATA-UNKNOWN-REF; .. refs are schema errors', async () => {
+  const root = tempEngine();
+  try {
+    const core = fs.readFileSync(path.join(root, 'data/engine/core-rules.yaml'), 'utf8');
+    fs.writeFileSync(path.join(root, 'data/engine/core-rules.yaml'), core.replace('ref: docs/research/roadmap.md\n', 'ref: docs/research/missing.md#1\n'));
+    const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--format', 'json'], { RE_ENGINE_ROOT: root });
+    // engine path given relative to cwd (the repo), so load the temp copy by absolute path instead
+    const r2 = await main(['data', 'validate', path.join(root, 'data/engine/core-rules.yaml'), '--format', 'json'], { env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: root });
+    assert.equal(r.exitCode, 0, 'the repo copy is unchanged');
+    assert.equal(r2.exitCode, 1);
+    assert.deepEqual(rulesOf(r2), ['DATA-UNKNOWN-REF']);
+    const f = JSON.parse(r2.stdout).findings[0];
+    assert.equal(f.location.root, 'engine');
+    assert.equal(f.location.file, 'data/engine/core-rules.yaml');
+    assert.equal(f.location.field, 'meta.sources.0.ref');
+
+    const extra = `meta:
+  id: extra
+  title: Extra rules
+  kind: rules
+  domain: quality
+  version: 1
+  last_verified: 2026-12-01
+  confidence: engine
+  sources:
+    - title: Up a level
+      ref: ../outside.md
+      evidence_label: E
+  verify_note: Fixture-like temp data for a test.
+rules:
+  - id: EXTRA-ONE
+    description: A temp rule with a knowledge path that is missing.
+    category: quality
+    check: engine.data
+    severity: info
+    knowledge: [knowledge/missing.md]
+`;
+    fs.writeFileSync(path.join(root, 'data', 'extra.yaml'), extra);
+    const r3 = await main(['data', 'validate', path.join(root, 'data', 'extra.yaml'), '--format', 'json'], { env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: root });
+    assert.deepEqual(rulesOf(r3), ['DATA-SOURCES-MISSING', 'DATA-UNKNOWN-REF']);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('default paths cross-check producers and plugin-declared rules', () => {
+  const root = REPO_ROOT;
+  const meta = loadCoreRules(root);
+  const ds = loadData([path.join(root, 'data')], {
+    engineRoot: root, meta, crossCheck: { plugins: [
+      { id: 'core.html-basics', rules: ['HTML-PARSE', 'HTML-PARSE-ERROR', 'HTML-LANG', 'HTML-ONE-H1'] },
+      { id: 'core.site-gates', rules: ['CONTENT-TODO', 'NOPE-MISSING'] },
+    ] },
+  });
+  assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
+  assert.match(ds.issues[0].message, /core\.site-gates declares rule NOPE-MISSING/);
+  const none = loadData([path.join(root, 'data')], { engineRoot: root, meta, crossCheck: { plugins: [] } });
+  assert.ok(none.issues.some((f) => /check "core\.html-basics" is not a known/.test(f.message)));
+});
+
+test('knowledge rule_ids must exist in the loaded rules', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-k-'));
+  try {
+    const good = fs.readFileSync(fixture('knowledge/good-note.md'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'note.md'), good.replace(/^---\n/, '---\nrule_ids: [HTML-LANG, NOPE-RULE]\n'));
+    const r = await run(['data', 'validate', dir, '--format', 'json']);
+    assert.equal(r.exitCode, 1);
+    assert.deepEqual(rulesOf(r), ['DATA-UNKNOWN-REF']);
+    assert.match(JSON.parse(r.stdout).findings[0].message, /NOPE-RULE/);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('DataSet: byId, byKind, rules registry, deep-frozen files', () => {
+  const ds = loadEngineData(REPO_ROOT);
+  assert.equal(ds.byId('core-rules').meta.kind, 'rules');
+  assert.equal(ds.byKind('rules').length, 1);
+  assert.ok(ds.rules.has('HTML-LANG'));
+  assert.equal(ds.byId('nope'), undefined);
+  assert.throws(() => { ds.files[0].meta.id = 'x'; }, TypeError);
+  assert.throws(() => { ds.files[0].body.rules.push({}); }, TypeError);
+  assert.throws(() => { ds.files.push({}); }, TypeError);
+  const v = deepFreeze({ a: { b: [1] } });
+  assert.ok(Object.isFrozen(v.a.b));
+});
+
+test('a kind rules file with an extra top-level key fails DATA-SCHEMA', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-x-'));
+  try {
+    const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+    fs.writeFileSync(path.join(dir, 'x.yaml'), `${good}terms: []\n`);
+    const r = await run(['data', 'validate', path.join(dir, 'x.yaml'), '--format', 'json']);
+    assert.equal(r.exitCode, 1);
+    assert.deepEqual(rulesOf(r), ['DATA-SCHEMA']);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('invalid engine core rules -> exit 2', async () => {
+  const root = tempEngine();
+  try {
+    fs.writeFileSync(path.join(root, 'data/engine/core-rules.yaml'), 'meta: [\n');
+    const r = await main(['data', 'validate', path.join(root, 'data')], { env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: root });
+    assert.equal(r.exitCode, 2);
+    assert.match(r.stderr, /engine rule data invalid/);
+    fs.rmSync(path.join(root, 'data/engine/core-rules.yaml'));
+    const r2 = await main(['data', 'validate', path.join(root, 'data')], { env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: root });
+    assert.equal(r2.exitCode, 2);
+    assert.match(r2.stderr, /engine core rules not found/);
+    assert.throws(() => loadEngineData(root), /not found/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('future last_verified is a policy violation', async () => {
+  const r = await run(['data', 'validate', 'test/fixtures/data/good-compliance-rules.yaml', '--format', 'json'], { RE_ENGINE_NOW: '2026-11-01' });
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(rulesOf(r), ['DATA-SEVERITY-POLICY']);
+});

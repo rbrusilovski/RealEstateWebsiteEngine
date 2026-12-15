@@ -1,0 +1,506 @@
+# Engine core rules (plan 6.6). Every rule id the Phase 1 engine can emit is defined here.
+# Domain engine: provenance fields not set on a rule are inherited from meta.
+meta:
+  id: core-rules
+  title: Engine core rules
+  kind: rules
+  domain: engine
+  version: 1
+  last_verified: 2026-12-15
+  confidence: engine
+  sources:
+    - title: Roadmap, Phase 1 foundation and contracts
+      ref: docs/research/roadmap.md
+      evidence_label: E
+  verify_note: Re-read the roadmap Phase 1 section and the design research quality gates; confirm each rule still matches the engine behaviour.
+rules:
+  - id: HTML-PARSE
+    description: "An HTML file is not valid UTF-8, is empty, or parses in quirks or limited-quirks mode (missing or legacy doctype)."
+    category: quality
+    check: core.html-basics
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "WHATWG HTML Living Standard: the DOCTYPE and quirks mode"
+        url: https://html.spec.whatwg.org/multipage/syntax.html#the-doctype
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Start the file with <!doctype html> and save it as UTF-8."
+  - id: HTML-PARSE-ERROR
+    description: "The HTML tokenizer or tree builder reported a parse error (for example a duplicate attribute); the parse5 code, line and column are in the evidence. Tokenizer-level parse errors are covered; quirks-mode documents are reported as HTML-PARSE instead."
+    category: quality
+    check: core.html-basics
+    severity: warn
+    sources:
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: false
+    fix: "Fix the markup at the reported line so the page parses without errors."
+  - id: HTML-LANG
+    description: "The <html> element has no non-empty lang attribute, so assistive technology cannot pick the page language."
+    category: a11y
+    check: core.html-basics
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "WCAG 2.2 Success Criterion 3.1.1 Language of Page"
+        url: https://www.w3.org/TR/WCAG22/#language-of-page
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Add lang=\"en\" (or the page language) to the <html> element."
+  - id: HTML-ONE-H1
+    description: "A page has no <h1> element or more than one; every page needs exactly one h1 naming its subject."
+    category: seo
+    check: core.html-basics
+    severity: blocker
+    sources:
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: false
+    fix: "Keep a single h1 that names the page subject; demote the others to h2."
+  - id: DIST-EMPTY
+    description: "The dist directory contains no .html files, so there is nothing to check."
+    category: engine
+    check: engine.dist
+    severity: blocker
+    sources:
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Build the site first and point check at the build output directory."
+  - id: DIST-SKIPPED-FILE
+    description: "A file under dist was skipped because it is a symbolic link or a text file larger than 5 MB."
+    category: engine
+    check: engine.dist
+    severity: warn
+    sources:
+      - title: "Design research: quality gates and P0 checks"
+        ref: docs/research/design.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Replace symbolic links with real files and keep text files under 5 MB."
+  - id: CHECK-SKIPPED
+    description: "A check plugin was skipped because one of its required inputs (for example --site) was not given."
+    category: engine
+    check: engine.runner
+    severity: info
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Pass the missing input to run this check."
+  - id: CHECK-CRASHED
+    description: "A check plugin threw an error or reported a rule it does not declare; the run cannot be trusted."
+    category: engine
+    check: engine.runner
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Fix the check plugin; the error message names the cause."
+  - id: BROWSER-SKIPPED
+    description: "A browser-based check was selected but --no-browser was given, so it did not run."
+    category: engine
+    check: engine.runner
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Run without --no-browser on a machine with a browser runtime before release."
+  - id: BROWSER-UNAVAILABLE
+    description: "A browser-based check was selected but no browser runtime is available."
+    category: engine
+    check: engine.runner
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Install the browser runtime (Phase 3) or deselect browser checks with --only."
+  - id: CONTENT-SCHEMA
+    description: "A content entry does not match its collection schema; the message names the field and the line."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Correct the field named in the message."
+  - id: CONTENT-LAYOUT
+    description: "A file or directory under content/ is not part of the site layout, or an entry file name is not a valid id."
+    category: content
+    check: engine.content
+    severity: warn
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Move or rename the file to match the site layout (docs/contracts/content-model.md)."
+  - id: CONTENT-LAYOUT-SITE-MISSING
+    description: "The site has no content/site/site.yaml, or more than one site entry."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Create exactly one content/site/site.yaml."
+  - id: CONTENT-REF
+    description: "A content entry references a person or neighborhood id that does not exist."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Create the referenced entry or correct the id."
+  - id: CONTENT-IMAGE-MISSING
+    description: "A local image path (src or original_url) points to a file that does not exist."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Add the image file or correct the path."
+  - id: CONTENT-PATH-ESCAPE
+    description: "A referenced path resolves outside the site directory, directly or through a symbolic link."
+    category: content
+    check: engine.content
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Keep every referenced file inside the site directory."
+  - id: CONTENT-TODO-DRAFT
+    description: "A TODO value is still present in content, intake or brief; drafts may contain TODOs but release builds may not."
+    category: content
+    check: engine.content
+    severity: warn
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Replace the TODO with the real value before release."
+  - id: CONTENT-TODO
+    description: "A TODO value is still present in the site during check; a site with TODOs cannot pass."
+    category: content
+    check: core.site-gates
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Replace the TODO with the real value."
+  - id: INTAKE-SCHEMA
+    description: "The intake file does not match the intake schema."
+    category: content
+    check: engine.intake
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Correct the field named in the message."
+  - id: BRIEF-SCHEMA
+    description: "The direction brief does not match the brief schema."
+    category: content
+    check: engine.brief
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Correct the field named in the message."
+  - id: BRIEF-UNAPPROVED
+    description: "The direction brief has no approved_by, so it is still a draft."
+    category: content
+    check: engine.brief
+    severity: warn
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Have the operator or the rubric reviewer approve the brief."
+  - id: BRIEF-UNAPPROVED-CHECK
+    description: "The site has no direction brief, or the brief is not approved, during check."
+    category: content
+    check: core.site-gates
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Add brief.yaml to the site and record its approval."
+  - id: BRIEF-NOT-HUMAN-APPROVED
+    description: "In release mode, the brief was approved by the agent rubric rather than a human operator."
+    category: content
+    check: core.site-gates
+    severity: warn
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Have the operator review and approve the brief before launch."
+  - id: FIXTURE-CONTENT
+    description: "In release mode, a site document or license is marked fixture: true, so test data would ship."
+    category: content
+    check: core.site-gates
+    severity: blocker
+    sources:
+      - title: "Niche research: content model and draft rules"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Replace fixture data with the real client data."
+  - id: RELEASE-DATA-STALE
+    description: "In release mode, engine rule data was last verified more than 90 days ago."
+    category: data
+    check: core.site-gates
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Re-verify the engine data (re-engine data stale) and update last_verified."
+  - id: DATA-YAML-PARSE
+    description: "A data or knowledge file has a YAML or frontmatter syntax error, a duplicate key, an unknown tag or too many aliases."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Fix the YAML at the reported line."
+  - id: DATA-SCHEMA
+    description: "A data file envelope, rule or knowledge frontmatter does not match its schema, or the file kind is unknown."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Correct the field named in the message."
+  - id: DATA-SOURCES-MISSING
+    description: "A rule or file has no valid sources (effective), or a compliance source lacks a url and retrieved date."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "List at least one source with a title, evidence label and url or ref."
+  - id: DATA-LAST-VERIFIED-MISSING
+    description: "A rule, file or knowledge note has no valid last_verified or last_checked date (effective)."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Add last_verified (YYYY-MM-DD) after checking the sources."
+  - id: DATA-VERIFY-NOTE-MISSING
+    description: "A rule, file or knowledge note has no verify_note of at least 10 characters (effective)."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Describe how to re-verify the item in verify_note."
+  - id: DATA-CONFIDENCE-INVALID
+    description: "A confidence value is missing or not one of primary, secondary, unverified, engine, or is engine in the compliance domain."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Set confidence to primary, secondary or unverified (engine only outside compliance)."
+  - id: DATA-SEVERITY-POLICY
+    description: "A rule breaks the provenance policy: severity versus confidence, an E source or suppressible rule in compliance, a primary rule without a P source, or a last_verified date in the future."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Adjust severity, confidence or sources so they match the policy in docs/contracts/data-files.md."
+  - id: DATA-DUPLICATE-ID
+    description: "A rule id or file meta.id appears more than once in the loaded data."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Give each rule and each data file a unique id."
+  - id: DATA-UNKNOWN-REF
+    description: "A reference does not resolve: a rule check producer, a knowledge rule_id, a rule knowledge path or source ref, or a plugin-declared rule missing from the data."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Correct the reference or add the missing target."
+  - id: KNOWLEDGE-FRONTMATTER
+    description: "A knowledge file has no valid YAML frontmatter."
+    category: data
+    check: engine.data
+    severity: blocker
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Add frontmatter with title, sources, last_checked, confidence and verify_note."
+  - id: DATA-STALE
+    description: "A rule, data file or knowledge note was last verified more than the allowed number of days ago."
+    category: data
+    check: engine.data
+    severity: warn
+    sources:
+      - title: "Niche research: provenance and verification of rule data"
+        ref: docs/research/niche.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Re-check the sources and update last_verified or last_checked."
+  - id: SUPPRESSION-INVALID
+    description: "A suppressions.yaml entry is invalid: schema failure, unknown rule, unresolvable brief_ref or expired."
+    category: engine
+    check: engine.suppressions
+    severity: blocker
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Fix the entry named in the message or remove it."
+  - id: SUPPRESSION-NOT-ALLOWED
+    description: "A suppression targets a rule that cannot be suppressed; matching findings stay open."
+    category: engine
+    check: engine.suppressions
+    severity: warn
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Fix the underlying problem instead of suppressing it."
+  - id: SUPPRESSION-UNUSED
+    description: "A suppression matched no finding."
+    category: engine
+    check: engine.suppressions
+    severity: info
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Remove the suppression if it is no longer needed."
+  - id: ACK-UNUSED
+    description: "An acknowledgment in site.yaml matched no confirm finding."
+    category: engine
+    check: engine.acknowledgments
+    severity: info
+    sources:
+      - title: "Roadmap: Phase 1 foundation and contracts"
+        ref: docs/research/roadmap.md
+        evidence_label: E
+    last_verified: 2026-12-15
+    non_suppressible: true
+    fix: "Remove the acknowledgment or correct its rule and target."
