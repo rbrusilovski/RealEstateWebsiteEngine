@@ -20,6 +20,8 @@ website-engine/
     cli/                          @website-engine/cli: bin/re-engine.js, src/{commands,checks,data,dist,
                                   site,suppressions,acknowledgments,reporters,model,rules,io,util},
                                   schema/report.schema.json
+    mcp/                          @website-engine/mcp: bin/re-engine-mcp.js, src/server.js (stdio MCP
+                                  server, zero dependencies, ADR-0005)
     lead-handler/                 (Phase 6)
   scripts/
     export-json-schemas.js        `npm run schemas:export` / `schemas:check`
@@ -30,7 +32,7 @@ website-engine/
     fixtures/                     clients/ (harbor-solo-tx), content-invalid/, data/, html/ (minimal, core/),
                                   knowledge/, suppressions/, tools/
     repo/                         repo-level tests (manifest, schemas, hygiene, dependencies, docs)
-  docs/                           architecture.md, contracts/, decisions/ (ADR-0001..0004), research/
+  docs/                           architecture.md, contracts/, decisions/ (ADR-0001..0005), research/
   template/                       (Phase 4)
   skills/  examples/              (Phase 7)
   DEPENDENCIES.md  CHANGELOG.md  README.md  package.json (npm workspaces)

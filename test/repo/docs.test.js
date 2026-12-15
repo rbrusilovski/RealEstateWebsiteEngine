@@ -14,14 +14,21 @@ test('ADR-0001 lists options (a)-(d) and is accepted', () => {
   assert.match(adr, /^Status: Accepted/m);
 });
 
-test('ADR-0002..0004 exist with a status line', () => {
+test('ADR-0002..0005 exist with a status line', () => {
   const dir = path.join(REPO_ROOT, 'docs', 'decisions');
   const files = fs.readdirSync(dir);
-  for (const n of ['0002', '0003', '0004']) {
+  for (const n of ['0002', '0003', '0004', '0005']) {
     const f = files.find((x) => x.startsWith(`ADR-${n}-`) && x.endsWith('.md'));
     assert.ok(f, `ADR-${n} missing`);
     assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /^Status: /m);
   }
+});
+
+test('ADR-0005 (MCP server) lists options (a) and (b) and is accepted', () => {
+  const adr = read('docs', 'decisions', 'ADR-0005-mcp-server.md');
+  for (const opt of ['(a)', '(b)']) assert.ok(adr.includes(opt), `missing option ${opt}`);
+  assert.match(adr, /^Status: Accepted/m);
+  assert.match(adr, /^Supported protocol versions: `\d{4}-\d{2}-\d{2}`/m);
 });
 
 test('architecture.md has sections 1.1-1.6', () => {

@@ -11,7 +11,10 @@ Every dependency of the engine, pinned exactly (`save-exact`), lockfile committe
 | `ajv-formats` | 3.0.1 | root | dev | Tests only: `date`, `uri`, `email` formats for Ajv strict mode. | Official Ajv formats plugin. | MIT |
 
 Workspace links (not registry packages): `@website-engine/schema` is used by `packages/cli` through
-`file:../schema`.
+`file:../schema`; `@website-engine/cli` is used by `packages/mcp` through `file:../cli`.
+
+The MCP server (`packages/mcp`) adds no registry package: it is a zero-dependency stdio JSON-RPC
+implementation using only node built-ins (ADR-0005), so it starts even before `npm ci` has run.
 
 Transitive runtime dependencies (from `npm ls --omit=dev`): `entities` 9.0.0 (via `parse5`). Nothing
 else; `zod` and `yaml` have no dependencies.

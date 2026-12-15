@@ -54,6 +54,7 @@ unacknowledged confirms), 2 usage or runtime error. Details: `docs/contracts/cli
 | `.claude-plugin/` | plugin manifest |
 | `packages/schema/` | `@website-engine/schema`: Zod schemas shared by the CLI and Astro sites |
 | `packages/cli/` | `@website-engine/cli`: the `re-engine` CLI |
+| `packages/mcp/` | `@website-engine/mcp`: the engine's MCP server (stdio; ADR-0005) |
 | `data/` | rule data (`engine/core-rules.yaml`) and generated data JSON Schemas |
 | `knowledge/` | knowledge files (none yet) |
 | `docs/` | architecture, contracts, ADRs, research |

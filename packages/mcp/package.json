@@ -1,0 +1,23 @@
+{
+  "name": "@website-engine/mcp",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "description": "MCP server (stdio) for the real estate website engine: tools over the same functions as the re-engine CLI.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "bin": {
+    "re-engine-mcp": "bin/re-engine-mcp.js"
+  },
+  "exports": {
+    ".": "./src/server.js"
+  },
+  "scripts": {
+    "test": "node --test --import ../../test/setup/no-network.js \"test/**/*.test.js\""
+  },
+  "dependencies": {
+    "@website-engine/cli": "file:../cli"
+  }
+}

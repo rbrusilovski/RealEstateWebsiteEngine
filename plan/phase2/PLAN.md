@@ -108,7 +108,7 @@ Traceability (roadmap Phase 2 item → step):
 | 6 | An operator gets a broker checklist of every rule to confirm for the client's state, agents can look up requirements in one MCP call, and the knowledge base explains every rule | AUTONOMOUS | 6 | Stages 1, 4, 5 |
 
 ## Status board
-- Step 1.1 [ ] ADR-0005 and the stdio server core
+- Step 1.1 [x] ADR-0005 and the stdio server core
 - Step 1.2 [ ] Programmatic CLI API shared by both front ends
 - Step 1.3 [ ] Validate and check MCP tools
 - Step 1.4 [ ] Plugin `.mcp.json`, CLI/MCP registry cross-check, MCP contract

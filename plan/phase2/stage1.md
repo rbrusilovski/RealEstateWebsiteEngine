@@ -40,16 +40,43 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
     dispatcher tests cover the same cases.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] ADR-0005 exists with options, decision and `Status: Accepted`; `test/repo/docs.test.js` checks
+  - [x] Test passes (pass signal observed)
+  - [x] ADR-0005 exists with options, decision and `Status: Accepted`; `test/repo/docs.test.js` checks
         ADR-0002..0005 have a status line
-  - [ ] `DEPENDENCIES.md` lists every new package (or states that none was added) and
+  - [x] `DEPENDENCIES.md` lists every new package (or states that none was added) and
         `test/repo/dependencies-doc.test.js` passes; `npm audit --omit=dev` recorded
-  - [ ] No regressions: the regression gate in PLAN.md Conventions passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] No regressions: the regression gate in PLAN.md Conventions passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/mcp/test/server.test.js`: exit 0,
+    `# tests 21 # pass 21 # fail 0`. Spawned server: `initialize` → `serverInfo.name` `website-engine`,
+    `protocolVersion` `2025-06-18` echoed (unsupported `1999-01-01` → `2025-11-25`, the newest the ADR
+    lists); `tools/list` → `{ tools: [] }`; `ping` → `{}`; unknown method → -32601; malformed line →
+    -32700 with id null, then `ping` still answered; every stdout line a JSON-RPC 2.0 response (6 lines
+    for 5 requests + 1 parse error; the `notifications/initialized` got none); exit 0 on stdin end. R3:
+    a copy of `packages/mcp` in an empty temp dir (no `node_modules`) answers `initialize` and
+    `tools/list`; in-process, a handler importing a missing package returns `isError: true` with the
+    `npm ci` hint. In-process dispatcher and `runStdio` tests cover the same cases plus -32600/-32602/-32603.
+  - Regression gate: `npm test` exit 0 (`# tests 440 # pass 439 # fail 0 # skipped 1`, the skip is the
+    existing root-only J1-19 test); `npm run schemas:check` exit 0 ("JSON Schemas up to date (16 files)");
+    `re-engine data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`, no
+    FAIL; `npm run test:coverage` exit 0 (all files 99.58 lines / 96.44 branches / 98.54 functions;
+    `server.js` 100 / 95.35 / 100); `claude plugin validate .` exit 0 ("Validation passed").
+  - `npm audit --omit=dev`: found 0 vulnerabilities. No registry package added; `npm install` changed
+    the lockfile only by the `packages/mcp` workspace link; `npm ci` clean.
+  - Real client: Claude Code 2.1.347 `claude mcp list` (temp `HOME`, server added at local scope) →
+    `website-engine: ... √ Connected`; wire log in ADR-0005 (`server/discover` probe → -32601, then
+    `initialize` 2025-11-25, `tools/list`).
+  - Files: `docs/decisions/ADR-0005-mcp-server.md`, `packages/mcp/{package.json,bin/re-engine-mcp.js,
+    src/server.js,test/server.test.js,test/helpers/stdio-client.js}`, `package-lock.json`,
+    `DEPENDENCIES.md`, `test/repo/dependencies-doc.test.js` (adds `packages/mcp/package.json`),
+    `test/repo/docs.test.js` (ADR-0002..0005 status lines; ADR-0005 options, Accepted, versions line);
+    Conventions "docs in sync": `docs/architecture.md` (layout: `packages/mcp`, ADR-0001..0005),
+    `README.md` (layout row).
 - **Notes:**
+  - Claude Code 2.1.347 speaks MCP revision 2026-07-28 first (`server/discover`) and falls back to the
+    2025 `initialize` handshake on -32601; recorded in ADR-0005 with a follow-up trigger. No failed attempts.
 
 ## Step 1.2: Programmatic CLI API shared by both front ends
 - **Goal:** every report-producing `re-engine` command has a function that returns its report object and
