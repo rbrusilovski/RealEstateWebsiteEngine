@@ -13,16 +13,16 @@ export function staleItems(dataSet, knowledge, { now, days = DEFAULT_STALE_DAYS 
   const out = [];
   for (const f of dataSet.files) {
     const fileAge = daysBetween(f.meta.last_verified, now);
-    if (fileAge > days) out.push({ kind: 'file', path: f.path, id: f.meta.id, date: f.meta.last_verified, age: fileAge, field: 'meta.last_verified' });
+    if (fileAge > days) out.push({ kind: 'file', path: f.path, id: f.meta.id, date: f.meta.last_verified, age: fileAge, field: '/meta/last_verified' });
     (f.body.rules ?? []).forEach((r, i) => {
       if (!r || typeof r.last_verified !== 'string') return;
       const age = daysBetween(r.last_verified, now);
-      if (age > days) out.push({ kind: 'rule', path: f.path, id: r.id, date: r.last_verified, age, field: `rules.${i}.last_verified` });
+      if (age > days) out.push({ kind: 'rule', path: f.path, id: r.id, date: r.last_verified, age, field: `/rules/${i}/last_verified` });
     });
   }
   for (const k of knowledge) {
     const age = daysBetween(k.last_checked, now);
-    if (age > days) out.push({ kind: 'knowledge', path: k.path, id: null, date: k.last_checked, age, field: 'last_checked' });
+    if (age > days) out.push({ kind: 'knowledge', path: k.path, id: null, date: k.last_checked, age, field: '/last_checked' });
   }
   return out;
 }

@@ -8,6 +8,7 @@ import { parseYamlText } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
 import { walk } from '../io/walk.js';
 import { isWithin, toPosixRel } from '../util/paths.js';
+import { toPointer } from '../util/pointer.js';
 import { EngineError } from '../util/errors.js';
 import { makeFinding } from '../model/finding.js';
 import { createRuleRegistry, effectiveRule, ENGINE_PRODUCERS } from '../rules/registry.js';
@@ -75,7 +76,7 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
   };
   const at = (locate, p) => {
     const { line, column } = locate(p);
-    return { line, column, field: p.map(String).join('.') || null };
+    return { line, column, field: toPointer(p) };
   };
 
   // A YAML syntax error usually cascades; report the first one (C10: one root cause, one finding).

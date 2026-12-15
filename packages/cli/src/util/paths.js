@@ -25,7 +25,7 @@ export function engineRoot(env = process.env) {
 /** True when `target` is `root` or inside it (both resolved; no realpath). */
 export function isWithin(root, target) {
   const rel = path.relative(path.resolve(root), path.resolve(target));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel));
 }
 
 /** POSIX-style relative path from root to target. */

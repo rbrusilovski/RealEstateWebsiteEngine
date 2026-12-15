@@ -20,7 +20,7 @@ test('data stale: old data -> DATA-STALE warnings, exit 0; --days widens the win
   const rep = JSON.parse(r.stdout);
   assert.ok(rep.findings.length > 1);
   assert.ok(rep.findings.every((f) => f.rule === 'DATA-STALE' && f.severity === 'warn'));
-  assert.ok(rep.findings.some((f) => f.location.field === 'meta.last_verified'));
+  assert.ok(rep.findings.some((f) => f.location.field === '/meta/last_verified'));
   assert.ok(rep.findings.some((f) => /^rule HTML-LANG /.test(f.message)));
   assert.ok(rep.findings.some((f) => f.location.file === 'test/fixtures/knowledge/good-note.md'));
   assert.equal(rep.findings[0].evidence.limit_days, 90);

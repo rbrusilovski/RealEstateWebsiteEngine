@@ -120,7 +120,7 @@ test('refs: a source ref or rule knowledge path that does not exist -> DATA-UNKN
     const f = JSON.parse(r2.stdout).findings[0];
     assert.equal(f.location.root, 'engine');
     assert.equal(f.location.file, 'data/engine/core-rules.yaml');
-    assert.equal(f.location.field, 'meta.sources.0.ref');
+    assert.equal(f.location.field, '/meta/sources/0/ref');
 
     const extra = `meta:
   id: extra
