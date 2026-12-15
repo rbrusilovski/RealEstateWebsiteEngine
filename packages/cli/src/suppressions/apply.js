@@ -1,0 +1,111 @@
+// Suppressions (plan 6.5, C8): load suppressions.yaml, validate entries, mark matching findings.
+import fs from 'node:fs';
+import { createSuppressionsSchema, BRIEF_REF_RE, flattenIssues } from '@website-engine/schema';
+import { parseYamlText } from '../io/yaml.js';
+import { matchGlob } from '../io/glob.js';
+import { EngineError } from '../util/errors.js';
+import { toPointer } from '../util/pointer.js';
+import { yamlMessage } from '../data/load-data.js';
+
+const schemas = createSuppressionsSchema();
+export const SUPPRESSIONS_FILE = 'suppressions.yaml';
+
+/** Parse a brief_ref (`a.b[0].c`) into path segments. */
+export function parseBriefRef(ref) {
+  if (typeof ref !== 'string' || !BRIEF_REF_RE.test(ref)) return null;
+  const out = [];
+  for (const m of ref.matchAll(/([a-z_][a-z0-9_]*)|\[(\d+)\]/g)) out.push(m[1] !== undefined ? m[1] : Number(m[2]));
+  return out;
+}
+
+/** Resolve a brief_ref against the raw brief: own properties only, array indices within length (C8). */
+export function resolveBriefRef(brief, ref) {
+  const segs = parseBriefRef(ref);
+  if (!segs) return false;
+  let cur = brief;
+  for (const s of segs) {
+    if (typeof s === 'number') {
+      if (!Array.isArray(cur) || s >= cur.length) return false;
+      cur = cur[s];
+    } else {
+      if (!cur || typeof cur !== 'object' || Array.isArray(cur) || !Object.hasOwn(cur, s)) return false;
+      cur = cur[s];
+    }
+  }
+  return cur !== undefined;
+}
+
+/**
+ * Load suppressions.yaml. File-level problems (YAML, structure) throw EngineError (exit 2).
+ * @returns {{ entries: any[], locate: Function } | null}
+ */
+export function loadSuppressions(file) {
+  if (!file) return null;
+  const y = parseYamlText(fs.readFileSync(file, 'utf8'));
+  if (!y.ok) {
+    const e = y.errors[0];
+    throw new EngineError(`suppressions.yaml is not valid YAML (line ${e.line ?? '?'}): ${yamlMessage(e.message)}`);
+  }
+  const r = schemas.file.safeParse(y.value);
+  if (!r.success) {
+    const iss = flattenIssues(r.error.issues)[0];
+    throw new EngineError(`suppressions.yaml is malformed: ${iss.path.join('.') || '(root)'}: ${iss.message}`);
+  }
+  return { entries: y.value.suppressions, locate: y.locate };
+}
+
+/** True when every key given in `target` matches the finding. */
+export function targetMatches(target, f) {
+  if (target.finding !== undefined && target.finding !== f.id) return false;
+  if (target.page !== undefined && (f.location.page === null || !matchGlob(target.page, f.location.page))) return false;
+  if (target.file !== undefined && (f.location.file === null || !matchGlob(target.file, f.location.file))) return false;
+  if (target.selector !== undefined && target.selector !== f.location.selector) return false;
+  return true;
+}
+
+/**
+ * Apply suppressions to findings in place; returns the SUPPRESSION-* findings to add.
+ * @param {any[]} findings
+ * @param {{ entries: any[], locate: Function } | null} supp
+ * @param {{ rules: any, brief: any, now: Date, makeSiteFinding: (ruleId: string, f: object) => any }} ctx
+ */
+export function applySuppressions(findings, supp, { rules, brief, now, makeSiteFinding }) {
+  const out = [];
+  if (!supp) return out;
+  const today = now.toISOString().slice(0, 10);
+  supp.entries.forEach((raw, i) => {
+    const at = (p = []) => {
+      const { line, column } = supp.locate(['suppressions', i, ...p]);
+      return { file: SUPPRESSIONS_FILE, line, column, field: toPointer(['suppressions', i, ...p]) };
+    };
+    const invalid = (message, p) => out.push(makeSiteFinding('SUPPRESSION-INVALID', { message: `Suppression ${i + 1}: ${message}; entry ignored`, location: at(p), key: `invalid:${i}` }));
+    const r = schemas.entry.safeParse(raw);
+    if (!r.success) {
+      const iss = flattenIssues(r.error.issues)[0];
+      invalid(`${iss.path.join('.') || 'entry'}: ${iss.message}`, iss.path);
+      return;
+    }
+    const e = r.data;
+    const rule = rules.get(e.rule);
+    if (!rule) return invalid(`rule ${e.rule} is not a known rule`, ['rule']);
+    if (!brief) return invalid(`brief_ref ${e.brief_ref} cannot be checked because the site has no valid brief.yaml`, ['brief_ref']);
+    if (!resolveBriefRef(brief, e.brief_ref)) return invalid(`brief_ref ${e.brief_ref} does not exist in brief.yaml`, ['brief_ref']);
+    if (e.expires && e.expires < today) return invalid(`expired on ${e.expires}`, ['expires']);
+    if (rule.non_suppressible) {
+      out.push(makeSiteFinding('SUPPRESSION-NOT-ALLOWED', { message: `Suppression ${i + 1}: rule ${e.rule} cannot be suppressed; matching findings stay open`, location: at(['rule']), key: `not-allowed:${i}` }));
+      return;
+    }
+    let matched = 0;
+    for (const f of findings) {
+      if (f.status !== 'open' || f.rule !== e.rule || f.severity === 'confirm') continue;
+      if (!targetMatches(e.target, f)) continue;
+      f.status = 'suppressed';
+      f.suppression = { justification: e.justification, brief_ref: e.brief_ref, added_by: e.added_by, date: e.date, expires: e.expires ?? null };
+      matched += 1;
+    }
+    if (matched === 0) {
+      out.push(makeSiteFinding('SUPPRESSION-UNUSED', { message: `Suppression ${i + 1} for ${e.rule} matched no finding`, location: at(['target']), key: `unused:${i}` }));
+    }
+  });
+  return out;
+}

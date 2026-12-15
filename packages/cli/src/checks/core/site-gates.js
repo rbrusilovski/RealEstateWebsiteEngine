@@ -1,0 +1,77 @@
+// core.site-gates (plan 6.7): CONTENT-TODO and BRIEF-UNAPPROVED-CHECK always; FIXTURE-CONTENT,
+// BRIEF-NOT-HUMAN-APPROVED and RELEASE-DATA-STALE only with --release.
+import { documentTodos } from '../../site/todo.js';
+import { siteDocuments } from '../../site/load-site.js';
+import { toPointer } from '../../util/pointer.js';
+
+/** Paths of every `fixture: true` flag in a document (top level, licenses, anywhere). */
+export function fixtureFlags(value, p = []) {
+  const out = [];
+  if (Array.isArray(value)) value.forEach((v, i) => out.push(...fixtureFlags(v, [...p, i])));
+  else if (value && typeof value === 'object' && !(value instanceof Date)) {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'fixture' && v === true) out.push([...p, k]);
+      else out.push(...fixtureFlags(v, [...p, k]));
+    }
+  }
+  return out;
+}
+
+export const siteGates = {
+  id: 'core.site-gates',
+  title: 'Site release gates',
+  tags: ['core', 'release'],
+  inputs: ['site'],
+  rules: ['CONTENT-TODO', 'BRIEF-UNAPPROVED-CHECK', 'FIXTURE-CONTENT', 'BRIEF-NOT-HUMAN-APPROVED', 'RELEASE-DATA-STALE'],
+  run(ctx) {
+    const { site } = ctx;
+    const docs = siteDocuments(site);
+    for (const doc of docs) {
+      for (const t of documentTodos(doc)) {
+        ctx.report('CONTENT-TODO', {
+          message: t.inBody ? `TODO in the Markdown body: ${t.value}` : `${t.path.join('.')}: ${t.value}`,
+          location: { root: 'site', file: doc.file, line: t.line, column: t.column, field: t.inBody ? null : toPointer(t.path) },
+          key: t.inBody ? `body:${t.line}` : undefined,
+        });
+      }
+    }
+
+    const brief = site.briefDoc;
+    const approved = brief && brief.raw && typeof brief.raw === 'object' ? brief.raw.approved_by : undefined;
+    if (!brief) {
+      ctx.report('BRIEF-UNAPPROVED-CHECK', { message: 'The site has no brief.yaml; a site needs an approved direction brief', location: { root: 'site', file: 'brief.yaml' } });
+    } else if (!approved || typeof approved !== 'object') {
+      ctx.report('BRIEF-UNAPPROVED-CHECK', { message: 'brief.yaml has no approved_by; the direction brief is not approved', location: { root: 'site', file: brief.file, line: 1 } });
+    }
+
+    if (!ctx.options.release) return;
+
+    for (const doc of docs) {
+      const flags = fixtureFlags(doc.raw);
+      if (flags.length === 0) continue;
+      const { line, column } = doc.locate(flags[0]);
+      ctx.report('FIXTURE-CONTENT', {
+        message: `${doc.file} is fixture (test) data: ${flags.length} fixture: true flag${flags.length > 1 ? 's' : ''}`,
+        location: { root: 'site', file: doc.file, line, column, field: toPointer(flags[0]) },
+        evidence: { flags: flags.length },
+      });
+    }
+
+    if (approved && typeof approved === 'object' && approved.type !== 'operator') {
+      ctx.report('BRIEF-NOT-HUMAN-APPROVED', {
+        message: `The brief was approved by ${approved.type ?? 'an unknown approver'}${approved.agent ? ` (${approved.agent})` : ''}, not by the operator`,
+        location: { root: 'site', file: brief.file, ...brief.locate(['approved_by']), field: '/approved_by' },
+      });
+    }
+
+    const stale = ctx.engine.stale;
+    if (stale.stale) {
+      const first = stale.items[0];
+      ctx.report('RELEASE-DATA-STALE', {
+        message: `Engine data is older than ${stale.days} days: ${stale.items.length} item${stale.items.length > 1 ? 's' : ''}, oldest last verified ${stale.oldest}; run re-engine data stale`,
+        location: { root: 'engine', file: first.path, field: first.field },
+        evidence: { oldest: stale.oldest, items: stale.items.length, limit_days: stale.days },
+      });
+    }
+  },
+};

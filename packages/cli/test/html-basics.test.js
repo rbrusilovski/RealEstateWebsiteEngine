@@ -1,0 +1,84 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { main } from '../src/main.js';
+import { loadDist, urlPathFor } from '../src/dist/load-dist.js';
+import { REPO_ROOT } from '../../../test/helpers/paths.js';
+
+const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
+const check = async (dist) => {
+  const r = await main(['check', dist, '--only', 'core.html-basics', '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+  return { ...r, report: JSON.parse(r.stdout) };
+};
+
+const CASES = {
+  'missing-lang': ['HTML-LANG', 2, 1],
+  'empty-lang': ['HTML-LANG', 2, 1],
+  'two-h1': ['HTML-ONE-H1', 9, 1],
+  'no-h1': ['HTML-ONE-H1', null, 1],
+  quirks: ['HTML-PARSE', 1, 1],
+  'parse-error': ['HTML-PARSE-ERROR', 9, 0],
+};
+
+for (const [name, [rule, line, exit]] of Object.entries(CASES)) {
+  test(`html/core/${name} yields exactly ${rule} at line ${line}`, async () => {
+    const r = await check(`test/fixtures/html/core/${name}`);
+    assert.equal(r.exitCode, exit);
+    assert.deepEqual(r.report.findings.map((f) => f.rule), [rule]);
+    const f = r.report.findings[0];
+    assert.equal(f.location.line, line);
+    assert.equal(f.location.root, 'dist');
+    assert.equal(f.location.file, 'index.html');
+    assert.equal(f.location.page, '/');
+    assert.equal(f.check, 'core.html-basics');
+  });
+}
+
+test('details: parse error evidence, h1 count and excerpt, lang selector', async () => {
+  const pe = (await check('test/fixtures/html/core/parse-error')).report.findings[0];
+  assert.deepEqual(pe.evidence, { code: 'duplicate-attribute', line: 9, col: 15 });
+  const h1 = (await check('test/fixtures/html/core/two-h1')).report.findings[0];
+  assert.deepEqual(h1.evidence, { count: 2 });
+  assert.equal(h1.location.selector, 'h1');
+  assert.match(h1.location.excerpt, /^<h1>Second heading/);
+  const lang = (await check('test/fixtures/html/core/missing-lang')).report.findings[0];
+  assert.equal(lang.location.selector, 'html');
+  assert.equal(lang.non_suppressible, true);
+});
+
+test('minimal fixture yields no html-basics findings', async () => {
+  const r = await check('test/fixtures/html/minimal');
+  assert.equal(r.exitCode, 0);
+  assert.deepEqual(r.report.findings, []);
+  assert.deepEqual(r.report.checks.map((c) => [c.id, c.status]), [['core.html-basics', 'ran']]);
+});
+
+test('empty and non-UTF-8 files are HTML-PARSE; dist model lists every file (C3)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-dist-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'empty.html'), '   \n');
+    fs.mkdirSync(path.join(dir, 'latin'));
+    fs.writeFileSync(path.join(dir, 'latin', 'index.html'), Buffer.from([0x3c, 0x70, 0x3e, 0xe9, 0x3c, 0x2f, 0x70, 0x3e]));
+    fs.writeFileSync(path.join(dir, 'logo.png'), Buffer.alloc(10));
+    const r = await check(dir);
+    assert.equal(r.exitCode, 1);
+    assert.deepEqual(r.report.findings.map((f) => `${f.rule}|${f.location.page}|${f.message}`).sort(), [
+      'HTML-PARSE|/empty.html|File is empty',
+      'HTML-PARSE|/latin/|File is not valid UTF-8',
+    ]);
+    const { dist } = loadDist(dir);
+    assert.deepEqual(dist.files.map((f) => f.file), ['empty.html', 'latin/index.html', 'logo.png']);
+    assert.equal(dist.files[2].size, 10);
+    assert.equal(dist.pages.length, 2);
+    assert.equal(dist.files[0].readText(), '   \n');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('urlPathFor', () => {
+  assert.equal(urlPathFor('index.html'), '/');
+  assert.equal(urlPathFor('about/index.html'), '/about/');
+  assert.equal(urlPathFor('a/b.html'), '/a/b.html');
+  assert.equal(urlPathFor('x/index.htm'), '/x/');
+});

@@ -4,9 +4,10 @@ import { main } from '../src/main.js';
 import { COMMANDS } from '../src/commands/index.js';
 import { runCli } from '../../../test/helpers/run-cli.js';
 
-test('--help lists every registered command and exits 0', async () => {
+test('--help lists exactly the seven Phase 1 commands and exits 0', async () => {
   const r = await main(['--help']);
   assert.equal(r.exitCode, 0);
+  assert.deepEqual(COMMANDS.map((c) => c.name), ['data validate', 'data stale', 'intake validate', 'brief validate', 'content validate', 'check', 'help']);
   for (const c of COMMANDS) assert.match(r.stdout, new RegExp(`^  ${c.name}\\s`, 'm'));
   assert.match(r.stdout, /Usage: re-engine <command>/);
   assert.equal((await main(['-h'])).exitCode, 0);

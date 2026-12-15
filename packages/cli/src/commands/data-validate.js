@@ -19,9 +19,9 @@ export const dataValidateCommand = {
   options: { ...REPORT_OPTIONS },
   optionHelp: [...REPORT_OPTION_HELP],
   positionals: { min: 0, max: null, names: ['paths'] },
-  async run({ positionals, values, io, env, cwd }) {
+  async run({ positionals, values, io, env, cwd, plugins = defaultPlugins }) {
     const run = prepareDataRun({ positionals, values, env, cwd });
-    const { findings, dataVersions } = validateData(run, { cwd });
+    const { findings, dataVersions } = validateData(run, { cwd, plugins });
     const report = buildReport({
       kind: 'data-validate',
       now: run.now,

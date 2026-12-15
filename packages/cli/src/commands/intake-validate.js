@@ -3,6 +3,8 @@ import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
 import { prepareValidate, requirePath, reportTodoDrafts, finishValidate } from './validate-shared.js';
 import { findingSink, loadSiteDoc, reportIssues } from '../site/load-site.js';
 import { toPosixRel } from '../util/paths.js';
+import { runValidatePlugins } from '../checks/runner.js';
+import { defaultPlugins } from '../checks/index.js';
 
 /** Validate one intake file; returns its findings (schema blockers and TODO warnings). */
 export function validateIntake(abs, { rules, cwd }) {
@@ -21,10 +23,13 @@ export const intakeValidateCommand = {
   options: { ...REPORT_OPTIONS },
   optionHelp: [...REPORT_OPTION_HELP],
   positionals: { min: 1, max: 1, names: ['file'] },
-  async run({ positionals, values, io, env, cwd }) {
+  async run({ positionals, values, io, env, cwd, plugins = defaultPlugins, getBrowser }) {
     const run = prepareValidate({ values, env });
     const abs = requirePath(cwd, positionals[0]);
-    const { findings } = validateIntake(abs, { rules: run.rules, cwd });
-    return finishValidate({ kind: 'intake-validate', now: run.now, files: [abs], findings, values, io, cwd, display: positionals[0] });
+    const { findings, doc } = validateIntake(abs, { rules: run.rules, cwd });
+    // C12: plugins registered for intake-validate run when the intake parsed and validated.
+    const intake = doc.data ? Object.freeze({ file: doc.file, data: doc.data, raw: doc.raw }) : null;
+    const extra = await runValidatePlugins({ engineRoot: run.root, now: run.now, command: 'intake-validate', inputs: { intake }, plugins, getBrowser });
+    return finishValidate({ kind: 'intake-validate', now: run.now, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
   },
 };

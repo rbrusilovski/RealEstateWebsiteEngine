@@ -5,6 +5,7 @@ import { dataStaleCommand } from './data-stale.js';
 import { intakeValidateCommand } from './intake-validate.js';
 import { briefValidateCommand } from './brief-validate.js';
 import { contentValidateCommand } from './content-validate.js';
+import { checkCommand } from './check.js';
 
 /** @type {import('../types.js').Command[]} */
 export const COMMANDS = Object.freeze([
@@ -13,5 +14,6 @@ export const COMMANDS = Object.freeze([
   intakeValidateCommand,
   briefValidateCommand,
   contentValidateCommand,
+  checkCommand,
   helpCommand,
 ]);

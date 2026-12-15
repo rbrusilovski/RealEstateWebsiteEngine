@@ -1,0 +1,113 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { main } from '../src/main.js';
+import { resolveBriefRef, parseBriefRef, targetMatches } from '../src/suppressions/apply.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { copyFixture, removeCopy } from '../../../test/helpers/fixture-copy.js';
+
+const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
+
+/** check <dist> --site <harbor copy with suppressions.yaml = fixture or text>. */
+async function withSuppressions(supp, dist = 'test/fixtures/html/core/two-h1', format = 'json') {
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    const text = supp.endsWith('.yaml') ? fs.readFileSync(fixture(`suppressions/${supp}`), 'utf8') : supp;
+    fs.writeFileSync(path.join(site, 'suppressions.yaml'), text);
+    const r = await main(['check', dist, '--site', site, '--format', format], { env: ENV, cwd: REPO_ROOT });
+    return { ...r, report: format === 'json' && r.stdout ? JSON.parse(r.stdout) : null };
+  } finally { removeCopy(site); }
+}
+const byRule = (rep, rule) => rep.findings.filter((f) => f.rule === rule);
+
+test('valid suppression: HTML-ONE-H1 suppressed, exit 0, listed under Suppressed', async () => {
+  const r = await withSuppressions('valid.yaml');
+  assert.equal(r.exitCode, 0);
+  const [f] = byRule(r.report, 'HTML-ONE-H1');
+  assert.equal(f.status, 'suppressed');
+  assert.equal(f.suppression.brief_ref, 'signature_move');
+  assert.equal(f.suppression.expires, null);
+  assert.equal(r.report.summary.suppressed, 1);
+  const md = await withSuppressions('valid.yaml', 'test/fixtures/html/core/two-h1', 'md');
+  assert.match(md.stdout, /## Suppressed\n- `HTML-ONE-H1` index\.html:9:1 \(page \/, selector h1\)/);
+  assert.match(md.stdout, /Suppressed: Brief signature move/);
+});
+
+test('no justification -> SUPPRESSION-INVALID and the HTML-ONE-H1 finding stays open -> exit 1', async () => {
+  const r = await withSuppressions('no-justification.yaml');
+  assert.equal(r.exitCode, 1);
+  const [inv] = byRule(r.report, 'SUPPRESSION-INVALID');
+  assert.match(inv.message, /justification/);
+  assert.equal(inv.location.root, 'site');
+  assert.equal(inv.location.file, 'suppressions.yaml');
+  assert.equal(inv.location.line, 4);
+  assert.equal(byRule(r.report, 'HTML-ONE-H1')[0].status, 'open');
+});
+
+test('short justification, bad brief_ref and expired entries are SUPPRESSION-INVALID; the finding stays open', async () => {
+  for (const [file, re] of [['short-justification.yaml', /justification/], ['bad-brief-ref.yaml', /brief_ref palette\.secret does not exist/], ['expired.yaml', /expired on 2026-01-01/]]) {
+    const r = await withSuppressions(file);
+    assert.equal(r.exitCode, 1, file);
+    const inv = byRule(r.report, 'SUPPRESSION-INVALID');
+    assert.equal(inv.length, 1, file);
+    assert.match(inv[0].message, re, file);
+    assert.equal(byRule(r.report, 'HTML-ONE-H1')[0].status, 'open', file);
+  }
+});
+
+test('non-suppressible HTML-LANG suppressed -> finding still an open blocker + SUPPRESSION-NOT-ALLOWED -> exit 1', async () => {
+  const r = await withSuppressions('non-suppressible.yaml', 'test/fixtures/html/core/missing-lang');
+  assert.equal(r.exitCode, 1);
+  const [lang] = byRule(r.report, 'HTML-LANG');
+  assert.equal(lang.status, 'open');
+  assert.equal(lang.severity, 'blocker');
+  const [na] = byRule(r.report, 'SUPPRESSION-NOT-ALLOWED');
+  assert.equal(na.severity, 'warn');
+});
+
+test('unused suppression -> SUPPRESSION-UNUSED info', async () => {
+  const r = await withSuppressions('unused.yaml');
+  assert.equal(r.exitCode, 1);
+  assert.equal(byRule(r.report, 'SUPPRESSION-UNUSED')[0].severity, 'info');
+  assert.equal(byRule(r.report, 'HTML-ONE-H1')[0].status, 'open');
+});
+
+test('brief_ref: constructor, __proto__ and out-of-range indices do not resolve (C8); unknown rule is invalid', async () => {
+  const entry = (ref, rule = 'HTML-ONE-H1') => `schema_version: 1\nsuppressions:\n  - rule: ${rule}\n    target:\n      page: "/"\n    justification: Brief signature move, the tide-table schedule repeats the street name.\n    brief_ref: ${ref}\n    added_by: Fixture Operator\n    date: 2026-12-15\n`;
+  for (const ref of ['constructor', 'attributes[9].word', 'signature_move.description.length']) {
+    const r = await withSuppressions(entry(ref));
+    assert.equal(byRule(r.report, 'SUPPRESSION-INVALID').length, 1, ref);
+  }
+  const ok = await withSuppressions(entry('attributes[0].word'));
+  assert.equal(ok.exitCode, 0);
+  const unknown = await withSuppressions(entry('signature_move', 'NOPE-RULE'));
+  assert.match(byRule(unknown.report, 'SUPPRESSION-INVALID')[0].message, /NOPE-RULE is not a known rule/);
+  assert.equal(resolveBriefRef({ a: [{ b: 1 }] }, 'a[0].b'), true);
+  assert.equal(resolveBriefRef({ a: [] }, 'a[0]'), false);
+  assert.equal(resolveBriefRef({}, '__proto__'), false);
+  assert.equal(resolveBriefRef({}, 'Bad'), false);
+  assert.deepEqual(parseBriefRef('a.b[2].c'), ['a', 'b', 2, 'c']);
+});
+
+test('target matching: finding id, page/file globs, selector; all given keys must match', () => {
+  const f = { id: 'HTML-ONE-H1#abc', location: { page: '/about/', file: 'about/index.html', selector: 'h1' } };
+  assert.ok(targetMatches({ finding: 'HTML-ONE-H1#abc' }, f));
+  assert.ok(targetMatches({ page: '/about/*' }, f) || targetMatches({ page: '/about/' }, f));
+  assert.ok(targetMatches({ file: '**/index.html', selector: 'h1' }, f));
+  assert.ok(!targetMatches({ file: '**/index.html', selector: 'h2' }, f));
+  assert.ok(!targetMatches({ finding: 'other' }, f));
+  assert.ok(!targetMatches({ page: '/x/' }, { ...f, location: { ...f.location, page: null } }));
+});
+
+test('suppressions without a brief are invalid', async () => {
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try {
+    fs.rmSync(path.join(site, 'brief.yaml'));
+    fs.copyFileSync(fixture('suppressions/valid.yaml'), path.join(site, 'suppressions.yaml'));
+    const r = await main(['check', 'test/fixtures/html/core/two-h1', '--site', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const rep = JSON.parse(r.stdout);
+    assert.match(byRule(rep, 'SUPPRESSION-INVALID')[0].message, /no valid brief\.yaml/);
+    assert.equal(byRule(rep, 'BRIEF-UNAPPROVED-CHECK').length, 1);
+  } finally { removeCopy(site); }
+});

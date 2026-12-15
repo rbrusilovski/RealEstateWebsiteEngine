@@ -1,0 +1,78 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { main } from '../src/main.js';
+import { fixtureFlags } from '../src/checks/core/site-gates.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
+
+const NOW = '2026-12-15T12:00:00.000Z';
+const H = 'test/fixtures/clients/harbor-solo-tx';
+const run = async (site, args = [], now = NOW) => {
+  const r = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json', ...args], { env: { RE_ENGINE_NOW: now }, cwd: REPO_ROOT });
+  return { ...r, report: JSON.parse(r.stdout) };
+};
+const open = (rep, sev) => [...new Set(rep.findings.filter((f) => f.status === 'open' && f.severity === sev).map((f) => f.rule))].sort();
+
+async function variant(edit, args, now) {
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  try { await edit(site); return await run(site, args, now); } finally { removeCopy(site); }
+}
+
+test('harbor --release -> exit 1, open blockers exactly [FIXTURE-CONTENT], warn BRIEF-NOT-HUMAN-APPROVED', async () => {
+  const r = await run(H, ['--release']);
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
+  assert.deepEqual(open(r.report, 'warn'), ['BRIEF-NOT-HUMAN-APPROVED']);
+  assert.deepEqual(open(r.report, 'confirm'), []);
+  assert.equal(r.report.options.release, true);
+  const files = r.report.findings.filter((f) => f.rule === 'FIXTURE-CONTENT').map((f) => f.location.file);
+  assert.ok(files.includes('content/site/site.yaml') && files.includes('intake.yaml') && files.includes('brief.yaml'));
+  const draft = await run(H);
+  assert.equal(draft.exitCode, 0);
+});
+
+test('operator-approved brief -> no BRIEF-NOT-HUMAN-APPROVED', async () => {
+  const r = await variant((s) => editYaml(path.join(s, 'brief.yaml'), (d) => d.setIn(['approved_by'], { type: 'operator', name: 'Fixture Operator', date: '2026-12-15' })), ['--release']);
+  assert.deepEqual(open(r.report, 'warn'), []);
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT']);
+});
+
+test('TODO copy -> CONTENT-TODO in draft and release mode', async () => {
+  const edit = (s) => editYaml(path.join(s, 'content/people/maren-okafor.md'), (d) => d.setIn(['headshot'], 'TODO: new headshot'));
+  const draft = await variant(edit);
+  assert.equal(draft.exitCode, 1);
+  assert.deepEqual(open(draft.report, 'blocker'), ['CONTENT-TODO']);
+  const rel = await variant(edit, ['--release']);
+  assert.deepEqual(open(rel.report, 'blocker'), ['CONTENT-TODO', 'FIXTURE-CONTENT']);
+});
+
+test('unapproved or missing brief -> BRIEF-UNAPPROVED-CHECK', async () => {
+  const r = await variant((s) => editYaml(path.join(s, 'brief.yaml'), (d) => d.deleteIn(['approved_by'])));
+  assert.deepEqual(open(r.report, 'blocker'), ['BRIEF-UNAPPROVED-CHECK']);
+  const fs = await import('node:fs');
+  const m = await variant((s) => fs.rmSync(path.join(s, 'brief.yaml')));
+  assert.deepEqual(open(m.report, 'blocker'), ['BRIEF-UNAPPROVED-CHECK']);
+});
+
+test('RE_ENGINE_NOW + 1 year -> RELEASE-DATA-STALE (release only)', async () => {
+  const r = await run(H, ['--release'], '2027-12-15');
+  assert.deepEqual(open(r.report, 'blocker'), ['FIXTURE-CONTENT', 'RELEASE-DATA-STALE']);
+  const f = r.report.findings.find((x) => x.rule === 'RELEASE-DATA-STALE');
+  assert.equal(f.location.root, 'engine');
+  assert.equal(f.location.file, 'data/engine/core-rules.yaml');
+  const draft = await run(H, [], '2027-12-15');
+  assert.equal(draft.exitCode, 0);
+});
+
+test('site content problems are findings of the check run', async () => {
+  const r = await variant((s) => editYaml(path.join(s, 'content/listings/412-heron-way.md'), (d) => d.setIn(['agent'], 'nobody')));
+  assert.equal(r.exitCode, 1);
+  assert.deepEqual(open(r.report, 'blocker'), ['CONTENT-REF']);
+  const b = await variant((s) => editYaml(path.join(s, 'brief.yaml'), (d) => d.setIn(['direction', 'id'], 'nope')));
+  assert.deepEqual(open(b.report, 'blocker'), ['BRIEF-SCHEMA']);
+});
+
+test('fixtureFlags finds nested flags', () => {
+  assert.deepEqual(fixtureFlags({ fixture: true, licenses: [{ fixture: true }, { fixture: false }] }), [['fixture'], ['licenses', 0, 'fixture']]);
+});

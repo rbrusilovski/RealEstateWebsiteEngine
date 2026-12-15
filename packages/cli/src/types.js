@@ -66,6 +66,7 @@
  * @property {string} path      POSIX path relative to the engine root (or input path)
  * @property {object} meta
  * @property {object} body      all top-level keys except meta
+ * @property {'engine'|'input'} root
  *
  * @typedef {Object} DataSet
  * @property {DataFile[]} files
@@ -78,7 +79,8 @@
  * @property {string} file        POSIX path relative to dist
  * @property {string} urlPath     e.g. "/about/"
  * @property {number} size
- * @property {string} html
+ * @property {string} html     decoded text (lossy when not valid UTF-8)
+ * @property {boolean} utf8    false when the bytes are not valid UTF-8
  * @property {() => any} tree     memoized parse5 document with source locations
  * @property {() => Array<{ code: string, line: number, col: number }>} parseErrors
  *
@@ -86,24 +88,30 @@
  * @property {string} file
  * @property {string} ext
  * @property {number} size
- * @property {() => string} readText   throws for oversize or binary files
+ * @property {() => string} readText   UTF-8 text of the file (oversize text files and symlinks are not listed)
  *
  * @typedef {Object} Entry
  * @property {string} id
  * @property {string} collection
  * @property {string} file       POSIX path relative to the site root
- * @property {object} data       parsed (validated when valid) frontmatter or YAML
- * @property {string|null} body
+ * @property {string} abs
+ * @property {any} raw          parsed frontmatter or YAML (undefined when it did not parse)
+ * @property {object|null} data validated data, null when the entry is invalid
+ * @property {boolean} valid
+ * @property {string|undefined} body       Markdown body (.md entries)
+ * @property {number|undefined} bodyStartLine
  * @property {(path: PropertyKey[]) => { line: number|null, column: number|null }} locate
  *
  * @typedef {Object} SiteModel
  * @property {string} root
  * @property {object|null} config                site entry data
  * @property {Map<string, Entry[]>} entries
- * @property {object|null} intake
- * @property {object|null} brief
- * @property {object|null} briefDoc
- * @property {object|null} suppressions
+ * @property {object|null} intake               validated intake data (check runs only)
+ * @property {object|null} intakeDoc            { file, raw, data, locate, issues }
+ * @property {object|null} brief                validated brief data (check runs only)
+ * @property {object|null} briefDoc             { file, raw, data, locate, issues }; brief_ref resolves against raw
+ * @property {object|null} suppressions         reserved; the runner loads suppressions.yaml itself
+ * @property {string|null} suppressionsFile
  * @property {Finding[]} issues
  *
  * @typedef {Object} CheckPlugin

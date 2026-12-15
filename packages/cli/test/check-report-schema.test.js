@@ -1,0 +1,50 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { main } from '../src/main.js';
+import { defaultPlugins } from '../src/checks/index.js';
+import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { makeAjv } from '../../../test/helpers/ajv.js';
+import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
+import { makeEngineRoot, removeEngineRoot, fakeRulesYaml } from '../../../test/helpers/engine-root.js';
+
+const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
+const schema = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'packages/cli/schema/report.schema.json'), 'utf8'));
+
+test('JSON reports from pass, fail, error, suppressed and acknowledged runs validate against report.schema.json', async () => {
+  const validate = makeAjv().compile(schema);
+  const reports = [];
+  const json = async (args, opts = {}) => {
+    const r = await main([...args, '--format', 'json'], { env: { ...ENV, ...opts.env }, cwd: REPO_ROOT, plugins: opts.plugins });
+    reports.push([args.join(' '), JSON.parse(r.stdout)]);
+    return JSON.parse(r.stdout);
+  };
+  assert.equal((await json(['check', 'test/fixtures/html/minimal', '--site', 'test/fixtures/clients/harbor-solo-tx'])).result.status, 'pass');
+  assert.equal((await json(['check', 'test/fixtures/html/core/two-h1'])).result.status, 'fail');
+
+  const site = copyFixture(fixture('clients/harbor-solo-tx'));
+  const root = makeEngineRoot({ 'fake.yaml': fakeRulesYaml([
+    { id: 'FAKE-CONFIRM', check: 'fake.confirm', severity: 'confirm', confidence: 'unverified' },
+    { id: 'FAKE-BOOM', check: 'fake.boom', severity: 'warn' },
+  ]) });
+  try {
+    fs.copyFileSync(fixture('suppressions/valid.yaml'), path.join(site, 'suppressions.yaml'));
+    const sup = await json(['check', 'test/fixtures/html/core/two-h1', '--site', site]);
+    assert.equal(sup.summary.suppressed, 1);
+
+    const confirm = { id: 'fake.confirm', title: 'Confirm', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-CONFIRM'], run(ctx) { ctx.report('FAKE-CONFIRM', { message: 'Please confirm' }); } };
+    editYaml(path.join(site, 'content/site/site.yaml'), (d) => d.setIn(['compliance'], { acknowledged: [{ rule: 'FAKE-CONFIRM', by: 'Fixture Operator', role: 'operator', date: '2026-12-15', note: 'Checked with the broker.' }] }));
+    const ack = await json(['check', 'test/fixtures/html/minimal', '--site', site], { env: { RE_ENGINE_ROOT: root }, plugins: [...defaultPlugins, confirm] });
+    assert.equal(ack.summary.acknowledged, 1);
+    assert.equal(ack.rules_to_confirm[0].id, 'FAKE-CONFIRM');
+
+    const boom = { id: 'fake.boom', title: 'Boom', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-BOOM'], run() { throw new Error('x'); } };
+    assert.equal((await json(['check', 'test/fixtures/html/minimal'], { env: { RE_ENGINE_ROOT: root }, plugins: [boom] })).result.status, 'error');
+  } finally { removeCopy(site); removeEngineRoot(root); }
+
+  await json(['data', 'validate', 'test/fixtures/data/bad-missing-sources.yaml']);
+  await json(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx']);
+  assert.ok(reports.length >= 7);
+  for (const [name, rep] of reports) assert.ok(validate(rep), `${name}: ${JSON.stringify(validate.errors)}`);
+});

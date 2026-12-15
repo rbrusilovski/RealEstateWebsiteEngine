@@ -17,10 +17,11 @@ function findCommand(argv, commands) {
 /**
  * Run the CLI in-process.
  * @param {string[]} argv
- * @param {{ env?: Record<string, string|undefined>, cwd?: string, commands?: any[] }} [ctx]
+ * @param {{ env?: Record<string, string|undefined>, cwd?: string, commands?: any[], plugins?: any[], getBrowser?: Function }} [ctx]
+ *   `plugins`/`getBrowser` replace the default check plugins and browser provider (tests).
  * @returns {Promise<{ exitCode: number, stdout: string, stderr: string }>}
  */
-export async function main(argv, { env = process.env, cwd = process.cwd(), commands = COMMANDS } = {}) {
+export async function main(argv, { env = process.env, cwd = process.cwd(), commands = COMMANDS, plugins, getBrowser } = {}) {
   let stdout = '';
   let stderr = '';
   const io = { stdout: (s) => { stdout += s; }, stderr: (s) => { stderr += s; } };
@@ -48,7 +49,10 @@ export async function main(argv, { env = process.env, cwd = process.cwd(), comma
     const { min, max } = cmd.positionals;
     if (parsed.positionals.length < min) throw new UsageError(`missing ${cmd.positionals.names[parsed.positionals.length] ?? 'argument'}`);
     if (max !== null && parsed.positionals.length > max) throw new UsageError(`too many arguments: ${parsed.positionals.slice(max).join(' ')}`);
-    const code = await cmd.run({ positionals: parsed.positionals, values: parsed.values, io, env, cwd, commands });
+    const extra = {};
+    if (plugins) extra.plugins = plugins;
+    if (getBrowser) extra.getBrowser = getBrowser;
+    const code = await cmd.run({ positionals: parsed.positionals, values: parsed.values, io, env, cwd, commands, ...extra });
     return done(code);
   } catch (e) {
     if (e instanceof UsageError) {
