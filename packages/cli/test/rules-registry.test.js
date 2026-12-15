@@ -79,3 +79,59 @@ test('appliesTo filters by segment and state', () => {
   assert.ok(appliesTo({ applies_to: { states: ['*'] } }, { states: ['NY'] }));
   assert.ok(appliesTo(r, {}));
 });
+
+// Phase 2 Step 2.2: applies_to.exclude_states.
+test('appliesTo: exclude_states and states across TX, CA, CA+TX and no site', () => {
+  const allButCa = { id: 'X-ALL-BUT-CA', applies_to: { exclude_states: ['CA'] } };
+  const caOnly = { id: 'X-CA-ONLY', applies_to: { states: ['CA'] } };
+  const starButCa = { id: 'X-STAR-BUT-CA', applies_to: { states: ['*'], exclude_states: ['CA'] } };
+  const teamButCaNy = { id: 'X-TEAM-BUT-CA-NY', applies_to: { segments: ['team'], exclude_states: ['CA', 'NY'] } };
+  const table = [
+    // [rule, scope, expected]
+    [allButCa, { states: ['TX'] }, true],
+    [allButCa, { states: ['CA'] }, false],
+    [allButCa, { states: ['CA', 'TX'] }, true], // still applies to the TX licence
+    [allButCa, {}, true], // no site: every rule in scope
+    [allButCa, { segment: 'solo_agent' }, true], // segment only, no states known
+    [caOnly, { states: ['TX'] }, false],
+    [caOnly, { states: ['CA'] }, true],
+    [caOnly, { states: ['CA', 'TX'] }, true],
+    [caOnly, {}, true],
+    [starButCa, { states: ['TX'] }, true],
+    [starButCa, { states: ['CA'] }, false],
+    [starButCa, { states: ['CA', 'TX'] }, true],
+    [teamButCaNy, { segment: 'team', states: ['CA', 'NY'] }, false],
+    [teamButCaNy, { segment: 'team', states: ['NY', 'WA'] }, true],
+    [teamButCaNy, { segment: 'solo_agent', states: ['WA'] }, false],
+    [allButCa, { states: [] }, true], // no licence states: nothing is excluded
+  ];
+  for (const [rule, scope, expected] of table) {
+    assert.equal(appliesTo(rule, scope), expected, `${rule.id} on ${JSON.stringify(scope)}`);
+  }
+  // The registry exposes the same function.
+  assert.equal(createRuleRegistry([allButCa]).appliesTo(allButCa, { states: ['CA'] }), false);
+});
+
+test('data validate: exclude_states accepted; a state in both states and exclude_states is DATA-SCHEMA', async () => {
+  const { main } = await import('../src/main.js');
+  const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');
+  const env = (root) => ({ env: { RE_ENGINE_NOW: '2026-12-15T12:00:00Z', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT });
+  const good = makeEngineRoot({ 'scoped/x.yaml': fakeRulesYaml([
+    { id: 'X-ALL-BUT-CA', check: 'engine.runner', severity: 'info', applies_to: { exclude_states: ['CA'] } },
+    { id: 'X-CA-ONLY', check: 'engine.runner', severity: 'info', applies_to: { states: ['CA'] } },
+    { id: 'X-STAR-BUT-CA', check: 'engine.runner', severity: 'info', applies_to: { states: ['*'], exclude_states: ['CA'] } },
+  ]) });
+  const bad = makeEngineRoot({ 'scoped/bad.yaml': fakeRulesYaml([
+    { id: 'X-BOTH', check: 'engine.runner', severity: 'info', applies_to: { states: ['TX', 'CA'], exclude_states: ['NY', 'CA'] } },
+  ]) });
+  try {
+    assert.ok(fs.existsSync(path.join(good, 'data', 'scoped', 'x.yaml')), 'nested extraData names create their directory');
+    const ok = await main(['data', 'validate', '--format', 'json'], env(good));
+    assert.equal(ok.exitCode, 0, ok.stdout);
+    const r = await main(['data', 'validate', '--format', 'json'], env(bad));
+    assert.equal(r.exitCode, 1);
+    const found = JSON.parse(r.stdout).findings;
+    assert.deepEqual(found.map((f) => [f.rule, f.location.field]), [['DATA-SCHEMA', '/rules/0/applies_to/exclude_states/1']]);
+    assert.match(found[0].message, /CA is listed in both states and exclude_states/);
+  } finally { removeEngineRoot(good); removeEngineRoot(bad); }
+});

@@ -8,7 +8,7 @@ const BASE_FILES = ['.claude-plugin/plugin.json', 'data/engine/core-rules.yaml',
 
 /**
  * YAML text of a data file holding fake rules (domain quality, provenance inherited from meta).
- * @param {Array<{ id: string, check: string, severity: string, confidence?: string, params?: object }>} rules
+ * @param {Array<{ id: string, check: string, severity: string, confidence?: string, params?: object, applies_to?: object }>} rules
  */
 export function fakeRulesYaml(rules, { id = 'fake-rules' } = {}) {
   const lines = [
@@ -20,18 +20,27 @@ export function fakeRulesYaml(rules, { id = 'fake-rules' } = {}) {
     lines.push(`  - id: ${r.id}`, `    description: Fake rule ${r.id} used by tests.`, '    category: quality', `    check: ${r.check}`, `    severity: ${r.severity}`);
     if (r.confidence) lines.push(`    confidence: ${r.confidence}`);
     if (r.params) lines.push(`    params: ${JSON.stringify(r.params)}`);
+    if (r.applies_to) lines.push(`    applies_to: ${JSON.stringify(r.applies_to)}`);
   }
   return `${lines.join('\n')}\n`;
 }
 
-/** Create a temp engine root (copy of the repo's plugin manifest, core rules and research files). */
+/**
+ * Create a temp engine root (copy of the repo's plugin manifest, core rules and research files).
+ * `extraData` maps names under `data/` to YAML text; nested names (`compliance/x.yaml`,
+ * `mls/test-mls.yaml`) get their directories created (Phase 2 Step 2.2).
+ */
 export function makeEngineRoot(extraData = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-root-'));
   for (const rel of BASE_FILES) {
     fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(root, rel));
   }
-  for (const [name, text] of Object.entries(extraData)) fs.writeFileSync(path.join(root, 'data', name), text);
+  for (const [name, text] of Object.entries(extraData)) {
+    const file = path.join(root, 'data', name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, text);
+  }
   return root;
 }
 

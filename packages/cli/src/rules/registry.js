@@ -35,8 +35,16 @@ export function createRuleRegistry(rules) {
 }
 
 /**
- * Whether a rule applies to a site context. Absent `applies_to` applies everywhere.
- * @param {{ applies_to?: { segments?: string[], states?: string[] } }} rule
+ * Whether a rule applies to a run's scope (the loaded site's, or the intake's in `intake validate`).
+ * Absent `applies_to` applies everywhere, and an unknown part of the scope (no segment, no states)
+ * filters nothing, so with neither a site nor an intake every rule is in scope (Phase 1 behaviour).
+ * - `segments`: the scope's segment must be listed.
+ * - `states`: at least one license state must be listed (`"*"` lists every state).
+ * - `exclude_states` (Phase 2): the rule applies to every state except these; a scope is out of scope
+ *   only when every one of its license states is excluded (a CA+TX site keeps a rule that excludes CA,
+ *   because the rule still applies to its TX licence).
+ * `applies_to.pages` is not a scope filter; checks use it per page (compliance-markup contract).
+ * @param {{ applies_to?: { segments?: string[], states?: string[], exclude_states?: string[] } }} rule
  * @param {{ segment?: string, states?: string[] }} [ctx]
  */
 export function appliesTo(rule, ctx = {}) {
@@ -45,6 +53,9 @@ export function appliesTo(rule, ctx = {}) {
   if (a.segments && ctx.segment !== undefined && !a.segments.includes(ctx.segment)) return false;
   if (a.states && !a.states.includes('*') && ctx.states !== undefined) {
     if (!ctx.states.some((s) => a.states.includes(s))) return false;
+  }
+  if (a.exclude_states && ctx.states !== undefined && ctx.states.length > 0) {
+    if (ctx.states.every((s) => a.exclude_states.includes(s))) return false;
   }
   return true;
 }

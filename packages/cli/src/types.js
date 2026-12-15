@@ -60,7 +60,7 @@
  * @property {(id: string) => Rule|undefined} get
  * @property {(id: string) => boolean} has
  * @property {() => Rule[]} all
- * @property {(rule: Rule, ctx: { segment?: string, states?: string[] }) => boolean} appliesTo
+ * @property {(rule: Rule, ctx: { segment?: string, states?: string[] }) => boolean} appliesTo   segments, states and exclude_states (Step 2.2)
  *
  * @typedef {Object} DataFile
  * @property {string} path      POSIX path relative to the engine root (or input path)
@@ -135,8 +135,10 @@
  * @property {RuleRegistry} rules
  * @property {DataSet} data            deep-frozen (C2)
  * @property {{ root: string, version: string, dataVersions: Record<string, number>, stale: object }} engine
+ * @property {Readonly<{ segment?: string, states?: string[] }>} scope   the run's `applies_to` scope (site, else intake; empty = everything in scope)
  * @property {any} [browser]
  * @property {(ruleId: string, f: { message: string, location?: object, fix?: string, evidence?: object, key?: string }) => void} report
+ * @property {(ruleId: string) => boolean} applies   whether the rule applies to `scope` (report only rules that do)
  */
 
 export {};

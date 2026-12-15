@@ -19,7 +19,17 @@ export function createRuleSchema(z, source = createSourceSchema(z)) {
     applies_to: z.strictObject({
       segments: z.array(segment(z)).optional(),
       states: z.array(z.union([stateCode(z), z.literal('*')], { error: 'Expected a state code or "*"' })).optional(),
+      // Phase 2 Step 2.2: every state except these (a site is out of scope only when all its license
+      // states are excluded). May not name a state that `states` names.
+      exclude_states: z.array(stateCode(z)).min(1).optional(),
       pages: z.array(z.enum(PAGE_KINDS)).optional(),
+    }).superRefine((a, ctx) => {
+      if (!a.exclude_states || !a.states) return;
+      a.exclude_states.forEach((s, i) => {
+        if (a.states.includes(s)) {
+          ctx.addIssue({ code: 'custom', path: ['exclude_states', i], message: `State ${s} is listed in both states and exclude_states` });
+        }
+      });
     }).optional(),
     params: z.record(z.string(), z.unknown()).optional(),
     severity: z.enum(SEVERITIES),

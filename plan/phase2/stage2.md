@@ -112,15 +112,56 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     checks `ctx.applies()` first reports nothing; a rule with a state in both lists fails `data validate`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Contracts updated; `npm run schemas:check` exits 0
-  - [ ] FOLLOW-UPS item "Extend applies_to with a state exclusion ... decide whether ctx.report() drops or
+  - [x] Test passes (pass signal observed)
+  - [x] Contracts updated; `npm run schemas:check` exits 0
+  - [x] FOLLOW-UPS item "Extend applies_to with a state exclusion ... decide whether ctx.report() drops or
         rejects" marked `(done in Phase 2, step 2.2)` for its first two parts
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
-- **Evidence:**
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** (2026-12-15, Node 22.23.5)
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/rules-registry.test.js
+    packages/cli/test/check-plugins.test.js` → exit 0, `# tests 15 # pass 15 # fail 0`. New tests: the
+    `appliesTo` table (X-ALL-BUT-CA, X-CA-ONLY, `["*"]`+exclude, segment+exclude over TX, CA, CA+TX, no site,
+    empty states); `data validate` on a temp root accepts `exclude_states` and gives exactly
+    DATA-SCHEMA at `/rules/0/applies_to/exclude_states/1` for CA in both lists (exit 1); a fake plugin
+    reporting X-CA-ONLY on harbor (TX) → status `crashed`, CHECK-CRASHED "reported rule X-CA-ONLY, which does
+    not apply to this run (segment solo_agent, license states TX)", exit 2, finding not recorded; with
+    `ctx.applies()` first → status `ran`, only X-ALL-BUT-CA, exit 0; a temp CA copy of harbor mirrors it
+    (X-ALL-BUT-CA crashes, X-CA-ONLY kept); no site → both reported, exit 0, scope `{}`; `intake validate`
+    on harbor's intake uses the intake's scope (crash exit 2 / careful exit 0); `runScope` unit test.
+  - `npm run schemas:export` regenerated `data/schema/{rule,data-file,state-profile,mls-profile,term-list}.schema.json`
+    (each embeds the rule schema; +`exclude_states` only); `npm run schemas:check` → exit 0, "JSON Schemas up
+    to date (19 files)".
+  - Regression gate: `npm test` exit 0 (486 tests, 485 pass, 0 fail, 1 skipped: the existing root-only J1-19
+    test); `node packages/cli/bin/re-engine.js data validate` exit 0 ("Result: PASS (exit 0)");
+    `bash scripts/acceptance/phase-1.sh` exit 0, `ALL PASS`; `npm run test:coverage` exit 0 (all files
+    99.62 lines / 96.88 branches / 98.73 functions; `rules/registry.js` 100/97.87/100, `checks/runner.js`
+    100/95.97/100, `data/rule.js` 100/100/100). No dependency added; no `.claude-plugin/`, `.mcp.json` or
+    `packages/mcp` change (plugin validate not required).
+  - Files: `packages/schema/src/data/rule.js` (`applies_to.exclude_states`, no overlap with `states`),
+    `packages/cli/src/rules/registry.js` (`appliesTo` handles `exclude_states`, documented),
+    `packages/cli/src/checks/runner.js` (`runScope`, frozen `ctx.scope`, `ctx.applies()`, out-of-scope
+    `ctx.report()` → CHECK-CRASHED), `test/helpers/engine-root.js` (nested `extraData` directories;
+    `fakeRulesYaml` takes `applies_to`), `packages/cli/test/rules-registry.test.js`,
+    `packages/cli/test/check-plugins.test.js`, `data/schema/*.schema.json` (regenerated),
+    `docs/contracts/check-plugins.md` (context rows `scope`, `applies`; A14 section replaced),
+    `docs/contracts/data-files.md` (`applies_to` row and scope paragraph), `plan/FOLLOW-UPS.md`.
+    Outside the listed deliverables: `packages/cli/src/types.js` (CheckContext/RuleRegistry JSDoc for the new
+    context keys) and `test/repo/docs.test.js` (see below).
+  - Phase 1 test updated (not weakened): `test/repo/docs.test.js` asserted the Phase 1 sentences "A rule's
+    severity never varies; Phase 2 extends `applies_to` …" and "`applies_to` is advisory in Phase 1", which
+    the step replaces as its deliverable says; it now asserts the Phase 2 sentences (exclude_states split,
+    out-of-scope CHECK-CRASHED, `ctx.applies`) and that the advisory sentence is gone. The `applies_to.pages`
+    reservation assertion is unchanged (Step 2.3 defines page kinds).
 - **Notes:**
+  - Decisions where the plan names only the behaviour: `exclude_states` takes state codes only (no `"*"`) and
+    needs at least one; a scope with an empty license-state list excludes nothing; `applies_to.pages` is not
+    a scope filter (Step 2.3). The scope comes from the loaded site's `site.yaml` (`segment`,
+    `identity.license_states`) when `--site` is given (an invalid `site.yaml` gives an empty scope), else from
+    the intake in `intake validate`; `ctx.scope` exposes it to plugins. `ctx.applies()` of an unknown rule id
+    returns false.
+  - FOLLOW-UPS: the third part (page kinds) stays open for Step 2.3.
 
 ## Step 2.3: Compliance markup contract, page kinds and markup helpers
 - **Goal:** `docs/contracts/compliance-markup.md` defines how pages mark what compliance checks verify and

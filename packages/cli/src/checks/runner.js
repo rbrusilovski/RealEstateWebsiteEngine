@@ -12,7 +12,7 @@ import { cappedAdder, OVERFLOW_KEY } from '../model/cap.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
-import { ENGINE_PRODUCERS } from '../rules/registry.js';
+import { ENGINE_PRODUCERS, appliesTo } from '../rules/registry.js';
 import { getBrowser as defaultGetBrowser } from './browser-provider.js';
 import { defaultPlugins } from './index.js';
 
@@ -28,6 +28,34 @@ export function selectPlugins(plugins, { only = [], release = false, command = '
 }
 
 /**
+ * The run's scope for `applies_to` (Phase 2 Step 2.2): the loaded site's segment and license states
+ * (`content/site/site.yaml`, authoritative after scaffolding), else the intake's in `intake validate`.
+ * A site whose site.yaml did not validate, or a run with neither a site nor an intake, has an empty
+ * scope, and every rule is then in scope (Phase 1 behaviour).
+ * @param {{ site?: any, intake?: any }} inputs
+ * @returns {Readonly<{ segment?: string, states?: string[] }>}
+ */
+export function runScope(inputs = {}) {
+  const pick = (segment, states) => Object.freeze({
+    ...(typeof segment === 'string' ? { segment } : {}),
+    ...(Array.isArray(states) ? { states: Object.freeze([...states]) } : {}),
+  });
+  if (inputs.site) {
+    const c = inputs.site.config;
+    return c ? pick(c.segment, c.identity?.license_states) : pick();
+  }
+  if (inputs.intake?.data) return pick(inputs.intake.data.segment, inputs.intake.data.license_states);
+  return pick();
+}
+
+const describeScope = (scope) => {
+  const parts = [];
+  if (scope.segment !== undefined) parts.push(`segment ${scope.segment}`);
+  if (scope.states !== undefined) parts.push(`license states ${scope.states.join(', ') || '(none)'}`);
+  return parts.join(', ');
+};
+
+/**
  * Run plugins over the given inputs and collect findings (no suppressions or acknowledgments).
  * @param {{ plugins: any[], rules: any, data: any, engine: object, inputs: { dist?: any, site?: any, intake?: any },
  *   options: { release: boolean, only: string[], now: Date, browser: boolean, command: string }, getBrowser?: Function }} p
@@ -38,6 +66,11 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
   const errors = [];
   const runnerFinding = (ruleId, f) => findings.push(makeFinding(rules.get(ruleId), { ...f, location: { root: 'engine', ...f.location } }));
   const rulesToConfirm = new Map();
+  const scope = runScope(inputs);
+  const inScope = (ruleId) => {
+    const r = rules.get(ruleId);
+    return r ? appliesTo(r, scope) : false;
+  };
 
   for (const plugin of plugins) {
     const started = process.hrtime.bigint();
@@ -58,8 +91,10 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
       rules,
       data,
       engine,
+      scope,
       browser: undefined,
       report: null,
+      applies: inScope,
     };
     if (plugin.needsBrowser) {
       if (!options.browser) {
@@ -85,6 +120,12 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
     ctx.report = (ruleId, f) => {
       if (!plugin.rules.includes(ruleId)) {
         crash ??= `reported undeclared rule ${ruleId}`;
+        return;
+      }
+      // Step 2.2: a finding for a rule outside the run's scope is a plugin bug, never dropped silently;
+      // plugins test ctx.applies(ruleId) first.
+      if (!inScope(ruleId)) {
+        crash ??= `reported rule ${ruleId}, which does not apply to this run (${describeScope(scope)}); check ctx.applies() first`;
         return;
       }
       const root = f.location?.root ?? (plugin.inputs.includes('dist') ? 'dist' : 'site');

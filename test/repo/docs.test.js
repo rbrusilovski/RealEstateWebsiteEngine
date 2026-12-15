@@ -71,9 +71,14 @@ test('J1-4: contracts document producers, reserved fields and the authoritative 
     assert.ok(doc(f).includes('`intake.acknowledgments` is reserved for onboarding decisions'), `${f}: intake.acknowledgments statement missing`);
     assert.ok(doc(f).includes('consumed by `intake validate` from Phase 2'), `${f}: Phase 2 consumer missing`);
   }
-  assert.ok(doc('check-plugins.md').includes("A rule's severity never varies; Phase 2 extends `applies_to` with a state exclusion (or equivalent) when it adds the first state split"));
+  // Phase 2 Step 2.2: the A14 paragraph now states the exclude_states split and the out-of-scope policy.
+  assert.ok(doc('check-plugins.md').includes("A rule's severity never varies. A requirement whose severity differs by state is two rule ids"));
+  assert.ok(doc('check-plugins.md').includes('`ctx.report()` of a rule that does not apply to the run\'s scope'));
+  assert.ok(doc('check-plugins.md').includes('It is never dropped silently. Plugins call `ctx.applies(ruleId)` before reporting a scoped rule'));
   assert.ok(!doc('check-plugins.md').includes('defines two rule ids with `applies_to.states`'), 'old A14 claim still present');
-  assert.ok(doc('data-files.md').includes('`applies_to` is advisory in Phase 1'));
+  assert.ok(!doc('data-files.md').includes('`applies_to` is advisory in Phase 1'), 'Phase 1 advisory paragraph replaced in Step 2.2');
+  assert.ok(doc('data-files.md').includes('`exclude_states` lists states it does not apply to'));
+  assert.ok(doc('data-files.md').includes('rejects a finding for a rule outside the run\'s scope as a plugin bug (`CHECK-CRASHED`, exit 2'));
   assert.ok(doc('data-files.md').includes('`applies_to.pages` is reserved until the Phase 2 compliance-markup contract defines page kinds'));
   for (const f of ['content-model.md', 'intake-and-brief.md']) {
     assert.ok(doc(f).includes('after scaffolding, `content/site/site.yaml` is authoritative for builds and `check`'), `${f}: authoritative statement missing`);

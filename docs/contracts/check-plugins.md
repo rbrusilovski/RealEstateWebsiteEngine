@@ -28,9 +28,11 @@ Code: `packages/cli/src/checks/` (`registry.js`, `runner.js`, `index.js`, `brows
 | `dist` | `{ root, pages: Page[], files: DistFile[] }` or null. `Page = { file, urlPath, size, html, utf8, tree(), parseErrors() }` (parse5 tree with source locations, memoised). `DistFile = { file, ext, size, readText(), readBytes({ maxBytes }) }` for every regular file (C3). `readText()` is for text files (UTF-8) and has the loader's guarantees too: it throws an engine error naming the file when the file is no longer a regular file inside the dist root (for example a symbolic link swapped in after loading) or is larger than 5 MB (J2-13); binary files (images, fonts) are read with `readBytes()`, which returns a Buffer with the loader's guarantees (a regular file, never a symbolic link, real path inside the dist root) and throws an engine error naming the file when it is larger than `maxBytes` (default 50 MB) |
 | `site` | `SiteModel` or null: `{ root, config, entries: Map<collection, Entry[]>, intake, intakeDoc, brief, briefDoc, suppressionsFile, issues }`; `Entry = { id, collection, file, abs, raw, data, valid, body, bodyStartLine, locate(path) }` |
 | `intake` | `{ file, data, raw }` (intake-validate plugins) or null |
-| `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` |
+| `rules` | rule registry: `get(id)`, `has(id)`, `all()`, `appliesTo(rule, { segment, states })` (honours `segments`, `states` and `exclude_states`) |
 | `data` | the DataSet, deep-frozen (C2): `{ files: [{ path, root, meta, body }], byId(metaId), byKind(kind), rules, issues }`. Plugins read data only through it; any mutation throws |
 | `engine` | `{ root, version, dataVersions, stale: { days, oldest, stale, items } }`; `oldest` is the earliest date over every compliance file's `meta.last_verified` and each of its rules' effective `last_verified` (J3-3) |
+| `scope` | the run's `applies_to` scope, frozen: `{ segment?, states? }` from the loaded site's `site.yaml` (`segment`, `identity.license_states`), else from the intake in `intake validate`; empty with neither (or when `site.yaml` did not validate) |
+| `applies(ruleId)` | whether the rule applies to `scope` (`rules.appliesTo`); a plugin calls it before reporting a scoped rule |
 | `browser` | a browser handle for `needsBrowser` plugins when one is available (Phase 3) |
 | `report(ruleId, { message, location?, fix?, evidence?, key? })` | records a finding built from the rule's metadata; severity always comes from the rule (K6) |
 
@@ -115,12 +117,21 @@ silently never evaluated (J1-3). Phase 2 defines how rules whose producer arrive
 info-only unverified rules, are represented, and builds "Rules to confirm" from data (see
 the project's `process/CARRY-FORWARD.md`).
 
-## Severity by state (A14)
+## Severity by state and out-of-scope findings (A14, Phase 2)
 
-A rule's severity never varies; Phase 2 extends `applies_to` with a state exclusion (or equivalent) when
-it adds the first state split (e.g. altered images: blocker in CA, warning elsewhere). In Phase 1
-`applies_to` is advisory: plugins call `rules.appliesTo(rule, site)`, and `applies_to.pages` is reserved
-until the Phase 2 compliance-markup contract defines page kinds.
+A rule's severity never varies. A requirement whose severity differs by state is two rule ids: one scoped
+to the stricter states with `applies_to.states`, the other to every other state with
+`applies_to.exclude_states` (e.g. altered images: a blocker id with `states: [CA]` and a warning id with
+`exclude_states: [CA]`). A site licensed in several states is out of scope for an `exclude_states` rule
+only when every one of its license states is excluded.
+
+The runner enforces scope. `ctx.report()` of a rule that does not apply to the run's scope (`ctx.scope`:
+the loaded site's segment and license states, or the intake's in `intake validate`) is a plugin bug: the
+finding is not recorded, the plugin's status is `crashed` with a `CHECK-CRASHED` finding naming the rule
+and the scope, and the run exits 2. It is never dropped silently. Plugins call `ctx.applies(ruleId)` before
+reporting a scoped rule. With neither a site nor an intake (or a `site.yaml` that did not validate) the
+scope is empty and every rule is in scope, as in Phase 1. `applies_to.pages` is not a scope filter; it is
+reserved until the Phase 2 compliance-markup contract defines page kinds.
 
 ## Browser provider
 
