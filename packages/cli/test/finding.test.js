@@ -69,3 +69,15 @@ test('finalizeFindings suffixes colliding ids deterministically', () => {
   assert.equal(out[2].id, `${out[0].id}-3`);
   assert.equal(findingSchema.safeParse(out[2]).success, true);
 });
+
+test('J1-10: finalizeFindings is idempotent (existing ids kept)', async () => {
+  const { finalizeFindings, makeFinding } = await import('../src/model/finding.js');
+  const rule = { id: 'X-RULE', severity: 'warn', category: 'quality', check: 'core.x', confidence: 'engine', non_suppressible: false };
+  const a = makeFinding(rule, { message: 'a', location: { file: 'f', line: 1 } });
+  const b = makeFinding(rule, { message: 'b', location: { file: 'f', line: 2 } });
+  const once = finalizeFindings([b, a]).map((f) => f.id);
+  assert.equal(once[1], `${once[0]}-2`);
+  const c = makeFinding({ ...rule, id: 'A-RULE' }, { message: 'c' });
+  const twice = finalizeFindings([a, c, b]);
+  assert.deepEqual(twice.filter((f) => f.rule === 'X-RULE').map((f) => f.id), once);
+});

@@ -111,3 +111,56 @@ test('suppressions without a brief are invalid', async () => {
     assert.equal(byRule(rep, 'BRIEF-UNAPPROVED-CHECK').length, 1);
   } finally { removeCopy(site); }
 });
+
+test('J1-10: duplicate fingerprints get final ids before suppressions and acknowledgments match', async () => {
+  const { defaultPlugins } = await import('../src/checks/index.js');
+  const { makeEngineRoot, removeEngineRoot, fakeRulesYaml } = await import('../../../test/helpers/engine-root.js');
+  const { editYaml } = await import('../../../test/helpers/fixture-copy.js');
+  const root = makeEngineRoot({ 'fake.yaml': fakeRulesYaml([
+    { id: 'FAKE-DUP', check: 'fake.dup', severity: 'blocker' },
+    { id: 'FAKE-DUPCONFIRM', check: 'fake.dup', severity: 'confirm' },
+  ]) });
+  // Same rule, same location fields and key -> same fingerprint; lines differ so the order is fixed.
+  const dup = {
+    id: 'fake.dup', title: 'Dup', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-DUP', 'FAKE-DUPCONFIRM'],
+    run(ctx) {
+      for (const rule of ['FAKE-DUP', 'FAKE-DUPCONFIRM']) {
+        ctx.report(rule, { message: 'first', location: { file: 'index.html', line: 1 } });
+        ctx.report(rule, { message: 'second', location: { file: 'index.html', line: 2 } });
+      }
+    },
+  };
+  const go = async ({ supp, acks }) => {
+    const site = copyFixture(fixture('clients/harbor-solo-tx'));
+    try {
+      if (supp) fs.writeFileSync(path.join(site, 'suppressions.yaml'), supp);
+      if (acks) editYaml(path.join(site, 'content/site/site.yaml'), (d) => d.setIn(['compliance'], { acknowledged: acks }));
+      const r = await main(['check', 'test/fixtures/html/minimal', '--site', site, '--format', 'json', '--only', 'fake.dup'], {
+        env: { ...ENV, RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, dup],
+      });
+      return JSON.parse(r.stdout);
+    } finally { removeCopy(site); }
+  };
+  try {
+    const base = await go({});
+    const ids = byRule(base, 'FAKE-DUP').map((f) => [f.message, f.id]);
+    assert.equal(ids.length, 2);
+    const [[, first], [, second]] = ids;
+    assert.equal(second, `${first}-2`);
+    const cids = byRule(base, 'FAKE-DUPCONFIRM').map((f) => f.id);
+    const supp = (finding) => `schema_version: 1\nsuppressions:\n  - rule: FAKE-DUP\n    target:\n      finding: "${finding}"\n    justification: Brief signature move, this duplicate is the intended repeated element.\n    brief_ref: signature_move\n    added_by: Fixture Operator\n    date: 2026-12-15\n`;
+    for (const [target, suppressedMsg] of [[second, 'second'], [first, 'first']]) {
+      const r = await go({ supp: supp(target) });
+      const fs2 = byRule(r, 'FAKE-DUP');
+      assert.deepEqual(fs2.filter((f) => f.status === 'suppressed').map((f) => f.message), [suppressedMsg], target);
+      assert.deepEqual(fs2.filter((f) => f.status === 'open').length, 1);
+      assert.deepEqual(byRule(r, 'SUPPRESSION-UNUSED'), [], target);
+    }
+    const ack = (target) => [{ rule: 'FAKE-DUPCONFIRM', target, by: 'Fixture Broker', role: 'broker', date: '2026-12-15', note: 'Reviewed with the broker of record.' }];
+    for (const [target, ackMsg] of [[cids[1], 'second'], [cids[0], 'first']]) {
+      const r = await go({ acks: ack(target) });
+      assert.deepEqual(byRule(r, 'FAKE-DUPCONFIRM').filter((f) => f.status === 'acknowledged').map((f) => f.message), [ackMsg], target);
+      assert.deepEqual(byRule(r, 'ACK-UNUSED'), [], target);
+    }
+  } finally { removeEngineRoot(root); }
+});

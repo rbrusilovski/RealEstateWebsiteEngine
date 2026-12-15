@@ -7,7 +7,7 @@ import { loadDist } from '../dist/load-dist.js';
 import { loadSite } from '../site/load-site.js';
 import { loadSuppressions, applySuppressions } from '../suppressions/apply.js';
 import { applyAcknowledgments } from '../acknowledgments/apply.js';
-import { makeFinding } from '../model/finding.js';
+import { makeFinding, finalizeFindings } from '../model/finding.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
@@ -178,9 +178,14 @@ export async function runChecks(opts, { plugins = defaultPlugins, getBrowser } =
   findings.push(...run.findings);
 
   if (site) {
+    // J1-10: final ids (sort + duplicate suffixes) before matching, so `RULE#h-2` can be targeted and
+    // `RULE#h` matches only the first of the duplicates.
+    const final = finalizeFindings(findings);
+    findings.length = 0;
+    findings.push(...final);
     const makeSiteFinding = (ruleId, f) => makeFinding(rules.get(ruleId), { ...f, location: { root: 'site', ...f.location } });
-    findings.push(...applyAcknowledgments(findings, { entry: site.entries.get('site')[0], rules, makeSiteFinding }));
-    findings.push(...applySuppressions(findings, supp, { rules, brief: site.briefDoc?.raw ?? null, now, makeSiteFinding }));
+    findings.push(...applyAcknowledgments(final, { entry: site.entries.get('site')[0], rules, makeSiteFinding }));
+    findings.push(...applySuppressions(final, supp, { rules, brief: site.briefDoc?.raw ?? null, now, makeSiteFinding }));
   }
 
   return buildReport({

@@ -147,15 +147,23 @@ export function compareFindings(a, b) {
     || cmpStr(a.id, b.id);
 }
 
-/** Sort findings and disambiguate colliding ids with -2, -3 suffixes (deterministic). */
+/**
+ * Sort findings and disambiguate colliding ids with -2, -3 suffixes (deterministic). Idempotent: an id
+ * that is already unique (including one suffixed by an earlier call) is kept (J1-10).
+ */
 export function finalizeFindings(findings) {
   const sorted = [...findings].sort(compareFindings);
-  const seen = new Map();
+  const used = new Set();
+  const next = new Map();
   for (const f of sorted) {
+    if (!used.has(f.id)) { used.add(f.id); continue; }
     const base = f.id.replace(/-\d+$/, '');
-    const n = (seen.get(base) ?? 0) + 1;
-    seen.set(base, n);
-    if (n > 1) f.id = `${base}-${n}`;
+    let n = next.get(base) ?? 1;
+    let id;
+    do { n += 1; id = `${base}-${n}`; } while (used.has(id));
+    next.set(base, n);
+    f.id = id;
+    used.add(id);
   }
   return sorted;
 }
