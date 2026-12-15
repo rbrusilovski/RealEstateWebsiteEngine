@@ -140,7 +140,7 @@ test('--out-dir writes report.md and report.json', async () => {
     const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--out-dir', path.join(out, 'nested')]);
     assert.equal(r.exitCode, 0);
     assert.equal(fs.readFileSync(path.join(out, 'nested', 'report.md'), 'utf8'), r.stdout);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 5); // Phase 2 Step 2.5 bumped core-rules to version 5
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 6); // Phase 2 Steps 2.5 and 2.6 bumped core-rules to version 6
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 

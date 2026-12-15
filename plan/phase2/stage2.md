@@ -408,11 +408,38 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     case behaves as the step chose.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Core-rules version bumped; CHANGELOG and architecture counts in step (`test/repo/docs.test.js`)
-  - [ ] FOLLOW-UPS item "reword the fix line ... overflow" marked done (step 2.6)
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Core-rules version bumped; CHANGELOG and architecture counts in step (`test/repo/docs.test.js`)
+  - [x] FOLLOW-UPS item "reword the fix line ... overflow" marked done (step 2.6)
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/schema-bounded.test.js`: exit 0,
+    `# tests 6 # pass 6 # fail 0`. The md report of `intake validate` for the harbor intake with 140 000 invalid
+    `people[0].licenses` beside 200 000 valid `mls.names` has exactly one `INTAKE-SCHEMA` line ("Too many schema
+    errors to list; validation stopped ...") followed by `Fix: Correct the field named in the message; if
+    validation stopped, find the list with very many invalid items.`; the loaded core rules give that fix for
+    `CONTENT-SCHEMA`, `INTAKE-SCHEMA`, `BRIEF-SCHEMA` and `DATA-SCHEMA`; the knowledge case (step's choice:
+    reword) shows `KNOWLEDGE-FRONTMATTER`'s new fix in the md report of `data validate
+    test/fixtures/knowledge/bad-no-frontmatter.md`, and a root-level frontmatter issue still maps to
+    `KNOWLEDGE-FRONTMATTER`.
+  - Regression gate: `npm test` exit 0 (`# tests 519 # pass 518 # fail 0 # skipped 1`, the pre-existing J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `node
+    packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash scripts/acceptance/phase-1.sh` ends `ALL
+    PASS` (its coverage step: all files 99.66/96.77/98.73). No `packages/*/src` change, so `npm run
+    test:coverage` is not required by the gate; no plugin files changed, so no `claude plugin validate .`.
+  - Files: `data/engine/core-rules.yaml` (five fix lines, version 5 -> 6; still 43 rules),
+    `packages/cli/test/schema-bounded.test.js` (two Step 2.6 tests), `CHANGELOG.md` (Phase 2 entry; Phase 1
+    entry's count sentence names version 6, count 43 unchanged), `plan/FOLLOW-UPS.md`, `plan/phase2/PLAN.md`.
+  - Phase 1 test updated (not weakened): `packages/cli/test/data-validate.test.js` (`--out-dir` test reads
+    `data_versions['core-rules']` 6 after the bump). No golden contains a fix text, so none changed.
 - **Notes:**
+  - Knowledge case: `KNOWLEDGE-FRONTMATTER`'s fix was reworded ("Add frontmatter with title, sources,
+    last_checked, confidence and verify_note, or correct the field named in the message; if validation stopped,
+    find the list with very many invalid items.") instead of routing its overflow to `DATA-SCHEMA`: routing
+    would change `packages/schema/src/primitives.js` and `packages/cli/src/data/load-data.js`, outside the
+    step's deliverables. The knowledge frontmatter schema has no list nested inside a list element, so the
+    overflow cannot occur there today (a note with 140 000 invalid `sources` gives capped
+    `DATA-SOURCES-MISSING` findings, tried by hand); the reworded fix covers it if the schema ever gains one.
+  - `docs/architecture.md` states no rule count; the rule count did not change (43).

@@ -5,7 +5,7 @@ meta:
   title: Engine core rules
   kind: rules
   domain: engine
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: engine
   sources:
@@ -167,7 +167,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Correct the field named in the message."
+    fix: "Correct the field named in the message; if validation stopped, find the list with very many invalid items."
   - id: CONTENT-LAYOUT
     description: "A file or directory under content/ is not part of the site layout, or an entry file name is not a valid id."
     category: content
@@ -287,7 +287,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Correct the field named in the message."
+    fix: "Correct the field named in the message; if validation stopped, find the list with very many invalid items."
   - id: BRIEF-SCHEMA
     description: "The direction brief does not match the brief schema."
     category: content
@@ -299,7 +299,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Correct the field named in the message."
+    fix: "Correct the field named in the message; if validation stopped, find the list with very many invalid items."
   - id: BRIEF-UNAPPROVED
     description: "The direction brief has no approved_by, so it is still a draft."
     category: content
@@ -383,7 +383,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Correct the field named in the message."
+    fix: "Correct the field named in the message; if validation stopped, find the list with very many invalid items."
   - id: DATA-SOURCES-MISSING
     description: "A rule or file has no valid sources (effective), or a compliance source lacks a url and retrieved date."
     category: data
@@ -479,7 +479,7 @@ rules:
         evidence_label: E
     last_verified: 2026-12-15
     non_suppressible: true
-    fix: "Add frontmatter with title, sources, last_checked, confidence and verify_note."
+    fix: "Add frontmatter with title, sources, last_checked, confidence and verify_note, or correct the field named in the message; if validation stopped, find the list with very many invalid items."
   - id: DATA-STALE
     description: "A rule, data file or knowledge note was last verified more than the allowed number of days ago."
     category: data
