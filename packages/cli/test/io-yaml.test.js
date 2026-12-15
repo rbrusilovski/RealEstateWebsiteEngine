@@ -70,3 +70,24 @@ test('parseYamlFile reads from disk', () => {
     assert.deepEqual(parseYamlFile(path.join(dir, 'a.yaml')).value, { x: 1 });
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('J1-27: YAML 1.1 tags and directives are parse errors with a position', () => {
+  for (const [text, line] of [
+    ['a: 1\nb: !!binary aGVsbG8=\n', 2],
+    ['a: !!set {x, y}\n', 1],
+    ['a: !!timestamp 2099-01-01\n', 1],
+    ['a: !!omap [ {a: 1} ]\n', 1],
+  ]) {
+    const r = parseYamlText(text);
+    assert.equal(r.ok, false, text);
+    assert.equal(r.errors[0].line, line, text);
+    assert.ok(r.errors[0].column >= 1, text);
+  }
+  const v = parseYamlText('# header\n%YAML 1.1\n---\na: 2099-01-01\nb: yes\n');
+  assert.equal(v.ok, false);
+  assert.deepEqual([v.errors[0].code, v.errors[0].line, v.errors[0].column], ['YAML_VERSION', 2, 1]);
+  assert.match(v.errors[0].message, /only YAML 1\.2/);
+  const ok12 = parseYamlText('%YAML 1.2\n---\na: 2099-01-01\nb: yes\nc: !!str 5\n');
+  assert.equal(ok12.ok, true);
+  assert.deepEqual(ok12.value, { a: '2099-01-01', b: 'yes', c: '5' });
+});

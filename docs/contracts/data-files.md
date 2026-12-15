@@ -75,7 +75,11 @@ One root cause gives one finding (C10): a missing or invalid `sources`, `last_ve
 `confidence` maps to `DATA-SOURCES-MISSING`, `DATA-LAST-VERIFIED-MISSING`, `DATA-VERIFY-NOTE-MISSING` or
 `DATA-CONFIDENCE-INVALID` (also for policy item 1), and checks depending on that field are skipped for
 that rule. Other violations are `DATA-SEVERITY-POLICY`; YAML problems (syntax, duplicate keys, unknown
-tags, multiple documents, alias bombs) are `DATA-YAML-PARSE` (first error only); duplicates of a rule id
+tags, multiple documents, alias bombs) are `DATA-YAML-PARSE` (first error only). Every YAML input (data,
+knowledge, site content, intake, brief, suppressions) is parsed as YAML 1.2 with the core schema only: YAML 1.1
+tags such as `!!timestamp`, `!!binary` or `!!set`, and a `%YAML` directive naming any version other than 1.2,
+are parse errors with their position (J1-27); in site files they are `CONTENT-SCHEMA` (or `INTAKE-SCHEMA` /
+`BRIEF-SCHEMA`); duplicates of a rule id
 or `meta.id` are `DATA-DUPLICATE-ID`; everything else is `DATA-SCHEMA`.
 
 With default paths, `data validate` also checks that every rule's `check` is an engine producer or a

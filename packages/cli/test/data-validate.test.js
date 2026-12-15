@@ -266,3 +266,23 @@ test('J1-20: an explicit path with no data files exits 2; a schema/ directory ou
   const explicitEngineData = await run(['data', 'validate', 'data', '--format', 'json']);
   assert.equal(explicitEngineData.exitCode, 0, explicitEngineData.stdout);
 });
+
+test('J1-27: !!timestamp and a %YAML 1.1 directive in data -> DATA-YAML-PARSE', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-yaml11-'));
+  try {
+    const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+    const cases = {
+      'timestamp.yaml': good.replace('  last_verified: 2026-12-01\n  confidence: primary', '  last_verified: !!timestamp 2099-01-01\n  confidence: primary'),
+      'yaml11.yaml': `%YAML 1.1\n---\n${good}`,
+    };
+    for (const [name, text] of Object.entries(cases)) {
+      assert.notEqual(text, good, name);
+      fs.writeFileSync(path.join(dir, name), text);
+      const r = await run(['data', 'validate', path.join(dir, name), '--format', 'json']);
+      assert.equal(r.exitCode, 1, name);
+      const f = JSON.parse(r.stdout).findings;
+      assert.deepEqual(f.map((x) => x.rule), ['DATA-YAML-PARSE'], name);
+      assert.ok(f[0].location.line >= 1, name);
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

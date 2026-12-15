@@ -24,12 +24,26 @@ function posOf(err, lineCounter, lineOffset) {
  */
 export function parseYamlText(text, { lineOffset = 0 } = {}) {
   const lineCounter = new LineCounter();
-  const doc = parseDocument(text, { lineCounter, uniqueKeys: true, prettyErrors: true });
+  // J1-27: YAML 1.2 core schema only; no YAML 1.1 types (timestamp, binary, set, omap, yes/no booleans).
+  // An explicit tag the core schema does not know (`!!timestamp`, `!!binary`, `!!set`, …) is a
+  // TAG_RESOLVE_FAILED warning, which is a parse error here.
+  const doc = parseDocument(text, { lineCounter, uniqueKeys: true, prettyErrors: true, version: '1.2', schema: 'core', resolveKnownTags: false });
   const errors = [...doc.errors, ...doc.warnings].map((e) => ({
     message: String(e.message).split('\n')[0],
     code: e.code ?? 'YAML_ERROR',
     ...posOf(e, lineCounter, lineOffset),
   }));
+  const directive = doc.directives?.yaml;
+  if (directive?.explicit && directive.version !== '1.2' && !errors.some((e) => e.code === 'BAD_DIRECTIVE')) {
+    const at = /^%YAML\b/m.exec(text);
+    const pos = at ? lineCounter.linePos(at.index) : null;
+    errors.unshift({
+      message: `%YAML ${directive.version} directive: only YAML 1.2 is accepted`,
+      code: 'YAML_VERSION',
+      line: pos ? pos.line + lineOffset : null,
+      column: pos ? pos.col : null,
+    });
+  }
 
   const locate = (path) => {
     let node = doc.contents;

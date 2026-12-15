@@ -282,3 +282,16 @@ test('J1-15: unknown keys are reported one per key, at the key (claim title on l
     assert.deepEqual(hits.map((x) => [x.location.line, x.location.field]), [[10, '/source/pages'], [11, '/source/edition']]);
   } finally { removeCopy(site); }
 });
+
+test('J1-27: a !!timestamp value in site content -> CONTENT-SCHEMA', async () => {
+  const site = copyFixture(HARBOR);
+  try {
+    const f = path.join(site, 'content/posts/winter-market-notes.md');
+    fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('date: 2026-12-01', 'date: !!timestamp 2026-12-01'));
+    const r = await main(['content', 'validate', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    assert.equal(r.exitCode, 1);
+    const hits = JSON.parse(r.stdout).findings.filter((x) => x.location.file === 'content/posts/winter-market-notes.md');
+    assert.deepEqual(hits.map((x) => [x.rule, x.location.line]), [['CONTENT-SCHEMA', 5]]);
+    assert.match(hits[0].message, /Unresolved tag/);
+  } finally { removeCopy(site); }
+});
