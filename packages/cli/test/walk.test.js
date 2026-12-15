@@ -45,6 +45,6 @@ test('readTextCapped refuses symlinks and oversize files', () => {
     assert.ok(big.size > 100); // J1-13: the size is reported for the message
     assert.deepEqual(readTextCapped(path.join(t.root, 'link.html')), { ok: false, reason: 'symlink' });
     assert.equal(readTextCapped(path.join(t.root, 'link.html'), { allowSymlink: true }).ok, true);
-    assert.deepEqual(readTextCapped(t.root), { ok: false, reason: 'not-file' });
+    assert.deepEqual(readTextCapped(t.root), { ok: false, reason: 'not-file', directory: true });
   } finally { t.cleanup(); }
 });

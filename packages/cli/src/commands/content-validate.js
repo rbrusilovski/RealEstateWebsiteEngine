@@ -1,9 +1,7 @@
 // `re-engine content validate <site-dir>` (plan 6.1).
-import fs from 'node:fs';
 import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
 import { prepareValidate, requirePath, reportTodoDrafts, finishValidate } from './validate-shared.js';
 import { findingSink, loadSite } from '../site/load-site.js';
-import { EngineError } from '../util/errors.js';
 import { runValidatePlugins } from '../checks/runner.js';
 import { defaultPlugins } from '../checks/index.js';
 
@@ -24,8 +22,7 @@ export const contentValidateCommand = {
   positionals: { min: 1, max: 1, names: ['site-dir'] },
   async run({ positionals, values, io, env, cwd, plugins = defaultPlugins, getBrowser }) {
     const run = prepareValidate({ values, env });
-    const abs = requirePath(cwd, positionals[0], 'site directory');
-    if (!fs.statSync(abs).isDirectory()) throw new EngineError(`not a directory: ${positionals[0]}`);
+    const abs = requirePath(cwd, positionals[0], 'site directory', 'directory');
     const { findings, site } = validateContent(abs, { rules: run.rules });
     // C12: plugins registered for content-validate run with the loaded site model.
     const extra = await runValidatePlugins({ engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site }, plugins, getBrowser });

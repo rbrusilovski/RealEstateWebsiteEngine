@@ -19,9 +19,13 @@ export function prepareValidate({ values, env }) {
 }
 
 /** Resolve a user path, failing with exit 2 when it does not exist. */
-export function requirePath(cwd, p, what = 'file') {
+export function requirePath(cwd, p, what = 'file', kind = 'file') {
   const abs = path.resolve(cwd, p);
   if (!fs.existsSync(abs)) throw new EngineError(`${what} not found: ${p}`);
+  // J1-19: the expected kind is checked here, so the error names the path instead of failing later.
+  const st = fs.statSync(abs);
+  if (kind === 'file' && !st.isFile()) throw new EngineError(`${what} is ${st.isDirectory() ? 'a directory' : 'not a regular file'}, expected a file: ${p}`);
+  if (kind === 'directory' && !st.isDirectory()) throw new EngineError(`${what} is not a directory: ${p}`);
   return abs;
 }
 

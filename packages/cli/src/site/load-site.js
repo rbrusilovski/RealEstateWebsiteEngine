@@ -76,7 +76,7 @@ export function parseDocumentFile(abs, { allowSymlink = false, realRoot } = {}) 
   if (!read.ok && read.reason === 'symlink') {
     return { ok: false, raw: undefined, locate: noLocate, escape: true, error: { message: 'File is a symbolic link; it was not read', line: null, column: null } };
   }
-  if (!read.ok) throw new EngineError(`not a regular file: ${abs}`);
+  if (!read.ok) throw new EngineError(`${abs} is ${read.directory ? 'a directory' : 'not a regular file'}; expected a file`);
   if (realRoot && !isWithin(realRoot, fs.realpathSync(abs))) {
     return { ok: false, raw: undefined, locate: noLocate, escape: true, error: { message: 'File resolves outside the site directory; it was not read', line: null, column: null } };
   }

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { renderJson } from './json.js';
 import { renderMarkdown } from './markdown.js';
-import { UsageError } from '../util/errors.js';
+import { UsageError, EngineError } from '../util/errors.js';
 
 export const FORMATS = Object.freeze(['md', 'json']);
 
@@ -21,9 +21,19 @@ export function emitReport(report, { format = 'md', outDir, cwd = process.cwd(),
   const json = renderJson(report);
   if (outDir) {
     const dir = path.resolve(cwd, outDir);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'report.md'), md);
-    fs.writeFileSync(path.join(dir, 'report.json'), json);
+    // J1-19: a bad --out-dir is an operator error that names the path, not an internal error.
+    try {
+      fs.mkdirSync(dir, { recursive: true });
+    } catch (e) {
+      throw new EngineError(`--out-dir ${outDir}: cannot create the directory ${dir} (${e?.code ?? e?.message})`);
+    }
+    for (const [name, text] of [['report.md', md], ['report.json', json]]) {
+      try {
+        fs.writeFileSync(path.join(dir, name), text);
+      } catch (e) {
+        throw new EngineError(`--out-dir ${outDir}: cannot write ${path.join(dir, name)} (${e?.code ?? e?.message})`);
+      }
+    }
   }
   return format === 'json' ? json : md;
 }
