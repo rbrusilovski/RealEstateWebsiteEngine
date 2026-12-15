@@ -115,7 +115,7 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 | `description` | at least 10 characters |
 | `category` | compliance, quality, seo, a11y, content, data, engine |
 | `check` | the check plugin id (e.g. `core.html-basics`) or an engine producer (`engine.dist`, `engine.runner`, `engine.content`, `engine.intake`, `engine.brief`, `engine.data`, `engine.suppressions`, `engine.acknowledgments`) |
-| `applies_to` | optional `{ segments?, states? (codes or "*"), exclude_states? (codes, min 1), pages? }`; absent = everywhere; a state may not be in both `states` and `exclude_states` (`DATA-SCHEMA`) |
+| `applies_to` | optional `{ segments?, states? (codes or "*"), exclude_states? (codes, min 1), pages? (page kinds, `compliance-markup.md`) }`; absent = everywhere; a state may not be in both `states` and `exclude_states` (`DATA-SCHEMA`) |
 | `params` | optional object, validated by the plugin's `paramsSchemas[ruleId]` |
 | `severity` | blocker, confirm, warn, info (findings always copy it, K6) |
 | `confidence`, `sources`, `last_verified`, `verify_note` | required on compliance rules; elsewhere inherited from `meta` when absent |
@@ -184,8 +184,10 @@ other states. A run's scope is the loaded site's segment and license states (`co
 else the intake's in `intake validate`; a site licensed in several states is out of scope for an
 `exclude_states` rule only when every one of its license states is excluded. With neither a site nor an
 intake every rule is in scope. The check runner rejects a finding for a rule outside the run's scope as a
-plugin bug (`CHECK-CRASHED`, exit 2; see `check-plugins.md`). `applies_to.pages` is reserved until the
-Phase 2 compliance-markup contract defines page kinds; until then its shape only is validated.
+plugin bug (`CHECK-CRASHED`, exit 2; see `check-plugins.md`). `applies_to.pages` lists page kinds
+(`all`, `home`, `contact`, `listing`, `listings-index`, `person`, `neighborhood`, `post`, `legal`, `other`)
+defined in `compliance-markup.md`; it is not a scope filter: plugins test a page's kind against it before
+reporting on that page, and the runner does not filter by page.
 
 ## Knowledge files
 

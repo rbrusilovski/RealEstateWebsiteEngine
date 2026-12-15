@@ -81,7 +81,10 @@ MCP tools ──────────┘   (agent ─ .mcp.json ─> packages
 - The MCP server (`packages/mcp`, declared in `.mcp.json`) holds no rules: each tool maps its arguments,
   calls the API and returns the CLI's JSON report. Every CLI command has a tool or a CLI-only reason
   (`test/repo/mcp-registry.test.js`); see `docs/contracts/mcp.md`.
-- The compliance markup contract (`docs/contracts/compliance-markup.md`) is *(Phase 2)*.
+- Built pages mark what compliance checks verify (`data-re-*` attributes, the `re-page-kind` meta) as the
+  compliance markup contract says (`docs/contracts/compliance-markup.md`); checks find the marks with
+  `packages/cli/src/checks/compliance/markup.js` and fall back to heuristics on unmarked pages. The
+  template renders the marks from Phase 4.
 
 ## 1.4 Content model
 

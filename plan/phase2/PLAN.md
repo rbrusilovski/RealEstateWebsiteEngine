@@ -114,7 +114,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 1.4 [x] Plugin `.mcp.json`, CLI/MCP registry cross-check, MCP contract
 - Step 2.1 [x] Data kinds for compliance files
 - Step 2.2 [x] `applies_to` state exclusion and the out-of-scope finding policy
-- Step 2.3 [ ] Compliance markup contract, page kinds and markup helpers
+- Step 2.3 [x] Compliance markup contract, page kinds and markup helpers
 - Step 2.4 [ ] Checklist-only and later-phase rules
 - Step 2.5 [ ] `mls.profile` in site and intake
 - Step 2.6 [ ] Core-rules overflow fix lines

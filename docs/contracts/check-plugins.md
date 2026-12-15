@@ -130,8 +130,10 @@ the loaded site's segment and license states, or the intake's in `intake validat
 finding is not recorded, the plugin's status is `crashed` with a `CHECK-CRASHED` finding naming the rule
 and the scope, and the run exits 2. It is never dropped silently. Plugins call `ctx.applies(ruleId)` before
 reporting a scoped rule. With neither a site nor an intake (or a `site.yaml` that did not validate) the
-scope is empty and every rule is in scope, as in Phase 1. `applies_to.pages` is not a scope filter; it is
-reserved until the Phase 2 compliance-markup contract defines page kinds.
+scope is empty and every rule is in scope, as in Phase 1. `applies_to.pages` is not a scope filter: a
+plugin that reports a rule on a page tests `rulePagesInclude(rule, pageKind(page))` first and skips pages
+the rule does not cover; page kinds and the helpers that find marked elements
+(`packages/cli/src/checks/compliance/markup.js`) are in `compliance-markup.md`.
 
 ## Browser provider
 

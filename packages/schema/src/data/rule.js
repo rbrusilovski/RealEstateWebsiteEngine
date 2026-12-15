@@ -6,7 +6,9 @@ export const RULE_CATEGORIES = Object.freeze(['compliance', 'quality', 'seo', 'a
 export const SEVERITIES = Object.freeze(['blocker', 'confirm', 'warn', 'info']);
 export const CONFIDENCES = Object.freeze(['primary', 'secondary', 'unverified', 'engine']);
 export const DOMAINS = Object.freeze(['engine', 'compliance', 'quality']);
-export const PAGE_KINDS = Object.freeze(['all', 'home', 'contact', 'listing', 'person', 'neighborhood', 'post']);
+// Page kinds for `applies_to.pages` (Phase 2 Step 2.3; docs/contracts/compliance-markup.md § Page kinds).
+// `all` is the wildcard; every other value is a kind `pageKind(page)` can return.
+export const PAGE_KINDS = Object.freeze(['all', 'home', 'contact', 'listing', 'listings-index', 'person', 'neighborhood', 'post', 'legal', 'other']);
 
 /** @param {import('zod').z} z */
 export function createRuleSchema(z, source = createSourceSchema(z)) {

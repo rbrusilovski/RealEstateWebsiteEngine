@@ -38,7 +38,7 @@ test('architecture.md has sections 1.1-1.6', () => {
 
 test('every contracts doc exists', () => {
   for (const f of ['content-model.md', 'intake-and-brief.md', 'data-files.md', 'findings-and-reports.md',
-    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md', 'mcp.md']) {
+    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md', 'mcp.md', 'compliance-markup.md']) {
     assert.ok(exists('docs', 'contracts', f), `docs/contracts/${f} missing`);
   }
 });
@@ -79,7 +79,11 @@ test('J1-4: contracts document producers, reserved fields and the authoritative 
   assert.ok(!doc('data-files.md').includes('`applies_to` is advisory in Phase 1'), 'Phase 1 advisory paragraph replaced in Step 2.2');
   assert.ok(doc('data-files.md').includes('`exclude_states` lists states it does not apply to'));
   assert.ok(doc('data-files.md').includes('rejects a finding for a rule outside the run\'s scope as a plugin bug (`CHECK-CRASHED`, exit 2'));
-  assert.ok(doc('data-files.md').includes('`applies_to.pages` is reserved until the Phase 2 compliance-markup contract defines page kinds'));
+  // Phase 2 Step 2.3: page kinds are defined in compliance-markup.md (the "reserved" sentence is replaced).
+  assert.ok(doc('data-files.md').includes('`applies_to.pages` lists page kinds'));
+  assert.ok(!doc('data-files.md').includes('`applies_to.pages` is reserved until'), 'old reserved sentence still present');
+  assert.ok(!doc('check-plugins.md').includes('reserved until the Phase 2 compliance-markup contract defines page kinds'), 'old reserved sentence still present');
+  assert.ok(doc('check-plugins.md').includes('`rulePagesInclude(rule, pageKind(page))`'));
   for (const f of ['content-model.md', 'intake-and-brief.md']) {
     assert.ok(doc(f).includes('after scaffolding, `content/site/site.yaml` is authoritative for builds and `check`'), `${f}: authoritative statement missing`);
     assert.ok(doc(f).includes('Phase 2 identity checks (team name, state identity elements) run on site content as well as on intake'), `${f}: identity check statement missing`);
@@ -157,4 +161,20 @@ test('J4-3: findings-and-reports.md and data-files.md state the too-many-schema-
   assert.ok(fr.includes(s));
   assert.ok(fr.includes('A large number of findings never crashes the CLI.'));
   assert.ok(read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ').includes(s));
+});
+
+test('Step 2.3: compliance-markup.md defines every page kind, the marks and the applies_to.pages use; architecture links it', async () => {
+  const { PAGE_KINDS } = await import('../../packages/schema/src/index.js');
+  const doc = read('docs', 'contracts', 'compliance-markup.md');
+  const flat = doc.replace(/\s+/g, ' ');
+  for (const k of PAGE_KINDS.filter((x) => x !== 'all')) assert.ok(doc.includes(`| \`${k}\` |`), `page kind ${k} missing from the table`);
+  for (const m of ['data-re-contact', 'data-re-identity', 'data-re-required-link', 'data-re-idx', 'data-re-sold-role',
+    'data-re-altered', 'data-re-original-link', 'data-re-consent', 'data-re-eho', 'data-re-realtor-footnote', 'data-re-block-r',
+    '<meta name="re-page-kind"']) {
+    assert.ok(doc.includes(m), `${m} missing`);
+  }
+  assert.ok(flat.includes('the check runner never filters findings by page'));
+  assert.ok(flat.includes('`requirementsFor({ states, segment, pageKind })`'));
+  assert.ok(flat.includes('## Which phase renders each mark'));
+  assert.ok(read('docs', 'architecture.md').includes('`docs/contracts/compliance-markup.md`'));
 });

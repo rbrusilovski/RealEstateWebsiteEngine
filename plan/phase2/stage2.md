@@ -193,14 +193,42 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     hidden and script text is excluded from `visibleText`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] Contract written; docs test passes; `npm run schemas:check` exits 0
-  - [ ] FOLLOW-UPS item on `applies_to.pages` page kinds marked done (step 2.3)
-  - [ ] No regressions: regression gate passes, coverage thresholds met
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] Contract written; docs test passes; `npm run schemas:check` exits 0
+  - [x] FOLLOW-UPS item on `applies_to.pages` page kinds marked done (step 2.3)
+  - [x] No regressions: regression gate passes, coverage thresholds met
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
+  - Action `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-markup.test.js`:
+    exit 0, `# tests 18 # pass 18 # fail 0` (meta vs path page kinds incl. `/listings/` -> `listings-index`,
+    unknown meta -> heuristic; `tel:`/`mailto:`/`sms:` links and contact forms as heuristic contact points,
+    search forms excluded, links inside a mark not double-counted; marked and heuristic identity lines;
+    marked and label-matched required links; script/style/template/noscript/iframe/hidden text excluded
+    from `visibleText`, `alt` text included; `nearestCommonBlock`/`adjacent`).
+  - Regression gate: `npm test` exit 0 (`# tests 505 # pass 504 # fail 0 # skipped 1`, the skip is the
+    pre-existing J1-19 root-readable case); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19
+    files)"); `node packages/cli/bin/re-engine.js data validate` exit 0 (PASS); `bash
+    scripts/acceptance/phase-1.sh` ends `ALL PASS`; `npm run test:coverage` exit 0 (all files lines 99.65,
+    branches 96.78, functions 98.70; `markup.js` 100 / 95.85 / 98.51). `claude plugin validate .` not
+    required (no `.claude-plugin/`, `.mcp.json` or `packages/mcp` change).
+  - Files: `docs/contracts/compliance-markup.md` (new), `packages/cli/src/checks/compliance/markup.js`
+    (new), `packages/cli/test/compliance-markup.test.js` (new), `packages/schema/src/data/rule.js`
+    (`PAGE_KINDS` + `listings-index`, `legal`, `other`), `data/schema/{rule,data-file,state-profile,
+    mls-profile,term-list}.schema.json` (regenerated: the `pages` enum), `docs/architecture.md` §1.3 links
+    the contract, `docs/contracts/data-files.md` and `check-plugins.md` (the "`applies_to.pages` is
+    reserved" sentences replaced by the page-kind use), `test/repo/docs.test.js` (contract listed; new
+    Step 2.3 test; the Step 2.2 assertion on the "reserved" sentence replaced by assertions on the new
+    sentence, because Step 2.3 removes that sentence by design), `plan/FOLLOW-UPS.md` (page-kinds part
+    marked done), `plan/phase2/PLAN.md` (board).
 - **Notes:**
+  - `pageKind` returns `other` for pages no heuristic covers (e.g. `/about/`), so every page has one kind;
+    `other` is also a valid `applies_to.pages` value. Extra exported helpers beyond the listed six
+    (`pageKindInfo`, `rulePagesInclude`, `marked`, `isHidden`, `lineText`, `blockOf`, `adjacent`,
+    `locationOf`, `pageFromHtml`) are documented in the contract's Helper API section for Steps 3.4–5.3.
+  - Contact points are the union of marks and heuristics (fail closed); identity lines and required links
+    use marks when the page has them for that purpose, else heuristics (contract § Identity line, §
+    Required links).
 
 ## Step 2.4: Checklist-only and later-phase rules
 - **Goal:** data can hold rules that no Phase 2 check evaluates, either because only the broker can

@@ -1,0 +1,176 @@
+# Contract: compliance markup
+
+Code: `packages/cli/src/checks/compliance/markup.js` (helpers), `packages/schema/src/data/rule.js`
+(`PAGE_KINDS`). Tests: `packages/cli/test/compliance-markup.test.js`. Roadmap § 1.3 "Compliance markup
+contract" (written in Phase 2, rendered by the template from Phase 4).
+
+Built pages mark what compliance checks verify with `data-re-*` attributes, so a check finds the identity
+line, a contact point or a required link without guessing. Every check also has a heuristic fallback for
+pages that carry no marks (hand-built pages, sites not made from the template). Marks never weaken a check:
+a mark tells a check where to look, it never exempts anything.
+
+This file defines the marks and how checks read them. It states no legal requirement: which element a
+state or rule requires, with which label and where, lives in the rule data (`data/compliance/**`, rule
+`params`) and is explained in `knowledge/compliance/`.
+
+## General rules
+
+- **Attributes.** All marks are `data-re-<name>` attributes (values lower-case kebab, except rule ids,
+  which are UPPER-KEBAB as in the data). The page kind is a `<meta>` element (below).
+- **Visibility.** A marked or heuristic element counts only when it is visible by markup alone: neither it
+  nor an ancestor has the `hidden` attribute or an inline `style` with `display:none` or
+  `visibility:hidden`, it is not an `<input type="hidden">`, and it does not sit inside `script`, `style`,
+  `template`, `noscript`, `iframe`, `object`, `head` or `title`. Stylesheet rules (for example a
+  `.visually-hidden` class) are not evaluated by the static checks; Phase 3's browser harness computes
+  styles, sizes and prominence.
+- **Visible text** (`visibleText`) is the text of a page's `<body>` (or of one element) outside the
+  elements above, plus the `alt` text of `<img>` and `<input type="image">`. Block-level elements and `<br>`
+  start new lines; white space inside a line collapses to one space. Text checks (fair-housing, "free",
+  REALTOR®, Reg Z) read this text.
+- **Fail closed.** Where markup and heuristics could disagree, the contract picks the reading that reports
+  more, never less (see each section).
+
+## Page kinds
+
+A page declares its kind in its `<head>`:
+
+```html
+<meta name="re-page-kind" content="listings-index">
+```
+
+| Kind | Pages | URL-path heuristic when the meta is absent (lower-cased path, first match wins) |
+|---|---|---|
+| `home` | the homepage | `/`, `/index.html` |
+| `contact` | contact page | `/contact/`, `/contact-us/` (also `.html`) |
+| `legal` | privacy policy, SMS terms, accessibility, fair housing, notices and other legal pages | `/privacy/`, `/privacy-policy/`, `/terms/`, `/terms-of-use/`, `/terms-of-service/`, `/sms-terms/`, `/accessibility/`, `/fair-housing/`, `/legal/`, `/notices/`, `/disclosures/` and pages below them |
+| `listings-index` | listing search, listing index and sold-listing index pages (the IDX search page included) | `/listings/`, `/properties/`, `/homes-for-sale/`, `/search/`, `/idx/`, `/sold/` (the index itself) |
+| `listing` | one listing | a page below `/listings/`, `/properties/`, `/homes-for-sale/` or `/sold/` |
+| `person` | one agent or team member | a page below `/people/`, `/agents/` or `/team/` |
+| `neighborhood` | one neighborhood or area guide | a page below `/neighborhoods/`, `/areas/` or `/communities/` |
+| `post` | a blog post or market report | a page below `/posts/`, `/blog/`, `/news/` or `/market-reports/` |
+| `other` | any other page (about, thanks, home-value, buy, sell, collection indexes not listed above) | everything else |
+
+The meta wins when its `content` (trimmed, case ignored) is one of these kinds; an absent, empty or
+unknown value (including `all`) falls back to the path heuristic. Every page has exactly one kind.
+`pageKind(page)` returns it; `pageKindInfo(page)` also says whether it came from `meta`, `path` or
+`default`. Phase 4's template emits the meta on every page, so the heuristic serves only unmarked sites.
+
+**`applies_to.pages`** in rule data takes these kinds plus `all` (absent, empty or `all` = every page). It
+is not a scope filter: the check runner never filters findings by page. A plugin that reports a rule on a
+page first tests the page's kind against the rule (`rulePagesInclude(rule, pageKind(page))`) and skips
+pages the rule does not cover. The requirements lookup (`requirementsFor({ states, segment, pageKind })`,
+Phase 2 Step 6.5) filters rules by the same test.
+
+## Contact points
+
+`data-re-contact="<kind>"` marks each place a consumer can reach the licensee: kinds `phone`, `email`,
+`sms`, `form`, `address`, `chat`. Put it on the link, form or container that holds the contact detail. A
+mark with no value or an unknown value still counts: its kind comes from its `href` scheme, `form` for a
+`<form>`, else `other`.
+
+Heuristic (always on, so markup never hides a contact point): every visible `<a>` whose `href` starts with
+`tel:` (phone), `mailto:` (email) or `sms:` (sms), and every visible contact `<form>` (one holding an
+`email` or `tel` input or a `<textarea>`, not `role="search"` and not inside a `<search>` element), unless
+a marked contact point contains it. `contactPoints(page)` returns marked and heuristic points in document
+order with `kind`, `value` (the `href`, the form's `action`, else the text), `source` and position.
+
+## Identity line
+
+`data-re-identity` marks the brokerage identity and its parts:
+
+| Value | Marks |
+|---|---|
+| `line` | one identity line (a container holding parts) |
+| `brokerage` | the brokerage's licensed name or registered assumed name |
+| `team` | the team name |
+| `licensee` | a licensee's name |
+| `license-number` | a license number |
+| `license-type` | a license-type label (e.g. the state's term for a sales agent) |
+| `license-states` | the states of licensure |
+| `broker-address` | the broker's address |
+| `broker-phone` | the broker's phone number |
+
+`identityLines(page, expected)` returns lines with their parts. With any `data-re-identity` mark on a page,
+only marks count on that page: each `line` holds the marked parts inside it (the innermost line owns a
+part), and a marked part outside every line is a line of its own. A page with no identity mark uses the
+heuristic: for each expected value the check passes (brokerage, team and licensee names, license numbers,
+from `site.yaml` and people content; case and white space ignored), the innermost visible elements whose
+text holds it are parts, and their nearest block is the line. A page that marks identity must mark all of
+it; unmarked mentions on a marked page do not count.
+
+## Required links
+
+`data-re-required-link="<RULE-ID>"` marks the link a rule requires (e.g. `TX-IABS-LINK`), on the `<a>`
+itself or on a container holding it. The link's label is its visible text (with image `alt` text); its
+target is the `href` of the `<a>` (or of the first `<a href>` inside the container). Exact labels, targets
+and placement come from the rule's `params`.
+
+`requiredLinks(page, { rule, labels })` returns the marks for `rule`. When none is marked for that rule, the
+heuristic returns the visible `<a href>` links whose label equals one of `labels` (case and white space
+ignored), so an unmarked page still passes with the exact label. A marked link with the wrong label is
+reported by the check, never replaced by a heuristic match.
+
+## Listing, IDX and image marks
+
+| Mark | On | Read by |
+|---|---|---|
+| `data-re-listing="<listing id>"` | a listing card or block, tying the text inside it to one content listing | Steps 5.2, 5.4 |
+| `data-re-sold-role` | the text stating the agent's role in a sold or closed listing ("Represented the buyer") | Step 5.2 |
+| `data-re-idx="block"` | an IDX block (vendor embed, facade or featured summary) | Step 5.1 |
+| `data-re-idx="disclaimer"`, `"mls-icon"`, `"listing-firm"`, `"copyright"`, `"last-updated"` | the parts of an IDX block, inside it | Step 5.1 |
+| `data-re-altered` | an `<img>` (or its `<figure>`) showing an altered or virtually staged image | Step 5.3 |
+| `data-re-altered-label` | the visible label saying the image is altered | Step 5.3 |
+| `data-re-original-link` | the link to the unaltered original | Step 5.3 |
+
+Heuristics: a page with an IDX vendor (`listing_mode: idx_vendor`) is checked even without an IDX mark;
+"Sold" text is tied to a listing by the listing's address near it; an image is altered when its `src`
+matches a content image with `altered: true`. The altered label and original link must sit in the image's
+nearest common block.
+
+## Consent, EHO and REALTOR® marks
+
+| Mark | On | Read by |
+|---|---|---|
+| `data-re-consent="sms"` | the SMS consent checkbox of a lead form | Step 4.4, Phase 6 |
+| `data-re-consent="terms"` | a terms or privacy acceptance control (never SMS consent) | Step 4.4, Phase 6 |
+| `data-re-consent-disclosure` | the consent disclosure text next to the SMS box | Step 4.4, Phase 6 |
+| `data-re-eho` | the Equal Housing Opportunity statement or logo | Step 4.4 |
+| `data-re-realtor-footnote` | the REALTOR® definition footnote | Step 4.2 |
+| `data-re-block-r` | the Block R logo `<img>` | Step 4.2 |
+
+Heuristics: a form that collects a phone number is one with a `data-re-contact="phone"` field or an
+`input[type=tel]`; without a `data-re-eho` mark the statement is found in visible text (logo `alt` text
+included). The owning steps record any further detail here as they implement it.
+
+## Adjacency and block scope
+
+Block-level elements: `address`, `article`, `aside`, `blockquote`, `caption`, `details`, `dialog`, `dd`,
+`div`, `dl`, `dt`, `fieldset`, `figcaption`, `figure`, `footer`, `form`, `h1`–`h6`, `header`, `hgroup`,
+`li`, `main`, `nav`, `ol`, `p`, `pre`, `search`, `section`, `summary`, `table` and its row and cell
+elements, `ul`, plus `body` and `html`.
+
+`nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common
+ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page: not
+`html`, `body` or `main`. Identity "next to each contact point" and "same block" requirements (a Reg Z
+trigger and its disclosures, an altered image and its label) use this test; computed-distance and
+prominence measures are Phase 3's.
+
+## Helper API
+
+`packages/cli/src/checks/compliance/markup.js` (pure functions over a `Page` from the dist loader, or
+`pageFromHtml(html, { urlPath })` in tests): `pageKind`, `pageKindInfo`, `rulePagesInclude`,
+`contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
+`data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
+`locationOf` (start-tag line and column for findings). Constants: `PAGE_KIND_VALUES`, `CONTACT_KINDS`,
+`IDENTITY_PARTS`, `BLOCK_ELEMENTS`. No rule logic lives here; plugins hold the rules.
+
+## Which phase renders each mark
+
+| Mark | Rendered by |
+|---|---|
+| `re-page-kind` meta, `data-re-contact`, `data-re-identity`, `data-re-required-link`, `data-re-eho`, `data-re-realtor-footnote`, `data-re-block-r` | Phase 4 (template core: layout, header, footer, contact blocks) |
+| `data-re-listing`, `data-re-sold-role`, `data-re-idx`, `data-re-altered`, `data-re-altered-label`, `data-re-original-link` | Phase 5 (listings, proof and neighborhood components) |
+| `data-re-consent`, `data-re-consent-disclosure`, `data-re-contact="form"` on lead forms, `legal` page kinds | Phase 6 (lead capture, consent and legal pages) |
+
+Until then, Phase 2's compliance fixtures under `test/fixtures/html/compliance/` carry the marks (or rely on
+the heuristics) by hand.

@@ -199,9 +199,12 @@
               "home",
               "contact",
               "listing",
+              "listings-index",
               "person",
               "neighborhood",
-              "post"
+              "post",
+              "legal",
+              "other"
             ]
           }
         }
