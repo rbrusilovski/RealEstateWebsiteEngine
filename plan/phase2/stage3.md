@@ -12,6 +12,23 @@ missing or wrongly labelled TX notice link, a missing NY notice and a wrong lice
 exits 1, then 0 with a warning once acknowledged; `bash scripts/acceptance/phase-1.sh` still ends
 `ALL PASS`.
 **Testing layer:** AUTONOMOUS
+**Validation evidence (2026-12-15, after Step 3.5, commit 519aabf):** PASS.
+- Fixtures, one `re-engine check <fixture>/dist --site <expect.yaml site> --format json` each (clock pinned
+  `RE_ENGINE_NOW=2026-12-15T12:00:00Z`; open blocker/confirm ids): `ca-good`, `tx-good`, `fl-good`, `ny-good`,
+  `wa-good` exit 0, none; `tx-missing-iabs` exit 1 `TX-IABS-LINK`; `tx-wrong-label` exit 1 `TX-CPN-LINK`;
+  `ny-missing-identity-on-search-page` exit 1 `NY-IDENTITY`; `ca-team-no-license` exit 1 `CA-TEAM-LICENSE`;
+  `fl-team-banned-word` exit 1 `FL-TEAM-NAME`; `wa-realty-brand` exit 1 `WA-TEAM-NAME`. Every fixture the
+  Validation names exists (plus Step 3.5's `ny-wrong-license-type`, exit 1 `NY-LICENSE-TYPE`).
+- OR intake: `re-engine intake validate test/fixtures/clients/willamette-solo-or/intake.yaml --format json`
+  exit 1 (open `INTAKE-STATE-UNSUPPORTED` confirm, open `STATE-MANUAL-REVIEW`
+  warn); `intake-acknowledged.yaml` exit 0 (confirm `acknowledged`, `STATE-MANUAL-REVIEW` warn open).
+- Stage step tests together: `node --test --import ./test/setup/no-network.js
+  packages/cli/test/compliance-fixtures.test.js packages/cli/test/compliance-team-name.test.js
+  packages/cli/test/intake-validate.test.js packages/cli/test/compliance-identity.test.js
+  packages/cli/test/compliance-links-labels.test.js test/repo/compliance-provenance.test.js` exit 0,
+  `# tests 76 / # pass 76 / # fail 0` (the runner covers all 14 fixture folders; the team-name table's seven
+  cases pass).
+- `bash scripts/acceptance/phase-1.sh` exit 0: 36 `PASS` lines, 0 `FAIL`, last line `ALL PASS`.
 **Depends on:** Stage 2 (data kinds, state exclusion, markup contract and helpers, checklist-only and
 deferred rules, `mls.profile`).
 
