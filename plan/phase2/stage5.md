@@ -10,6 +10,24 @@ blocked in CA and warned elsewhere, and stale listing statuses and statistics wa
 staleness test passes at the 10-day and 90-day boundaries with a pinned clock; Phase 1 acceptance still
 ends `ALL PASS`.
 **Testing layer:** AUTONOMOUS
+**Validation evidence (2026-12-15, after Step 5.4, commit 153d479):** PASS.
+- Fixtures, one `re-engine check <fixture>/dist --site <expect.yaml site> --format json` each (clock pinned
+  `RE_ENGINE_NOW=2026-12-15T12:00:00Z`; open blocker/confirm ids, open warn ids): `idx-no-disclaimer` exit 1
+  `IDX-DISCLAIMER`; `idx-compensation-shown` exit 1 `IDX-NO-COMPENSATION`; `sold-without-role` exit 1
+  `LISTING-SOLD-ROLE` (warns `STAT-STALE`, `TX-LISTING-STATUS-STALE`); `altered-ca-no-original` exit 1
+  `CA-ALTERED-IMAGE`; `altered-tx-no-original` exit 0 with the `ALTERED-IMAGE` warn (plus harbor's two staleness
+  warns, `STAT-STALE` and `TX-LISTING-STATUS-STALE`, Step 5.4). Good fixtures `ca-good`, `fl-good`, `ny-good`,
+  `wa-good` exit 0 with no open blocker, confirm or warn; `tx-good` exits 0 with no open blocker or confirm and the
+  two harbor staleness warns its `expect.yaml` records. Every fixture the Validation names exists; the Stage 3 and
+  Stage 4 bad fixtures still exit 1 with only their own blocker/confirm ids (24 fixture folders in all; every
+  harbor-based case also carries the two staleness warns, which are not part of its blocker/confirm set).
+- Fixture runner and staleness test together: `node --test --import ./test/setup/no-network.js
+  packages/cli/test/compliance-fixtures.test.js packages/cli/test/compliance-staleness.test.js` exit 0,
+  `# tests 43 / # pass 43 / # fail 0` (boundary cases pass: active and pending listings warn at 10 and 11 days, not
+  9, under `TX-LISTING-STATUS-STALE` for the TX client and `LISTING-STATUS-STALE` for the WA client; statistic and
+  market report warn `STAT-STALE` at 91 days, not 89 or 90). With the Stage 5 step tests added
+  (`compliance-idx`, `compliance-listings`, `compliance-altered`): `# tests 82 / # pass 82 / # fail 0`, exit 0.
+- `bash scripts/acceptance/phase-1.sh` exit 0: 36 `PASS` lines, 0 `FAIL`, last line `ALL PASS`.
 **Depends on:** Stage 3 (fixture runner, state profiles, compliance plugin index); Stage 2 (`mls-profile`
 kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stage 4.
 
