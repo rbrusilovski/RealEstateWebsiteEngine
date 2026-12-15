@@ -118,6 +118,49 @@ export function checkRulePolicy(rule, meta, { now } = {}) {
   if (lastVerified && lastVerified > latestVerifiedIso(now)) {
     add('DATA-SEVERITY-POLICY', ['last_verified'], `last_verified ${lastVerified} is in the future`);
   }
+  // Item 5 (J2-7): no source of the rule's own was retrieved in the future.
+  for (const f of futureRetrieved(rule.sources, now)) add('DATA-SEVERITY-POLICY', f.path, f.message);
+  return issues;
+}
+
+/**
+ * Sources whose `retrieved` date is after `latestVerifiedIso(now)` (J2-7). Raw input: entries that are not
+ * objects or carry no valid date are skipped (the schema reports those).
+ * @returns {Array<{ path: string[], message: string }>}
+ */
+export function futureRetrieved(sources, now) {
+  if (!Array.isArray(sources)) return [];
+  const latest = latestVerifiedIso(now);
+  const out = [];
+  sources.forEach((s, i) => {
+    if (s && typeof s === 'object' && isDate(s.retrieved) && s.retrieved > latest) {
+      out.push({ path: ['sources', String(i), 'retrieved'], message: `sources[${i}].retrieved ${s.retrieved} is in the future` });
+    }
+  });
+  return out;
+}
+
+/** Push a policy issue, merging into an earlier issue of the same rule id (C10: one finding per scope). */
+function addMerged(issues, rule, path, message) {
+  const prev = issues.find((i) => i.rule === rule);
+  if (prev) prev.message += `; ${message}`;
+  else issues.push({ rule, path, message });
+}
+
+/**
+ * Policy on (raw) knowledge frontmatter (J2-7): `last_checked` and every `sources[].retrieved` not in the
+ * future. One DATA-SEVERITY-POLICY issue per note (C10).
+ * @param {object} fm
+ * @param {{ now?: Date|string }} [opts]
+ * @returns {Array<{ rule: string, path: string[], message: string }>}
+ */
+export function checkKnowledgePolicy(fm, { now } = {}) {
+  const issues = [];
+  if (!fm || typeof fm !== 'object') return issues;
+  if (isDate(fm.last_checked) && fm.last_checked > latestVerifiedIso(now)) {
+    addMerged(issues, 'DATA-SEVERITY-POLICY', ['last_checked'], `last_checked ${fm.last_checked} is in the future`);
+  }
+  for (const f of futureRetrieved(fm.sources, now)) addMerged(issues, 'DATA-SEVERITY-POLICY', f.path, f.message);
   return issues;
 }
 
@@ -132,10 +175,11 @@ export function checkMetaPolicy(meta, { now } = {}) {
     issues.push({ rule: 'DATA-CONFIDENCE-INVALID', path: ['confidence'], message: 'confidence engine is not allowed in the compliance domain' });
   }
   if (meta.confidence === 'primary' && validSources(meta.sources) && !meta.sources.some((s) => s.evidence_label === 'P')) {
-    issues.push({ rule: 'DATA-SEVERITY-POLICY', path: ['sources'], message: 'confidence primary needs at least one P (primary) source' });
+    addMerged(issues, 'DATA-SEVERITY-POLICY', ['sources'], 'confidence primary needs at least one P (primary) source');
   }
   if (isDate(meta.last_verified) && meta.last_verified > latestVerifiedIso(now)) {
-    issues.push({ rule: 'DATA-SEVERITY-POLICY', path: ['last_verified'], message: `last_verified ${meta.last_verified} is in the future` });
+    addMerged(issues, 'DATA-SEVERITY-POLICY', ['last_verified'], `last_verified ${meta.last_verified} is in the future`);
   }
+  for (const f of futureRetrieved(meta.sources, now)) addMerged(issues, 'DATA-SEVERITY-POLICY', f.path, f.message);
   return issues;
 }

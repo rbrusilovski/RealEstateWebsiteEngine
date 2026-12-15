@@ -66,7 +66,9 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 3. Confidence `primary` (any domain) needs a `P` source.
 4. Engine and quality rules may use confidence `engine` and may block.
 5. `last_verified` is not in the future: it may be at most one day after the UTC calendar date of
-   "now" (data stamped with a local date east of UTC still passes).
+   "now" (data stamped with a local date east of UTC still passes). The same bound applies to a knowledge
+   note's `last_checked` and to every `sources[].retrieved` in rules, meta envelopes and knowledge
+   frontmatter (`DATA-SEVERITY-POLICY` at the offending field; one finding per rule, meta or note).
 6. A rule with `category: compliance` must be in a file of `domain: compliance` (`DATA-SEVERITY-POLICY`
    otherwise), so a misfiled legal rule can never escape items 1 and 2. The reverse is allowed: a
    compliance-domain rule with another category is still policed by its domain.

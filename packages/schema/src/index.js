@@ -15,5 +15,5 @@ export { createDataSchemas } from './data/index.js';
 export { DATA_KINDS, DATA_KIND_NAMES } from './data/kinds.js';
 export { REF_RE, refFile, EVIDENCE_LABELS } from './data/source.js';
 export { SEVERITIES, CONFIDENCES, DOMAINS, RULE_CATEGORIES, PAGE_KINDS } from './data/rule.js';
-export { checkRulePolicy, checkMetaPolicy, ruleIdForIssuePath } from './data/policy.js';
+export { checkRulePolicy, checkMetaPolicy, checkKnowledgePolicy, ruleIdForIssuePath } from './data/policy.js';
 export { toJsonSchemas, toJsonSchema, JSON_SCHEMA_BASE } from './json-schema.js';

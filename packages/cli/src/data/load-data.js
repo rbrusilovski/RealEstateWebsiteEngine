@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {
-  createDataSchemas, checkRulePolicy, checkMetaPolicy, ruleIdForIssuePath, refFile, flattenIssues, issuePath,
+  createDataSchemas, checkRulePolicy, checkMetaPolicy, checkKnowledgePolicy, ruleIdForIssuePath, refFile, flattenIssues, issuePath,
 } from '@website-engine/schema';
 import { parseYamlText } from '../io/yaml.js';
 import { parseFrontmatter } from '../io/frontmatter.js';
@@ -151,6 +151,9 @@ export function loadData(paths, { engineRoot, cwd = process.cwd(), now = new Dat
           seen.add(k);
           report(id, abs, `${issuePath(iss) || 'frontmatter'}: ${iss.message}`, { location: at(fm.yaml.locate, iss.path), key: k });
         }
+      }
+      for (const p of checkKnowledgePolicy(value, { now })) {
+        report(p.rule, abs, p.message, { location: at(fm.yaml.locate, p.path), key: `policy:${p.rule}` });
       }
       checkSourceRefs(abs, fm.yaml.locate, [], value?.sources);
       knowledge.push({ abs, value, locate: fm.yaml.locate, valid: r.success, ...where(abs) });

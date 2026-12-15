@@ -33,6 +33,7 @@ const BAD = {
   'bad-yaml-syntax.yaml': ['DATA-YAML-PARSE'],
   'bad-unknown-kind.yaml': ['DATA-SCHEMA'],
   'bad-compliance-category-outside-domain.yaml': ['DATA-SEVERITY-POLICY'], // J1-26
+  'bad-future-retrieved.yaml': ['DATA-SEVERITY-POLICY'], // J2-7
 };
 
 for (const [file, expected] of Object.entries(BAD)) {
@@ -63,6 +64,7 @@ test('knowledge notes: good passes, each bad note gets its specific rule id', as
     'bad-no-frontmatter.md': ['KNOWLEDGE-FRONTMATTER'],
     'bad-missing-sources.md': ['DATA-SOURCES-MISSING'],
     'bad-missing-last-checked.md': ['DATA-LAST-VERIFIED-MISSING'],
+    'bad-future-last-checked.md': ['DATA-SEVERITY-POLICY'], // J2-7
   };
   for (const [file, expected] of Object.entries(cases)) {
     const r = await run(['data', 'validate', `test/fixtures/knowledge/${file}`, '--format', 'json']);
@@ -348,4 +350,37 @@ test('J2-5: a symlinked directory under the data root -> DATA-SCHEMA, its files 
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(other, { recursive: true, force: true });
   }
+});
+
+test('J2-7: future last_checked / retrieved: exactly one DATA-SEVERITY-POLICY each; one day after the UTC date still passes', async () => {
+  const kn = await run(['data', 'validate', 'test/fixtures/knowledge/bad-future-last-checked.md', '--format', 'json']);
+  const kf = JSON.parse(kn.stdout).findings;
+  assert.deepEqual(kf.map((f) => [f.rule, f.location.field]), [['DATA-SEVERITY-POLICY', '/last_checked']]);
+  const dr = await run(['data', 'validate', 'test/fixtures/data/bad-future-retrieved.yaml', '--format', 'json']);
+  assert.deepEqual(JSON.parse(dr.stdout).findings.map((f) => [f.rule, f.location.field]), [['DATA-SEVERITY-POLICY', '/rules/0/sources/0/retrieved']]);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-data-'));
+  try {
+    const good = fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8');
+    const note = fs.readFileSync(fixture('knowledge/good-note.md'), 'utf8');
+    const write = (name, text) => { const f = path.join(dir, name); fs.writeFileSync(f, text); return f; };
+    // now = 2026-12-15T12:00Z: 2026-12-16 is allowed, 2026-12-17 is not.
+    for (const [day, ok] of [['2026-12-16', true], ['2026-12-17', false]]) {
+      const every = write(`rules-${day}.yaml`, good.replaceAll('retrieved: 2026-12-01', `retrieved: ${day}`));
+      const meta = write(`meta-${day}.yaml`, good.replace('retrieved: 2026-12-01', `retrieved: ${day}`));
+      const kno = write(`note-${day}.md`, note.replace('last_checked: 2026-12-01', `last_checked: ${day}`).replace('retrieved: 2026-12-01', `retrieved: ${day}`));
+      for (const f of [every, meta, kno]) {
+        const r = await run(['data', 'validate', f, '--format', 'json']);
+        assert.equal(r.exitCode, ok ? 0 : 1, `${path.basename(f)}: ${r.stdout}`);
+        if (!ok) assert.deepEqual([...new Set(JSON.parse(r.stdout).findings.map((x) => x.rule))], ['DATA-SEVERITY-POLICY']);
+      }
+      if (!ok) {
+        // every rule's source and the meta source are future: one finding per scope (meta + 3 rules)
+        const r = await run(['data', 'validate', every, '--format', 'json']);
+        assert.deepEqual(JSON.parse(r.stdout).findings.map((x) => x.location.field),
+          ['/meta/sources/0/retrieved', '/rules/0/sources/0/retrieved', '/rules/1/sources/0/retrieved', '/rules/2/sources/0/retrieved']);
+        const k = await run(['data', 'validate', kno, '--format', 'json']);
+        assert.equal(JSON.parse(k.stdout).findings.length, 1, 'one finding per note');
+      }
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

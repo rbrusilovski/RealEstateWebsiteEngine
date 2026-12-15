@@ -1,0 +1,31 @@
+# Defect: a rule source retrieved in the future (2099-01-01).
+meta:
+  id: fixture-future-retrieved
+  title: Fixture compliance rules (fictional test data)
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: primary
+  sources:
+    - title: Texas Real Estate Commission rules
+      url: https://www.trec.texas.gov/
+      evidence_label: P
+      retrieved: 2026-12-01
+  verify_note: Fixture file; re-check the cited pages if this ever becomes real data.
+  fixture: true
+rules:
+  - id: FX-FUTURE-RETRIEVED
+    description: Fixture compliance rule FX-FUTURE-RETRIEVED used by data validate tests.
+    category: compliance
+    check: compliance.fixture
+    severity: info
+    confidence: unverified
+    sources:
+      - title: Trade press summary (fixture)
+        url: https://www.nar.realtor/
+        evidence_label: S
+        retrieved: 2099-01-01
+    last_verified: 2026-12-01
+    verify_note: Re-read the cited page and confirm the requirement still applies.
+    non_suppressible: true
