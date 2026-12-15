@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://website-engine.invalid/schema/review.schema.json",
+  "title": "review",
+  "description": "Generated from the Zod schemas in @website-engine/schema. Cross-field rules (refinements) are enforced by the Zod schema and the re-engine CLI, not by this JSON Schema.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "fixture": {
+      "type": "boolean"
+    },
+    "text": {
+      "type": "string",
+      "minLength": 1
+    },
+    "verbatim": {
+      "type": "boolean",
+      "const": true
+    },
+    "reviewer_display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "google",
+        "zillow",
+        "realtor_com",
+        "yelp",
+        "facebook",
+        "other"
+      ]
+    },
+    "platform_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+    },
+    "url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "rating": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "person": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    }
+  },
+  "required": [
+    "schema_version",
+    "text",
+    "verbatim",
+    "reviewer_display_name",
+    "platform",
+    "date",
+    "url"
+  ],
+  "additionalProperties": false
+}

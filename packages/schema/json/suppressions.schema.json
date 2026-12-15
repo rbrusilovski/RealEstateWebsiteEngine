@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://website-engine.invalid/schema/suppressions.schema.json",
+  "title": "suppressions",
+  "description": "Generated from the Zod schemas in @website-engine/schema. Cross-field rules (refinements) are enforced by the Zod schema and the re-engine CLI, not by this JSON Schema.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "fixture": {
+      "type": "boolean"
+    },
+    "suppressions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "propertyNames": {
+          "type": "string"
+        },
+        "additionalProperties": {}
+      }
+    }
+  },
+  "required": [
+    "schema_version",
+    "suppressions"
+  ],
+  "additionalProperties": false
+}

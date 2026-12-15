@@ -1,0 +1,292 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://website-engine.invalid/schema/brief.schema.json",
+  "title": "brief",
+  "description": "Generated from the Zod schemas in @website-engine/schema. Cross-field rules (refinements) are enforced by the Zod schema and the re-engine CLI, not by this JSON Schema.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "number",
+      "const": 1
+    },
+    "fixture": {
+      "type": "boolean"
+    },
+    "client": {
+      "type": "string",
+      "minLength": 1
+    },
+    "attributes": {
+      "minItems": 3,
+      "maxItems": 5,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "word": {
+            "type": "string",
+            "minLength": 1
+          },
+          "not": {
+            "type": "string",
+            "minLength": 1
+          },
+          "why": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "word",
+          "not"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "audience": {
+      "type": "object",
+      "properties": {
+        "who": {
+          "type": "string",
+          "minLength": 10
+        },
+        "site_jobs": {
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "verify_referral",
+              "win_listings",
+              "capture_seller_leads",
+              "showcase_listings",
+              "neighborhood_search",
+              "recruit_agents"
+            ]
+          }
+        }
+      },
+      "required": [
+        "who",
+        "site_jobs"
+      ],
+      "additionalProperties": false
+    },
+    "direction": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": [
+            "editorial",
+            "warm-local",
+            "modern-minimal",
+            "coastal",
+            "urban",
+            "heritage"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 20
+        }
+      },
+      "required": [
+        "id",
+        "rationale"
+      ],
+      "additionalProperties": false
+    },
+    "signature_move": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "type": "string",
+          "minLength": 20
+        },
+        "source_material": {
+          "type": "string",
+          "minLength": 10
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "description",
+        "source_material"
+      ],
+      "additionalProperties": false
+    },
+    "hero_recipe": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "tokens": {
+      "type": "object",
+      "properties": {
+        "overrides": {
+          "default": {},
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^--[a-z0-9]+(?:-[a-z0-9]+)*$"
+          },
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "imagery": {
+      "type": "object",
+      "properties": {
+        "existing": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "to_shoot": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "crop_ratios": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^\\d+:\\d+$"
+          }
+        }
+      },
+      "required": [
+        "existing",
+        "to_shoot"
+      ],
+      "additionalProperties": false
+    },
+    "not_this": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "style_tiles": {
+      "maxItems": 3,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "direction": {
+            "type": "string",
+            "enum": [
+              "editorial",
+              "warm-local",
+              "modern-minimal",
+              "coastal",
+              "urban",
+              "heritage"
+            ]
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "direction"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "approved_by": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "operator"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 2
+            },
+            "date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "date"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "agent-rubric"
+            },
+            "agent": {
+              "type": "string",
+              "minLength": 2
+            },
+            "date": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+            },
+            "rubric_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mean_score": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "review_ref": {
+              "type": "string",
+              "minLength": 1
+            },
+            "note": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "agent",
+            "date"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "client",
+    "attributes",
+    "audience",
+    "direction",
+    "signature_move",
+    "imagery",
+    "not_this"
+  ],
+  "additionalProperties": false
+}
