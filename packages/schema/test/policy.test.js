@@ -87,3 +87,11 @@ test('issue path mapping (C10)', () => {
   assert.equal(ruleIdForIssuePath(['meta', 'kind']), 'DATA-SCHEMA');
   assert.equal(ruleIdForIssuePath(['title'], 'KNOWLEDGE-FRONTMATTER'), 'KNOWLEDGE-FRONTMATTER');
 });
+
+test('J1-11: last_verified may be one day after the UTC date of now, not two', () => {
+  const now = new Date('2026-12-14T20:00:00Z'); // 2026-12-15 09:00 at +13:00
+  assert.deepEqual(checkRulePolicy(comp({ last_verified: '2026-12-15' }), compMeta, { now }), []);
+  assert.deepEqual(checkRulePolicy(comp({ last_verified: '2026-12-16' }), compMeta, { now }).map((i) => i.rule), ['DATA-SEVERITY-POLICY']);
+  assert.deepEqual(checkMetaPolicy({ ...engMeta, last_verified: '2026-12-15' }, { now }), []);
+  assert.deepEqual(checkMetaPolicy({ ...engMeta, last_verified: '2026-12-16' }, { now }).map((i) => i.rule), ['DATA-SEVERITY-POLICY']);
+});

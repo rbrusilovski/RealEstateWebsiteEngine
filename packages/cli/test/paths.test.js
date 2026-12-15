@@ -40,3 +40,28 @@ test('clock honours RE_ENGINE_NOW', () => {
   assert.equal(isoDay(new Date('2026-12-15T23:00:00Z')), '2026-12-15');
   assert.equal(daysBetween('2026-12-15', new Date('2027-03-15T05:00:00Z')), 90);
 });
+
+test('J1-11: RE_ENGINE_NOW rejects impossible calendar dates and reads offset-less date-times as UTC', () => {
+  assert.throws(() => now({ RE_ENGINE_NOW: '2026-02-30' }), (e) => e instanceof EngineError && /RE_ENGINE_NOW/.test(e.message));
+  assert.throws(() => now({ RE_ENGINE_NOW: '2026-02-29T10:00Z' }), EngineError);
+  assert.equal(now({ RE_ENGINE_NOW: '2028-02-29' }).toISOString(), '2028-02-29T00:00:00.000Z');
+  assert.equal(now({ RE_ENGINE_NOW: '2026-12-15T10:00' }).toISOString(), '2026-12-15T10:00:00.000Z');
+  assert.equal(now({ RE_ENGINE_NOW: '2026-12-15T10:00:30.5' }).toISOString(), '2026-12-15T10:00:30.500Z');
+  assert.equal(now({ RE_ENGINE_NOW: '2026-12-15T09:00:00+13:00' }).toISOString(), '2026-12-14T20:00:00.000Z');
+});
+
+test('J1-11: CLI with RE_ENGINE_NOW east of UTC, an impossible date, and an offset-less time under two TZs', async () => {
+  const { main } = await import('../src/main.js');
+  const { runCli } = await import('../../../test/helpers/run-cli.js');
+  const { REPO_ROOT } = await import('../../../test/helpers/paths.js');
+  const east = await main(['check', 'test/fixtures/html/minimal'], { env: { RE_ENGINE_NOW: '2026-12-15T09:00:00+13:00' }, cwd: REPO_ROOT });
+  assert.equal(east.exitCode, 0, east.stderr);
+  const bad = await main(['check', 'test/fixtures/html/minimal'], { env: { RE_ENGINE_NOW: '2026-02-30' }, cwd: REPO_ROOT });
+  assert.equal(bad.exitCode, 2);
+  assert.match(bad.stderr, /RE_ENGINE_NOW/);
+  for (const TZ of ['UTC', 'America/Los_Angeles']) {
+    const r = runCli(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15T10:00', TZ } });
+    assert.equal(r.code, 0, r.stderr);
+    assert.equal(r.json().generated_at, '2026-12-15T10:00:00.000Z', TZ);
+  }
+});

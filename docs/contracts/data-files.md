@@ -59,7 +59,11 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
    confirm, warn or info; `unverified` allows info only.
 3. Confidence `primary` (any domain) needs a `P` source.
 4. Engine and quality rules may use confidence `engine` and may block.
-5. `last_verified` is not in the future.
+5. `last_verified` is not in the future: it may be at most one day after the UTC calendar date of
+   "now" (data stamped with a local date east of UTC still passes).
+
+All date comparisons use UTC calendar days: "today" is the UTC date of "now" (`RE_ENGINE_NOW` or the
+clock), and ages (`data stale`, `RELEASE-DATA-STALE`) count whole UTC days.
 
 One root cause gives one finding (C10): a missing or invalid `sources`, `last_verified`, `verify_note` or
 `confidence` maps to `DATA-SOURCES-MISSING`, `DATA-LAST-VERIFIED-MISSING`, `DATA-VERIFY-NOTE-MISSING` or

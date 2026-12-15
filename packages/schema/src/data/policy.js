@@ -15,6 +15,16 @@ function todayIso(now) {
 }
 
 /**
+ * Latest last_verified that is not "in the future": the UTC calendar date of `now` plus one day
+ * (J1-11), so data stamped with a local date east of UTC never fails the policy.
+ */
+export function latestVerifiedIso(now) {
+  const today = todayIso(now);
+  const t = Date.parse(`${today}T00:00:00Z`);
+  return Number.isNaN(t) ? today : new Date(t + 86400000).toISOString().slice(0, 10);
+}
+
+/**
  * Map a zod issue path (relative to a rule, meta or knowledge object) to the data rule id it
  * belongs to (C10): sources, last_verified (or last_checked), verify_note, confidence.
  * @param {PropertyKey[]} path
@@ -100,7 +110,7 @@ export function checkRulePolicy(rule, meta, { now } = {}) {
   }
 
   // Item 5: last_verified not in the future.
-  if (lastVerified && lastVerified > todayIso(now)) {
+  if (lastVerified && lastVerified > latestVerifiedIso(now)) {
     add('DATA-SEVERITY-POLICY', ['last_verified'], `last_verified ${lastVerified} is in the future`);
   }
   return issues;
@@ -119,7 +129,7 @@ export function checkMetaPolicy(meta, { now } = {}) {
   if (meta.confidence === 'primary' && validSources(meta.sources) && !meta.sources.some((s) => s.evidence_label === 'P')) {
     issues.push({ rule: 'DATA-SEVERITY-POLICY', path: ['sources'], message: 'confidence primary needs at least one P (primary) source' });
   }
-  if (isDate(meta.last_verified) && meta.last_verified > todayIso(now)) {
+  if (isDate(meta.last_verified) && meta.last_verified > latestVerifiedIso(now)) {
     issues.push({ rule: 'DATA-SEVERITY-POLICY', path: ['last_verified'], message: `last_verified ${meta.last_verified} is in the future` });
   }
   return issues;

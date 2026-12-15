@@ -27,7 +27,8 @@ suppressions:
   3. `brief_ref` does not resolve in the site's brief, or the site has no valid brief. Resolution walks
      own properties only and array indices within length (C8), so `constructor` or `__proto__` never
      resolve;
-  4. `expires` is before today.
+  4. `expires` is before today. All date comparisons use UTC calendar days: "today" is the UTC date of
+     "now" (`RE_ENGINE_NOW` or the clock).
   5. If the rule is `non_suppressible`, the entry yields `SUPPRESSION-NOT-ALLOWED` (warn) and matching
      findings stay open.
   6. Otherwise every matching open finding of that rule becomes `suppressed`. No match gives

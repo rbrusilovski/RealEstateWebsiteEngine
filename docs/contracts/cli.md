@@ -30,7 +30,7 @@ Environment variables:
 
 | Variable | Use |
 |---|---|
-| `RE_ENGINE_NOW` | ISO date or date-time used as "now" (tests, reproducible reports) |
+| `RE_ENGINE_NOW` | ISO date or date-time used as "now" (tests, reproducible reports). A date-time without `Z` or an offset is read as UTC; a date whose calendar part does not exist (e.g. `2026-02-30`) or any other malformed value exits 2 with a message naming the variable |
 | `RE_ENGINE_ROOT` | engine root override (must contain `.claude-plugin/plugin.json`); tests use temporary roots with extra rule data |
 | `RE_ENGINE_CHROMIUM` | reserved for Phase 3: explicit Chromium path (ADR-0001) |
 
