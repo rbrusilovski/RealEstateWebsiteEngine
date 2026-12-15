@@ -94,7 +94,8 @@ Traceability (roadmap Phase 2 item → step):
 | MCP: lookup tools; all-tools stdio test | 6.5 |
 | Fixture list (16 named + one good per state + OR intake) | 3.1, 3.3–3.5, 4.1–4.4, 5.1–5.3 |
 | Acceptance criteria (all) | 6.6 (script), each owning step (tests) |
-| Follow-ups "For Phase 2" (plan/FOLLOW-UPS.md, 7 items) | 6.2; 2.4 + 6.1; 3.3; 2.2 + 2.3; 2.5; 3.2; 2.6 |
+| Follow-ups "For Phase 2" (plan/FOLLOW-UPS.md, 7 items) | 6.2; 2.4 + 6.1; 3.3; 2.2 + 2.3; 2.5; 3.2 + 3.4; 2.6 |
+| Roadmap "Satisfies" N-IDs | N09 5.2; N16 5.4; N21 5.1; N22 5.2; N23 5.2; N24 5.1; N25 5.1; N26 4.1; N27 4.1; N29 4.4; N30 6.4; N31 4.1; N32 3.2–3.5; N33 3.4; N34 3.2; N36 3.3–3.5; N37 4.2; N38 4.3; N43 4.4; N48 5.3; N49 4.3; N61 3.2 + 6.3 |
 
 ## Stage table
 | Stage | End-user goal | Testing layer | Steps | Depends on |
@@ -177,6 +178,16 @@ Traceability (roadmap Phase 2 item → step):
     `non_suppressible: true`.
   - Rule ids are UPPER-KEBAB: state rules start with the state code (`TX-IABS-LINK`), national ones with
     their area (`FH-`, `REALTOR-`, `NAR-12-1`, `IDX-`, `CONSENT-`, `REGZ-`, `EHO-`, `LISTING-`, `MLS-`).
+  - `meta.id` must be kebab-case (`KEBAB_RE` in `packages/schema/src/primitives.js`; no underscore), so a
+    file whose roadmap name starts with `_` keeps that file name but drops the underscore in its id:
+    `mls/_strict-default.yaml` has `meta.id: strict-default`, `states/_unsupported.yaml` has
+    `meta.id: state-unsupported`; state files use `state-ca`, `state-tx`, ...; `mls.profile` values are
+    these meta ids (absent means `strict-default`).
+  - Later-phase (`deferred`, Step 2.4) rules name the producer id that phase will register, the same id
+    in every step: `browser.prominence` for Phase 3 computed-size and prominence rules (TX broker-name
+    ratio, TX link-label sizes, FL team-name size, CA license-number size, CA broker-identity prominence,
+    Block R size and isolation, NY "above the fold"), and `compliance.legal-pages` for Phase 6 legal-page
+    rules (NAR 12-11). `docs/contracts/check-plugins.md` lists both so those phases register them.
   - Plugins are `compliance.<area>` in `packages/cli/src/checks/compliance/<area>.js`, tagged `compliance`
     and `<area>`, exported through `packages/cli/src/checks/compliance/index.js` and registered once in
     `packages/cli/src/checks/index.js`.
@@ -189,8 +200,21 @@ Traceability (roadmap Phase 2 item → step):
   the same step; new contracts docs are added to the list in `test/repo/docs.test.js`. Report shape changes
   keep `report_version: 1` (new optional keys only) and regenerate `packages/cli/schema/report.schema.json`.
 - **Fixtures:** made-up names and businesses, phones `555-0100`..`555-0199` (any area code), `.test`
-  domains, `fixture: true` on every client document and license (`test/repo/fixture-hygiene.test.js`).
+  domains, `fixture: true` on every client document and license, including site copies under
+  `test/fixtures/html/compliance/*/site/` (`test/repo/fixture-hygiene.test.js`, extended in Step 3.1).
   Images come from `test/fixtures/tools/make-png.js`. Compliance HTML fixtures follow A12.
+- **Fixture upkeep:** a step that adds a check keeps every existing compliance fixture's `expect.yaml`
+  true, bad fixtures as well as good ones: each fixture gets the markup or content the new check needs,
+  so a bad fixture still fails only on the rule it targets. Changing an existing `expect.yaml` needs a
+  reason in the step's evidence.
+- **Phase 1 tests:** a Phase 1 test whose expectation changes only because a new plugin now runs (an
+  extra row in a checks table, an extra `CHECK-SKIPPED` info, a regenerated golden) is updated, never
+  weakened or deleted; the step's evidence lists each such test and why it changed.
+- **Temporary engine roots:** `test/helpers/engine-root.js` (`makeEngineRoot`) is the only way tests build
+  an engine root. Once compliance plugins are registered, every root must hold the rules they declare
+  (`validatePlugin` refuses a plugin whose declared rule is missing), so Step 3.2 makes it copy the repo's
+  `data/compliance/` tree; Step 2.2 makes nested `extraData` names (`compliance/x.yaml`) create their
+  directories.
 - **Clock and network:** tests that assert release, staleness or date-dependent results pin
   `RE_ENGINE_NOW=2026-12-15T12:00:00Z` (the `runCli` helper's default). Child processes (CLI, MCP server)
   get the no-network hook through `NODE_OPTIONS=--import=<test/setup/no-network.js>`, as
@@ -202,3 +226,19 @@ Traceability (roadmap Phase 2 item → step):
 
 ## Revision log
 - 2026-12-15 — Plan written (step 4a, planner agent) — first version.
+- 2026-12-15 — plan review (4b): Conventions gain kebab-case meta ids for `_`-prefixed files, fixed deferred producer ids, fixture upkeep, Phase 1 test updates and temporary engine roots — `meta.id` rejects `_strict-default`; plugins refuse to register in temp roots without compliance data; later steps would otherwise break earlier bad fixtures.
+- 2026-12-15 — plan review (4b): traceability adds Step 3.4 to the site.yaml identity follow-up and an N-ID row — Step 3.4 closes that follow-up; the roadmap's "Satisfies" list had no row.
+- 2026-12-15 — plan review (4b): Stage 2 validation uses a CA copy of harbor — no CA client exists until Step 3.1.
+- 2026-12-15 — plan review (4b): Step 1.1 adds `packages/mcp/package.json` to the dependencies-doc test and records R3 behaviour in the ADR — the test lists package files explicitly, and roadmap §1.8 says R3 applies to the server.
+- 2026-12-15 — plan review (4b): Step 1.2 keeps one pass signal — the second ("npm test unchanged") is a completion criterion.
+- 2026-12-15 — plan review (4b): Steps 1.3, 1.4 and 6.5 let lookup tools carry `cliCommand: null` — lookup tools wrap no CLI command, and the cross-check maps commands to tools.
+- 2026-12-15 — plan review (4b): Step 1.4 expects `.mcp.json` with an `mcpServers` object and the validator lines `Validating mcp:` and `Validation passed` — `claude plugin validate` 2.1.347 checks `.mcp.json` but prints no "Provides" list (tried on a temp copy).
+- 2026-12-15 — plan review (4b): Step 2.2 applies the scope check to intake runs and creates nested temp-root directories; Step 2.3 states how `applies_to.pages` is used — validate runs have an intake, not a site; Steps 2.5 and later write `mls/` and `compliance/` files into temp roots.
+- 2026-12-15 — plan review (4b): Step 2.4 adds the optional `reason` key to the report schema — `rules_to_confirm` entries are a strict object in `packages/cli/src/model/report.js`.
+- 2026-12-15 — plan review (4b): Steps 2.5, 3.2, 5.1 and 6.3 use kebab-case meta ids (`strict-default`, `state-unsupported`) — see Conventions.
+- 2026-12-15 — plan review (4b): Step 3.1 extends the fixture-hygiene test to compliance fixture site copies — the test only checks `clients/`.
+- 2026-12-15 — plan review (4b): Step 3.2 makes temp engine roots copy `data/compliance/` — the first compliance plugin otherwise breaks every Phase 1 test that uses `RE_ENGINE_ROOT`.
+- 2026-12-15 — plan review (4b): Step 3.3 reports `STATE-MANUAL-REVIEW` for every unsupported state, not "once acknowledged" — plugins run before acknowledgments are applied and cannot see them.
+- 2026-12-15 — plan review (4b): Step 3.3 also makes `content validate` apply site.yaml acknowledgments (Step 4.1's test exercises it) — an acknowledged fair-housing flag in a content file would otherwise fail `content validate` forever; 3.3 already changes the same acknowledgment code for intake.
+- 2026-12-15 — plan review (4b): Step 4.1 queues human check H1 (term-list review, non-holding) — niche §4.1 wants the list reviewed by a human, which no test can do; nothing in the build reads `reviewed_by`.
+- 2026-12-15 — plan review (4b): Step 5.4 limits listing staleness to active and pending listings, names the statistic sources, and corrects the harbor expectation — harbor's active listing (2026-11-20) and statistic (as_of 2026-01-05) are stale at the pinned clock, so they give warns (exit stays 0), not "no stale item".

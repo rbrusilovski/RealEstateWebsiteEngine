@@ -30,6 +30,9 @@ deferred rules, `mls.profile`).
     `expect.yaml` with `site`, `exit`, `rules` = exact set of open blocker and confirm ids, optional `warn`).
   - `test/fixtures/html/compliance/tx-good/` (a compliant TX page set against `harbor-solo-tx`, kept
     compliant by every later step).
+  - `test/repo/fixture-hygiene.test.js` extended so every client document under
+    `test/fixtures/html/compliance/*/site/` must carry `fixture: true` (and its licenses too), as under
+    `clients/`.
   - `packages/cli/test/compliance-fixtures.test.js`: for each fixture folder, runs
     `re-engine check <dist> --site <site> --format json` through `runCli` (clock pinned) and asserts the
     exit code and the rule-id sets; fails if a folder lacks `expect.yaml`.
@@ -40,7 +43,8 @@ deferred rules, `mls.profile`).
     done && node --test --import ./test/setup/no-network.js packages/cli/test/compliance-fixtures.test.js
     test/repo/fixture-hygiene.test.js`.
   - Expected: each client's content validates (exit 0); the runner passes with `tx-good` (exit 0, no
-    rules); the hygiene test accepts every new file.
+    rules); the hygiene test accepts every new file and fails on a site copy without `fixture: true` (a
+    case in the test proves it).
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
@@ -62,8 +66,12 @@ deferred rules, `mls.profile`).
     DRE RE 559/RE 27; TX: no brokerage/company/associates, ends in team or group, 22 TAC §535.155 and the
     TREC article; FL: team or group, the 61J2-10.026 banned list; NY: must include "team", no
     associate/realty/group, 19 NYCRR §175.25(e); WA: no entity or office terms, WAC 308-124B-210).
-  - `data/compliance/states/_unsupported.yaml` (`supported: false`, federal-only profile, operator
-    warning text from niche §4.2/§4.10).
+  - `data/compliance/states/_unsupported.yaml` (`meta.id: state-unsupported`, `state.code: _unsupported`,
+    `supported: false`, federal-only profile, operator warning text from niche §4.2/§4.10). State files'
+    meta ids are `state-ca`, `state-tx`, `state-fl`, `state-ny`, `state-wa`.
+  - `test/helpers/engine-root.js`: `makeEngineRoot` copies the repo's whole `data/compliance/` tree into
+    every temporary root (before `extraData`), so the registered compliance plugins find the rules they
+    declare; Phase 1 tests that use `RE_ENGINE_ROOT` keep passing.
   - `packages/cli/src/checks/compliance/team-name.js` (plugin `compliance.team-name`, commands
     `intake-validate`, `content-validate`, `check`; reads `intake.team.name` or `site.identity.team.name`
     and the people's surnames; exports a pure `checkTeamName({ state, name, surnames, rules })` for the
@@ -103,12 +111,17 @@ deferred rules, `mls.profile`).
 - **Deliverables:**
   - `data/engine/core-rules.yaml`: `INTAKE-STATE-UNSUPPORTED` and `INTAKE-SEGMENT-UNSUPPORTED` (confirm,
     engine; segments property_manager, investor, mortgage, appraiser_inspector per roadmap §4) and
-    `STATE-MANUAL-REVIEW` (warn, reported once the unsupported state is acknowledged, naming
-    `_unsupported.yaml`'s operator warning); version bump.
+    `STATE-MANUAL-REVIEW` (warn, reported for every intake or site licensed in an unsupported state,
+    beside the confirm, quoting `_unsupported.yaml`'s operator warning; plugins run before
+    acknowledgments are applied and cannot see them, so the warn stays after the confirm is
+    acknowledged); version bump.
   - `packages/cli/src/checks/compliance/state-support.js` (commands `intake-validate`, `check`).
   - `intake validate` applies `intake.acknowledgments` to confirm findings with the same matcher and
     `ACK-UNUSED` behaviour as `check` (`packages/cli/src/commands/intake-validate.js` and
-    `packages/cli/src/acknowledgments/apply.js`); `check --site` applies only `site.yaml`
+    `packages/cli/src/acknowledgments/apply.js`); `content validate` likewise applies the site's
+    `site.yaml` `compliance.acknowledged` to confirm findings, so a flag the broker acknowledged (e.g. a
+    Step 4.1 fair-housing flag in a content file) stops failing it (`ACK-UNUSED` is reported only by
+    `check` for site.yaml, since only `check` sees every finding); `check --site` applies only `site.yaml`
     acknowledgments (site.yaml is authoritative after scaffolding; Phase 4's `new` copies intake
     acknowledgments into it), stated in the contract.
   - `test/fixtures/clients/willamette-solo-or/intake-acknowledged.yaml` (copy with the acknowledgment) and
@@ -121,11 +134,14 @@ deferred rules, `mls.profile`).
   - Expected: `willamette-solo-or/intake.yaml` exits 1 with an open `INTAKE-STATE-UNSUPPORTED` confirm;
     `intake-acknowledged.yaml` exits 0, the finding is `acknowledged` and a `STATE-MANUAL-REVIEW` warn is
     present; an investor-segment intake behaves the same with `INTAKE-SEGMENT-UNSUPPORTED`; an
-    acknowledgment for a rule that did not fire gives `ACK-UNUSED`.
+    acknowledgment for a rule that did not fire gives `ACK-UNUSED`; a fake content-validate plugin's
+    confirm finding fails `content validate` (exit 1) until a copy's site.yaml acknowledges it (exit 0).
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
-  - [ ] Contracts updated (validate commands now apply intake acknowledgments; check uses site.yaml)
+  - [ ] Contracts updated (intake validate applies intake acknowledgments, content validate and check
+        apply site.yaml acknowledgments; `check-plugins.md` "Plugins in validate commands" no longer
+        says none apply)
   - [ ] FOLLOW-UPS item "intake validate applies intake.acknowledgments" marked done (step 3.3)
   - [ ] No regressions: regression gate passes; Phase 1 A5c (harbor intake exits 0) still passes
   - [ ] Committed on `phase-2`

@@ -6,7 +6,8 @@ that only the broker can confirm or that a later phase will check, and point a s
 `re-engine data validate` / `content validate` enforce all of it with the Phase 1 provenance policy.
 **Validation:** a temporary engine root (`test/helpers/engine-root.js`) holding one file of each new kind,
 a rule excluded from CA, a checklist-only rule and a later-phase rule passes `data validate` (exit 0);
-`check --site` on a CA and a TX fixture shows the excluded rule applying only to TX and both special rules
+`check --site` on harbor (TX) and on a temporary copy of harbor relicensed to CA (`license_states: [CA]`;
+no CA client exists until Step 3.1) shows the excluded rule applying only to TX and both special rules
 listed under "Rules to confirm"; bad variants of each fail with the documented rule ids.
 **Testing layer:** AUTONOMOUS
 **Depends on:** Roadmap Phase 1. Independent of Stage 1.
@@ -58,9 +59,13 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     `states`); regenerated JSON Schemas.
   - `packages/cli/src/rules/registry.js`: `appliesTo` handles `exclude_states` (a site licensed in an
     excluded state is out of scope for that rule only when every license state is excluded; documented).
-  - `packages/cli/src/checks/runner.js`: `ctx.report()` of a rule that does not apply to the loaded site
-    (segment or states) is treated as a plugin bug (`CHECK-CRASHED`, exit 2), never dropped silently; a
-    helper `ctx.applies(ruleId)` lets plugins test scope first.
+  - `packages/cli/src/checks/runner.js`: `ctx.report()` of a rule that does not apply to the run's
+    context (segment or states of the loaded site, or of the intake in `intake validate`) is treated as a
+    plugin bug (`CHECK-CRASHED`, exit 2), never dropped silently; a helper `ctx.applies(ruleId)` lets
+    plugins test scope first. With neither a site nor an intake, every rule is in scope (Phase 1
+    behaviour).
+  - `test/helpers/engine-root.js`: `makeEngineRoot` creates the parent directories of nested `extraData`
+    names (e.g. `compliance/x.yaml`, `mls/test-mls.yaml`).
   - Tests in `packages/cli/test/rules-registry.test.js` and `packages/cli/test/check-plugins.test.js`.
   - `docs/contracts/data-files.md` and `docs/contracts/check-plugins.md` (replace the "advisory" and
     "Severity by state" paragraphs with the Phase 2 behaviour).
@@ -98,7 +103,9 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     (`tel:`/`mailto:` links and forms as contact points); which roadmap phase renders each (Phase 4–6).
   - `packages/schema/src/data/rule.js` `PAGE_KINDS` extended with `listings-index` (search and listing
     index pages, which Phase 3's JS budget needs) and any other kind the contract defines (e.g. `legal`);
-    regenerated JSON Schemas.
+    regenerated JSON Schemas. The contract states how `applies_to.pages` is used: a plugin tests
+    `pageKind(page)` against it before reporting on a page, the runner does not filter by page, and the
+    Step 6.5 requirements lookup filters by it.
   - `packages/cli/src/checks/compliance/markup.js`: `pageKind(page)`, `contactPoints(page)`,
     `identityLines(page)`, `requiredLinks(page)`, `visibleText(page)` (text nodes outside script, style,
     template and hidden elements, plus `alt` text), `nearestCommonBlock(a, b)` for adjacency.
@@ -134,9 +141,15 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     cross-check accepts a `deferred` rule whose producer is unregistered and rejects one whose producer is
     registered (stale `deferred`) or whose phase is ≤ 2; nothing ever reports `engine.checklist` rules.
   - Report: checklist-only and deferred rules that apply to the site appear in `rules_to_confirm` with a
-    `reason` (`checklist-only` or `checked from Phase N`), even though no plugin "ran" them.
+    `reason` (`checklist-only` or `checked from Phase N`), even though no plugin "ran" them (without
+    `--site`, Phase 1 behaviour is unchanged). `packages/cli/src/model/report.js` adds `reason` as an
+    optional key of a `rules_to_confirm` entry (the entry is a strict object today), keeping
+    `report_version: 1`; `packages/cli/schema/report.schema.json` regenerated; the markdown reporter shows
+    the reason.
   - Tests: `packages/cli/test/rules-deferred.test.js` (temporary engine roots).
-  - `docs/contracts/data-files.md` and `docs/contracts/check-plugins.md` "Producers" sections.
+  - `docs/contracts/data-files.md` and `docs/contracts/check-plugins.md` "Producers" sections (listing the
+    deferred producer ids `browser.prominence` and `compliance.legal-pages` from PLAN.md Conventions), and
+    `docs/contracts/findings-and-reports.md` (`rules_to_confirm[].reason`).
 - **Test case:**
   - Setup: temporary engine root with a compliance file holding `T-CHECKLIST` (`check: engine.checklist`,
     `info`, unverified) and `T-DEFERRED` (`check: browser.prominence`, `deferred: { phase: 3, ... }`,
@@ -144,8 +157,8 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     producer is registered).
   - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/rules-deferred.test.js`.
   - Expected: `data validate` exits 0 on the good root and 1 on each bad variant with the named rule id;
-    `check --site` exits 0 and its JSON `rules_to_confirm` contains both ids with their reasons; no finding
-    carries either id.
+    `check --site` exits 0 and its JSON `rules_to_confirm` contains both ids with their reasons; the JSON
+    report validates against `packages/cli/schema/report.schema.json`; no finding carries either id.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
@@ -162,7 +175,8 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
 - **Goal:** a site and an intake can name the MLS profile their listings follow, and validation fails when
   the named profile is not loaded engine data.
 - **Deliverables:**
-  - `packages/schema/src/content/shared.js` (`mls.profile`, optional id; absent means `_strict-default`)
+  - `packages/schema/src/content/shared.js` (`mls.profile`, optional kebab-case meta id; absent means
+    `strict-default`, the id of `data/compliance/mls/_strict-default.yaml`)
     and `packages/schema/src/intake.js` (same field); regenerated `packages/schema/json/*.schema.json`.
   - Validation in `content validate`, `intake validate` and `check --site`: an unknown profile id (not a
     `meta.id` of a loaded `mls-profile` file) is a new core rule `MLS-PROFILE-UNKNOWN` (blocker, engine) in
@@ -171,8 +185,9 @@ listed under "Rules to confirm"; bad variants of each fail with the documented r
     `packages/cli/test/content-validate.test.js` with a temporary engine root holding one MLS profile.
   - `docs/contracts/content-model.md` and `docs/contracts/intake-and-brief.md`; architecture rule counts.
 - **Test case:**
-  - Setup: temporary engine root containing `mls/test-mls.yaml` (`kind: mls-profile`, `meta.id: test-mls`);
-    copies of harbor with `mls.profile: test-mls` and `mls.profile: nope`.
+  - Setup: temporary engine root containing `compliance/mls/test-mls.yaml` (`kind: mls-profile`,
+    `meta.id: test-mls`; meta ids are kebab-case, so the strict default's id is `strict-default`, see
+    PLAN.md Conventions); copies of harbor with `mls.profile: test-mls` and `mls.profile: nope`.
   - Action: `node --test --import ./test/setup/no-network.js packages/schema/test/site.test.js
     packages/schema/test/intake.test.js packages/cli/test/content-validate.test.js`.
   - Expected: `test-mls` validates (exit 0); `nope` gives `MLS-PROFILE-UNKNOWN` at `/mls/profile` (exit 1)

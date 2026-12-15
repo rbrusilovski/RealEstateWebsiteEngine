@@ -104,7 +104,9 @@ validate).
       info`, and each appears in `rules_to_confirm` for a site in its scope;
     - no rule cites 22 TAC 535.221 or mentions the TX inspector rule;
     - every check area the roadmap lists has a registered `compliance.*` plugin;
-    - each state file's state code matches its file name and `_unsupported.yaml` has `supported: false`.
+    - each state file's `state.code` matches its file name (`_unsupported` for `_unsupported.yaml`), its
+      `meta.id` is `state-<code in lower case>` (`state-unsupported`), and `_unsupported.yaml` has
+      `supported: false`.
   - Any data gap the test exposes is fixed in the owning data file (version bump) in this step.
 - **Test case:**
   - Setup: `npm ci`.
@@ -161,8 +163,9 @@ validate).
     `checkTeamName({ state, name, surnames })`, `lintFairHousing({ text })`, `ruleInfo({ id })`) built on
     the rule registry, `compliance/team-name.js` and `compliance/fair-housing.js` exports.
   - `packages/mcp/src/tools/lookup.js`: tools `compliance_requirements`, `team_name_check`,
-    `fair_housing_lint`, `rule_info`; every answer carries rule ids with confidence and sources and the
-    broker-review header; no tool reads outside the engine root or writes files.
+    `fair_housing_lint`, `rule_info` (registry entries with `cliCommand: null`); every answer carries rule
+    ids with confidence and sources and the broker-review header; no tool reads outside the engine root
+    or writes files.
   - `packages/mcp/test/lookup.test.js`: over stdio, `team_name_check` returns, for every row of
     `test/fixtures/compliance/team-name-cases.yaml`, the same verdict and rule id as
     `compliance-team-name.test.js`; `compliance_requirements` for TX `solo_agent` `home` includes

@@ -18,10 +18,10 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
   blocks against the site's profile: disclaimer, MLS icon, listing-firm attribution, copyright notice, and
   no compensation or confidential fields.
 - **Deliverables:**
-  - `data/compliance/mls/_strict-default.yaml` (`kind: mls-profile`, `example: false`, the strictest
+  - `data/compliance/mls/_strict-default.yaml` (`kind: mls-profile`, `meta.id: strict-default`, `example: false`, the strictest
     values from niche §3.1–3.2: `compensation_display: false`, `refresh_hours: 12`,
     `last_updated_display: true`, confidential fields, disclaimer and attribution requirements) and
-    `data/compliance/mls/example-nnrmls.yaml` (`example: true`, `label` saying it is one MLS's 2025 rules
+    `data/compliance/mls/example-nnrmls.yaml` (`meta.id: example-nnrmls`, `example: true`, `label` saying it is one MLS's 2025 rules
     and an example only), each with IDX rules (`IDX-DISCLAIMER`, `IDX-MLS-ICON`, `IDX-LISTING-FIRM`,
     `IDX-COPYRIGHT`, `IDX-NO-CONFIDENTIAL`) whose severity follows A3; `MLS-LAST-UPDATED` and
     `MLS-NAR-2026-CHANGES` as `engine.checklist` unverified info (A4).
@@ -29,7 +29,7 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     compensation offers; MLS rule text [P] and NAR FAQ summary [S]); version bump.
   - `packages/cli/src/checks/compliance/idx.js` (plugin `compliance.idx`; runs when any page has an IDX
     block per the markup contract or `listing_mode` is `idx_vendor`; profile from `site.mls.profile`, else
-    `_strict-default`).
+    `strict-default`).
   - Fixtures `test/fixtures/html/compliance/{idx-no-disclaimer, idx-compensation-shown}/` (own `site/`
     with `listing_mode: idx_vendor`) and `packages/cli/test/compliance-idx.test.js` (strict default vs
     example profile; a profile-specific disclaimer text is required verbatim when the profile gives one).
@@ -117,8 +117,9 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
 - **Notes:**
 
 ## Step 5.4: Listing and statistic staleness check
-- **Goal:** `check --site` and `content validate` warn when a listing's status has not been updated 10 or
-  more days after its `status_date` and when a statistic or market report is more than 90 days old.
+- **Goal:** `check --site` and `content validate` warn when an active or pending listing's status has
+  not been updated 10 or more days after its `status_date` and when a statistic or market report is more
+  than 90 days old.
 - **Deliverables:**
   - Rules: `LISTING-STATUS-STALE` (warn; TX §535.155(d)(14) [P] for TX in `states/TX.yaml`, and a general
     warn for other states per niche §3.2 "SHOULD warn", placed by the step with `exclude_states: [TX]`)
@@ -126,15 +127,24 @@ kind, `mls.profile`, state exclusion, checklist-only rules). Independent of Stag
     `params.days: 90`).
   - `packages/cli/src/checks/compliance/staleness.js` (plugin `compliance.staleness`; commands `check` and
     `content-validate`; inputs `site`; dates compared in UTC calendar days with `ctx.options.now`).
+    Listing staleness applies to `status: active` and `pending` only: `closed` and `off-market` are final
+    statuses, and the warn asks the operator to re-confirm a status that may have changed (TX
+    §535.155(d)(14): a property advertised 10+ days after closing without its current status). Statistic
+    staleness reads claims of `kind: statistic` (`source.as_of`) and market reports (`data_as_of`).
   - `packages/cli/test/compliance-staleness.test.js` with `RE_ENGINE_NOW` pinned and listings at 9, 10 and
     11 days, claims and market reports at 89, 90 and 91 days.
-  - Harbor content checked at the pinned clock (no stale item, so Phase 1 A6a stays exit 0).
+  - Harbor at the pinned clock: its active listing `412-heron-way` (`status_date` 2026-11-20, 25 days)
+    and its statistic `homes-closed-2025` (`as_of` 2026-01-05) are stale, so `check --site` on harbor
+    gives one `LISTING-STATUS-STALE` and one `STAT-STALE` warn and still exits 0 (Phase 1 A6a). The
+    fixture is not edited to hide them; goldens and `tx-good`'s `expect.yaml` `warn` list record them.
 - **Test case:**
   - Setup: `npm ci`; temporary copies of harbor with dated entries; `RE_ENGINE_NOW=2026-12-15T12:00:00Z`.
   - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-staleness.test.js
     && bash scripts/acceptance/phase-1.sh`.
-  - Expected: no finding at 9 days; `LISTING-STATUS-STALE` at 10 and 11 days; no `STAT-STALE` at 89 or 90
-    days; `STAT-STALE` at 91 days; both are warnings (exit 0); Phase 1 acceptance prints `ALL PASS`.
+  - Expected: no finding at 9 days; `LISTING-STATUS-STALE` at 10 and 11 days for active and pending
+    listings and none for a closed listing at 11 days; no `STAT-STALE` at 89 or 90 days; `STAT-STALE` at
+    91 days; both are warnings (exit 0); harbor gives exactly the two warns named above; Phase 1
+    acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)

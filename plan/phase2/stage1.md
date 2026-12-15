@@ -17,7 +17,10 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
   - `docs/decisions/ADR-0005-mcp-server.md`: options (a) `@modelcontextprotocol/sdk` (1.32.2 on
     2026-12-15, 17 runtime dependencies) and (b) a minimal zero-dependency newline-delimited JSON-RPC 2.0
     stdio implementation; the decision, the protocol version(s) supported, error codes used, and how the
-    client test stays independent of the server code; `Status: Accepted`.
+    client test stays independent of the server code; how risk R3 applies (the plugin's npm
+    dependencies not installed): the server still answers `initialize` and `tools/list`, and a tool call
+    returns `isError: true` telling the operator to run `npm ci` in the plugin root (tool handlers load
+    the CLI API lazily); `Status: Accepted`.
   - `packages/mcp/package.json` (`@website-engine/mcp`, private, UNLICENSED, `type: module`, Node ≥ 22.23.4,
     `bin: { "re-engine-mcp": "bin/re-engine-mcp.js" }`, `file:` dependency on `@website-engine/cli`).
   - `packages/mcp/bin/re-engine-mcp.js` and `packages/mcp/src/server.js` (transport, dispatcher with
@@ -25,7 +28,8 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
     JSON-RPC error -32601; malformed JSON gives -32700; logs only to stderr, never to stdout).
   - `packages/mcp/test/server.test.js` and a test client `packages/mcp/test/helpers/stdio-client.js`
     (spawns the bin with the no-network hook in `NODE_OPTIONS`, writes requests, reads responses by id).
-  - `DEPENDENCIES.md` and `package-lock.json` updated (workspace link; any registry package the ADR adds).
+  - `DEPENDENCIES.md` and `package-lock.json` updated (workspace link; any registry package the ADR adds);
+    `test/repo/dependencies-doc.test.js` adds `packages/mcp/package.json` to its `pkgFiles` list.
 - **Test case:**
   - Setup: `npm ci` at the repo root.
   - Action: `node --test --import ./test/setup/no-network.js packages/mcp/test/server.test.js`.
@@ -66,9 +70,11 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
   - Expected: for each of the six commands, the API's report deep-equals the JSON the CLI prints with
     `--format json` for the same inputs (after removing `checks[].duration_ms`), and the API exit code
     equals the CLI exit code, on one passing and one failing input each.
-  - Pass signal: the test command exits 0, and the existing CLI tests (`npm test`) still pass unchanged.
+  - Pass signal: the test command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
+  - [ ] The existing CLI tests pass with no change to their files (`git diff --stat packages/cli/test`
+        shows only `api.test.js` added)
   - [ ] `docs/contracts/cli.md` documents the API and its error behaviour
   - [ ] No regressions: regression gate passes, including the Phase 1 goldens untouched
   - [ ] Committed on `phase-2`
@@ -81,7 +87,8 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
   `content_validate` and `check` tools that call `@website-engine/cli/api` and return the CLI's JSON report.
 - **Deliverables:**
   - `packages/mcp/src/tools/index.js` (tool registry: `name`, `description`, `inputSchema` (JSON Schema
-    2020-12 object), `cliCommand`, `handler`) and `packages/mcp/src/tools/cli-only.js` (CLI commands with
+    2020-12 object), `cliCommand` (the CLI command name, or `null` for a lookup tool that wraps no
+    command, Step 6.5), `handler`) and `packages/mcp/src/tools/cli-only.js` (CLI commands with
     no tool and the reason; `help` at least).
   - `packages/mcp/src/tools/validate.js` and `packages/mcp/src/tools/check.js`: inputs are absolute paths
     (relative paths rejected with a tool error); results carry the report as JSON text content plus
@@ -112,11 +119,12 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
 - **Goal:** the plugin declares the server, Claude Code's validator accepts it, and a repo test fails
   whenever a CLI command has neither an MCP tool nor a CLI-only reason or a tool's input schema is invalid.
 - **Deliverables:**
-  - `.mcp.json` at the repo root: server `website-engine`, `command: "node"`,
-    `args: ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"]`.
+  - `.mcp.json` at the repo root: `{ "mcpServers": { "website-engine": { "command": "node",
+    "args": ["${CLAUDE_PLUGIN_ROOT}/packages/mcp/bin/re-engine-mcp.js"] } } }`.
   - `test/repo/mcp-registry.test.js`: every entry of `packages/cli/src/commands/index.js` `COMMANDS` maps
     to exactly one tool (`cliCommand`) or one `cli-only.js` entry with a reason of at least 20 characters;
-    every tool `inputSchema` compiles in Ajv 2020-12 strict mode; tool names are unique snake_case.
+    every tool `inputSchema` compiles in Ajv 2020-12 strict mode; tool names are unique snake_case; a
+    tool's non-null `cliCommand` names a command in `COMMANDS` (tools with `cliCommand: null` are allowed).
   - `test/repo/mcp-plugin.test.js`: parses `.mcp.json`, substitutes `${CLAUDE_PLUGIN_ROOT}` with the repo
     root, spawns that command with the no-network hook, and runs `initialize`, `tools/list` and one
     `tools/call` (`data_validate` on the repo).
@@ -127,8 +135,9 @@ inputs; `claude plugin validate .` still exits 0 and the registry cross-check pa
   - Setup: `npm ci`.
   - Action: `node --test --import ./test/setup/no-network.js test/repo/mcp-registry.test.js
     test/repo/mcp-plugin.test.js && claude plugin validate .`.
-  - Expected: both tests pass; the validator prints `Validation passed` and lists the `website-engine`
-    stdio server under "Provides".
+  - Expected: both tests pass; the validator prints a `Validating mcp:` line naming `.mcp.json`, no
+    `mcpServers` error, and `Validation passed` (version 2.1.347 checks `.mcp.json` but does not list
+    the servers it provides, so the spawn test above is what proves the declaration starts).
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)

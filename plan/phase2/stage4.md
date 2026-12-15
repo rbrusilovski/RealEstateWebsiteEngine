@@ -10,7 +10,7 @@ room", "walk-in closet" and "near the park" pass.
 REALTOR® and "free" fixtures doing the same, and every good fixture plus `html/minimal` still exiting 0;
 `content validate` on a copy of harbor with a flagged neighborhood note exits 1 with the fair-housing rule;
 the guard tests pass.
-**Testing layer:** AUTONOMOUS
+**Testing layer:** AUTONOMOUS (Step 4.1 queues H1, a human review of the term list's content; it is not a test and holds no step)
 **Depends on:** Stage 3 (fixture runner, state clients, compliance plugin index). Stage 2 for data kinds.
 
 ## Step 4.1: Fair-housing terms data and linter
@@ -48,12 +48,20 @@ the guard tests pass.
     bash scripts/acceptance/phase-1.sh`.
   - Expected: every category yields at least one `FH-*` finding with non-empty `reason` and
     `alternatives`; guard phrases yield none; `fh-violations` exits 1 with exactly the `FH-*` ids it
-    targets; acknowledging one finding in a copy's `site.yaml` turns it `acknowledged`; Phase 1 acceptance
-    prints `ALL PASS`.
+    targets; acknowledging one finding in a copy's `site.yaml` turns it `acknowledged` in `check`, and a
+    flagged phrase in a copy's content file fails `content validate` (exit 1) until acknowledged (exit 0,
+    Step 3.3 behaviour); Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
   - [ ] The term list says `not_exhaustive: true` and nowhere calls itself approved; provenance test passes
+  - [ ] `plan/HUMAN_CHECKS.md` has entry H1 (Roadmap Phase 2, Step 4.1): Ricky, or the broker he names,
+        reads `data/compliance/fair-housing-terms.yaml` against niche §4.1 and records `reviewed_by`
+        (name, date) in place of the `TODO:` value; pass looks like a named reviewer and date with no
+        term they asked to change left unchanged. Niche §4.1 requires a human review and no test can
+        stand in for it. The entry does not hold this step: its test is autonomous and nothing in the
+        build reads `reviewed_by`, so the step goes `[x]` once the other criteria hold, with "H1 queued"
+        in its evidence
   - [ ] No regressions: regression gate passes, coverage thresholds met
   - [ ] Committed on `phase-2`
 - **Status:** [ ]
