@@ -34,6 +34,11 @@ website-engine/
   DEPENDENCIES.md  CHANGELOG.md  README.md  package.json (npm workspaces)
 ```
 
+`npm test` (and `npm run test:coverage`) runs `packages/*/test/**/*.test.js` and `test/repo/**/*.test.js`
+only, always with the `test/setup/no-network.js` hook; the workspace `test` scripts run their own
+package's tests with the same hook. `test/browser`, `test/template` and `test/e2e` (later phases) are not
+part of `npm test`; they get their own scripts.
+
 Client sites live outside the engine repo; the harbor fixture under `test/fixtures/clients/` mirrors the
 site layout that `re-engine new` *(Phase 4)* will write.
 

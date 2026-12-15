@@ -5,6 +5,7 @@ import https from 'node:https';
 import net from 'node:net';
 import tls from 'node:tls';
 import dns from 'node:dns';
+import { syncBuiltinESMExports } from 'node:module';
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 
@@ -100,5 +101,28 @@ dns.promises.lookup = function guardedPromisesLookup(hostname, ...rest) {
   if (!isLoopback(hostname)) return Promise.reject(new NetworkBlockedError('dns.promises.lookup', hostname));
   return origPromisesLookup.call(this, hostname, ...rest);
 };
+
+// dns.resolve*, dns.promises.resolve* and the Resolver classes (J1-6): every resolve method that takes
+// a host name is blocked for non-loopback names (sync throw for callback style, rejection for promises).
+const RESOLVE_RE = /^resolve/;
+function guardResolvers(target, label, promise) {
+  for (const name of Object.getOwnPropertyNames(target)) {
+    if (!RESOLVE_RE.test(name) || typeof target[name] !== 'function') continue;
+    const orig = target[name];
+    target[name] = function guardedResolve(hostname, ...rest) {
+      if (!isLoopback(hostname)) {
+        const err = new NetworkBlockedError(`${label}.${name}`, hostname);
+        if (promise) return Promise.reject(err);
+        throw err;
+      }
+      return orig.call(this, hostname, ...rest);
+    };
+  }
+}
+guardResolvers(dns, 'dns', false);
+guardResolvers(dns.promises, 'dns.promises', true);
+guardResolvers(dns.Resolver.prototype, 'dns.Resolver', false);
+guardResolvers(dns.promises.Resolver.prototype, 'dns.promises.Resolver', true);
+syncBuiltinESMExports();
 
 globalThis.__RE_ENGINE_NO_NETWORK__ = true;

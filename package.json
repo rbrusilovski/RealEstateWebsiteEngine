@@ -12,8 +12,8 @@
     "packages/*"
   ],
   "scripts": {
-    "test": "node --test --import ./test/setup/no-network.js \"packages/*/test/**/*.test.js\" \"test/**/*.test.js\"",
-    "test:coverage": "node --test --import ./test/setup/no-network.js --experimental-test-coverage --test-coverage-include=\"packages/*/src/**\" --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 \"packages/*/test/**/*.test.js\" \"test/**/*.test.js\"",
+    "test": "node --test --import ./test/setup/no-network.js \"packages/*/test/**/*.test.js\" \"test/repo/**/*.test.js\"",
+    "test:coverage": "node --test --import ./test/setup/no-network.js --experimental-test-coverage --test-coverage-include=\"packages/*/src/**\" --test-coverage-lines=85 --test-coverage-branches=75 --test-coverage-functions=85 \"packages/*/test/**/*.test.js\" \"test/repo/**/*.test.js\"",
     "schemas:export": "node scripts/export-json-schemas.js",
     "schemas:check": "node scripts/export-json-schemas.js --check",
     "validate:plugin": "claude plugin validate .",

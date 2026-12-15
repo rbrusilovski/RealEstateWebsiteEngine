@@ -52,3 +52,23 @@ test('loopback is allowed', async () => {
     server.close();
   }
 });
+
+test('J1-6: dns.resolve*, dns.promises.resolve* and Resolver methods are blocked for non-loopback names', async () => {
+  blocked(() => dns.resolve4('example.test', () => {}));
+  blocked(() => dns.resolve('example.test', 'A', () => {}));
+  blocked(() => dns.resolveTxt('example.test', () => {}));
+  await assert.rejects(dns.promises.resolve('example.test'), { code: 'ERR_NETWORK_BLOCKED' });
+  await assert.rejects(dns.promises.resolve4('example.test'), { code: 'ERR_NETWORK_BLOCKED' });
+  blocked(() => new dns.Resolver().resolve4('example.test', () => {}));
+  await assert.rejects(new dns.promises.Resolver().resolveMx('example.test'), { code: 'ERR_NETWORK_BLOCKED' });
+  const named = await import('node:dns');
+  blocked(() => named.resolve6('example.test', () => {}));
+});
+
+test('J1-6: a loopback name still reaches the resolver (not blocked)', async () => {
+  // Point a private resolver at a closed loopback port so nothing leaves the machine.
+  const r = new dns.promises.Resolver({ timeout: 200, tries: 1 });
+  r.setServers(['127.0.0.1:9']);
+  const err = await r.resolve4('localhost').then(() => null, (e) => e);
+  assert.notEqual(err?.code, 'ERR_NETWORK_BLOCKED');
+});

@@ -15,7 +15,7 @@
     ".": "./src/main.js"
   },
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test --import ../../test/setup/no-network.js \"test/**/*.test.js\""
   },
   "dependencies": {
     "@website-engine/schema": "file:../schema",
