@@ -53,20 +53,73 @@ the guard tests pass.
     Step 3.3 behaviour); Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] The term list says `not_exhaustive: true` and nowhere calls itself approved; provenance test passes
-  - [ ] `plan/HUMAN_CHECKS.md` has entry H1 (Roadmap Phase 2, Step 4.1): Ricky, or the broker he names,
+  - [x] Test passes (pass signal observed)
+  - [x] The term list says `not_exhaustive: true` and nowhere calls itself approved; provenance test passes
+  - [x] `plan/HUMAN_CHECKS.md` has entry H1 (Roadmap Phase 2, Step 4.1): Ricky, or the broker he names,
         reads `data/compliance/fair-housing-terms.yaml` against niche §4.1 and records `reviewed_by`
         (name, date) in place of the `TODO:` value; pass looks like a named reviewer and date with no
         term they asked to change left unchanged. Niche §4.1 requires a human review and no test can
         stand in for it. The entry does not hold this step: its test is autonomous and nothing in the
         build reads `reviewed_by`, so the step goes `[x]` once the other criteria hold, with "H1 queued"
         in its evidence
-  - [ ] No regressions: regression gate passes, coverage thresholds met
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] No regressions: regression gate passes, coverage thresholds met
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-fair-housing.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 32 / # pass 32 / # fail 0` (17 fair-housing cases + 15 fixture cases, incl. `ok - compliance fixture
+    fh-violations`); acceptance ends `ALL PASS` (`PASS A6a:minimal`, `PASS A6a:two-h1`, `PASS A6e`, ...).
+    `fh-violations` exits 1 with exactly the ten `FH-*` ids; every category yields a finding whose evidence has a
+    non-empty `reason` and `alternatives`; "family room", "walk-in closet", "near the park", every category's
+    guards and other ordinary phrases ("master bedroom", "private patio", "single-family", "exclusive listing",
+    "Church Street", the EHO statement) yield none; every term on its own is flagged by its own category; an
+    acknowledgment in a harbor copy's `site.yaml` turns the `check --site` finding `acknowledged`; a flagged
+    phrase in the copy's neighborhood file (field `/client_notes` and body line) makes `content validate` exit 1,
+    and exit 0 once acknowledged (Step 3.3 behaviour).
+  - Term list: `not_exhaustive: true`, `reviewed_by: "TODO: ..."`; the file says it is "NOT an approved word
+    list" and the test checks no line calls it approved; `test/repo/compliance-provenance.test.js` passes (in
+    `npm test`). H1 queued in `plan/HUMAN_CHECKS.md` (holds no step).
+  - Regression gate: `npm test` exit 0 (612 tests, 611 pass, 0 fail, 1 skipped: the pre-existing root-only J1-19
+    skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate` exit 0
+    (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS`; `npm run test:coverage` exit 0 (all files
+    99.68 lines / 95.17 branches / 99.10 functions; `fair-housing.js` 99.60 / 95.08 / 100). No `.claude-plugin/`,
+    `.mcp.json` or `packages/mcp` change, so `claude plugin validate .` was not required. No dependency added.
+  - Data: new `data/compliance/fair-housing-terms.yaml` (kind `term-list`, version 1; categories
+    `familial-status`, `occupants`, `religion`, `race-national-origin`, `disability`, `sex-orientation-gender`,
+    `exclusivity`, `safety-code-words`, `source-of-income`, `demographics-ratings`; rules `FH-<CATEGORY>`,
+    confirm, `params.category`, `applies_to.pages` every kind but `legal`; primary with HUD/NAR [P] sources,
+    `FH-SOURCE-OF-INCOME` secondary (Florida Realtors [S]), `FH-SEX-ORIENTATION-GENDER` cites NAR Article 10,
+    `FH-DEMOGRAPHICS-RATINGS` SoP 10-1); new `data/compliance/federal.yaml` (`FHA-AD-TARGETING`,
+    `engine.checklist`, primary, info; HUD page and the 2026-04-06 Federal Register notice); `<CODE>-PROTECTED-CLASSES`
+    (`engine.checklist`, unverified, info; HUD page, plus Florida Realtors [S] for FL and the DOS guidance for NY)
+    in each state profile, versions CA 2->3, FL 2->3, WA 2->3, TX 3->4, NY 3->4.
+  - Files: `data/compliance/{fair-housing-terms,federal}.yaml`, `data/compliance/states/{CA,TX,FL,NY,WA}.yaml`;
+    `packages/cli/src/checks/compliance/{fair-housing.js,index.js}`; `packages/cli/test/compliance-fair-housing.test.js`;
+    `test/fixtures/html/compliance/fh-violations/` (tx-good pages plus a neighborhood page); `plan/HUMAN_CHECKS.md`.
+    Docs (Conventions): `docs/contracts/{check-plugins,data-files,content-model}.md`, `docs/architecture.md`,
+    `data/README.md`, `CHANGELOG.md`. Harbor content, every good fixture and `html/minimal` were already clean (no
+    edit); no `expect.yaml` changed; no golden changed.
+  - Existing tests updated only because the new plugin, rules and data files exist (none weakened):
+    `check-plugins.test.js` (default plugin list; temp roots now hold `federal.yaml`, a second `rules` file;
+    `FH-SOURCE-OF-INCOME` is a secondary rule of a plugin that ran, so it is in `rules_to_confirm`);
+    `validate-plugins.test.js` (`content validate` runs `compliance.fair-housing` too); `data-validate.test.js`
+    (cross-check list names the new producer; `byKind('rules')` is core-rules and federal, `byKind('term-list')`
+    the term list); `rules-deferred.test.js` and `compliance-links-labels.test.js` (the TX site's "Rules to
+    confirm" adds the checklist-only `FHA-AD-TARGETING` and `TX-PROTECTED-CLASSES`).
+- **Notes:** Readings: (1) one plugin, not two: rules belong to one producer, and with `inputs: []` it runs in
+  both commands (`check` lints built pages, with or without `--site`; `content validate` lints content files), so
+  `check --site` does not lint content files a second time (one acknowledgment covers a flag in both). (2) Legal
+  pages are left out through the rules' `applies_to.pages` (data, not code), because nondiscrimination notices and
+  privacy policies list protected classes and words like "safe"; protected-class names alone are not terms for the
+  same reason (the Step 4.4 EHO statement says "handicap"). (3) No automatic plural (a plural "s" would turn
+  "blind" into "blinds"); every form is listed. (4) Content strings that are one token with `/`, `@` or `:`
+  (addresses, paths, e-mails), TODO values and site.yaml's `compliance` record are not copy. (5) Terms are
+  examples of the categories niche §4.1 names, not a list any source approves (the HUD 1995 memo is unverified
+  and not used); H1 is the human review. `FHA-AD-TARGETING` names no `knowledge` path yet: Step 6.4 writes
+  `ad-targeting.md` and can add it. One failed attempt: a matcher test expected the folded spelling of
+  "LATÍNO"; folding kept the length, so the phrase is shown as written (test corrected; a ligature case covers
+  the folded branch).
 
 ## Step 4.2: REALTOR® marks and NAR Article 12 linter
 - **Goal:** `check --site` enforces the REALTOR® mark rules and NAR Article 12's firm-name and

@@ -76,8 +76,10 @@ compliance.license-labels`; params `prohibited`, a list of `{ label, match: word
 where `license_types` are people-file `licenses[].type` keys, and optional `check_site_url`), the
 later-phase rules `TX-IABS-LINK-SIZE` and `TX-CPN-LINK-SIZE` (params `min_sizes`: `{ label, min_pt, min_px }`
 per label) and `NY-HOUSING-NOTICE-PLACEMENT`, and the checklist-only rules `NY-LICENSE-TYPE-WORDING`,
-`NY-REASONABLE-ACCOMMODATION-LINK` and `NY-SOP-POSTING` (plan A4). `test/repo/compliance-provenance.test.js`
-checks every rule under `data/compliance/`.
+`NY-REASONABLE-ACCOMMODATION-LINK` and `NY-SOP-POSTING` (plan A4). Step 4.1 adds to every supported state
+profile the checklist-only `<CODE>-PROTECTED-CLASSES` (`engine.checklist`, `unverified`, `info`: the state's
+own protected classes, which the research does not list; CA, FL, WA version 3, TX, NY version 4).
+`test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
 
 ### Kind `mls-profile`
 
@@ -125,6 +127,24 @@ categories:                          # min 1; ids unique within the file
     guards: [family room]            # phrases that contain a term but are not flagged; may be empty
 rules: [ ... ]                       # optional
 ```
+
+The engine ships one term list, `data/compliance/fair-housing-terms.yaml` (`meta.id: fair-housing-terms`,
+Phase 2 Step 4.1): ten categories from niche report §4.1 (`familial-status`, `occupants`, `religion`,
+`race-national-origin`, `disability`, `sex-orientation-gender`, `exclusivity`, `safety-code-words`,
+`source-of-income`, `demographics-ratings`) and, in the same file, one rule per category, `FH-<CATEGORY>`
+(the category id in upper case; `check: compliance.fair-housing`, `params: { category: <id> }`, severity
+`confirm`, `applies_to.pages` every page kind except `legal`). Terms and guards match as whole words, case
+and accents ignored, a space or hyphen inside a phrase matching any run of spaces or hyphens; there is no
+automatic plural, so every form is listed. Protected-class names on their own ("race", "handicap",
+"familial status") are not terms, because nondiscrimination statements list them. `reviewed_by` stays a
+`TODO:` value until a human has reviewed the list (`plan/HUMAN_CHECKS.md` H1); nothing in the engine reads it.
+
+### Federal rules
+
+`data/compliance/federal.yaml` (kind `rules`, `meta.id: federal`, Phase 2) holds national rules that are not
+a term list or a state profile. Step 4.1 starts it with `FHA-AD-TARGETING` (`engine.checklist`, primary,
+`info`: paid housing ads must not target or exclude audiences by protected traits or proxies and should use
+the platform's housing special ad category; HUD withdrew its 2024 guidance but the Act applies).
 
 ## Source
 

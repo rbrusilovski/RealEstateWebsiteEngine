@@ -5,7 +5,7 @@ meta:
   title: Texas state compliance profile
   kind: state-profile
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -262,3 +262,21 @@ rules:
     verify_note: "Niche report §4.2, Texas bullet: \"Sales agents may not be called 'broker'; associated brokers should use 'associated broker'/'broker associate'; titles like owner/president/CEO implying a sales agent runs the brokerage are misleading, including in a URL\" (also §9, Agent name rules row, Texas column). The engine checks the sales-agent prohibitions; the associated-broker wording is a recommendation it does not check. Re-read 22 TAC §535.155 and the TREC article."
     non_suppressible: true
     fix: "Call a Texas sales agent a sales agent (not broker) and drop owner, president or CEO titles from the site and its domain; an associated broker uses \"associated broker\" or \"broker associate\". Confirm the wording with your broker of record."
+  - id: TX-PROTECTED-CLASSES
+    title: Texas protected classes beyond the federal list
+    description: "Texas and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no Texas list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [TX]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, Texas column: \"+ TX [UNVERIFIED]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes Texas and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."

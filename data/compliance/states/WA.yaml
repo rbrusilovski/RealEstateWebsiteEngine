@@ -5,7 +5,7 @@ meta:
   title: Washington state compliance profile
   kind: state-profile
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -71,3 +71,21 @@ rules:
     verify_note: "Niche report §4.2, Washington bullet: \"all advertising, including web pages, must include the firm name or licensed assumed name\" and \"DOL guidance: every viewable page should include the firm's and the broker's licensed names\" (also §9, Brokerage name required and Placement rows, Washington column). Re-read WAC 308-124B-210 and the DOL guidelines."
     non_suppressible: true
     fix: "Show the firm's licensed name and the broker's licensed name on every page, for example in the site-wide footer identity line, and with any team name or brand the broker uses."
+  - id: WA-PROTECTED-CLASSES
+    title: Washington protected classes beyond the federal list
+    description: "Washington and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no Washington list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [WA]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, Washington column: \"+ WA [UNVERIFIED]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes Washington and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."

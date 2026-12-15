@@ -85,9 +85,13 @@ test('data validate: checklist-only and later-phase rules pass; check --site lis
     assert.ok(rep.rules_to_confirm.every((e, i, a) => i === 0 || a[i - 1].id < e.id), 'sorted by id');
     // Step 3.4: the repo's own later-phase rules for TX (TX-BROKER-NAME-SIZE; Step 3.5 adds the two link-label
     // sizes) are listed with their reason too; every other entry is a plugin rule and carries none.
+    // Step 4.1 adds the repo's checklist-only FHA-AD-TARGETING (federal) and TX-PROTECTED-CLASSES.
     const repoDeferred = ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE'];
-    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoDeferred.map((id) => [id, 'checked from Phase 3']));
-    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id)).every((e) => !('reason' in e)), 'plugin rules carry no reason');
+    const repoChecklist = ['FHA-AD-TARGETING', 'TX-PROTECTED-CLASSES'];
+    const repoListed = [...repoDeferred.map((id) => [id, 'checked from Phase 3']), ...repoChecklist.map((id) => [id, 'checklist-only'])]
+      .sort((x, y) => x[0].localeCompare(y[0]));
+    assert.deepEqual(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && 'reason' in e).map((e) => [e.id, e.reason]), repoListed);
+    assert.ok(rep.rules_to_confirm.filter((e) => !e.id.startsWith('T-') && !repoDeferred.includes(e.id) && !repoChecklist.includes(e.id)).every((e) => !('reason' in e)), 'plugin rules carry no reason');
 
     // Markdown shows the reason.
     const md = (await check(root, HARBOR, { format: 'md' })).stdout;

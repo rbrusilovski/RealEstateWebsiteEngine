@@ -322,7 +322,8 @@ test('scope: NY checklist and placement rules are listed for NY sites only; a TX
   }
   const tx = await listed(TX);
   assert.ok(tx.every(([id]) => !id.startsWith('NY-')), 'no NY rule for a TX site');
-  assert.deepEqual(tx.map(([id]) => id), ['TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE']);
+  // Step 4.1 adds the federal FHA-AD-TARGETING and TX-PROTECTED-CLASSES checklist-only rules.
+  assert.deepEqual(tx.map(([id]) => id), ['FHA-AD-TARGETING', 'TX-BROKER-NAME-SIZE', 'TX-CPN-LINK-SIZE', 'TX-IABS-LINK-SIZE', 'TX-PROTECTED-CLASSES']);
 
   const r = await checkPages({ 'index.html': '<p>Maren Okafor, Broker.</p>' }, TX);
   assert.ok(r.findings.every((f) => f.rule.startsWith('TX-')));

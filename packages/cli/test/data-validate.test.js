@@ -205,6 +205,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       // Step 3.5: the required-link and license-label rules of the TX and NY profiles.
       { id: 'compliance.required-links', rules: ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK'] },
       { id: 'compliance.license-labels', rules: ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE'] },
+      // Step 4.1: the fair-housing term list's FH-* rules.
+      { id: 'compliance.fair-housing', rules: ['FH-DEMOGRAPHICS-RATINGS', 'FH-DISABILITY', 'FH-EXCLUSIVITY', 'FH-FAMILIAL-STATUS', 'FH-OCCUPANTS', 'FH-RACE-NATIONAL-ORIGIN', 'FH-RELIGION', 'FH-SAFETY-CODE-WORDS', 'FH-SEX-ORIENTATION-GENDER', 'FH-SOURCE-OF-INCOME'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
@@ -228,7 +230,9 @@ test('knowledge rule_ids must exist in the loaded rules', async () => {
 test('DataSet: byId, byKind, rules registry, deep-frozen files', () => {
   const ds = loadEngineData(REPO_ROOT);
   assert.equal(ds.byId('core-rules').meta.kind, 'rules');
-  assert.equal(ds.byKind('rules').length, 1);
+  // Step 4.1: data/compliance/federal.yaml is the second `rules` file; the term list is its own kind.
+  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['core-rules', 'federal']);
+  assert.deepEqual(ds.byKind('term-list').map((f) => f.meta.id), ['fair-housing-terms']);
   assert.ok(ds.rules.has('HTML-LANG'));
   assert.equal(ds.byId('nope'), undefined);
   assert.throws(() => { ds.files[0].meta.id = 'x'; }, TypeError);

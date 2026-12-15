@@ -40,6 +40,16 @@
   (`browser.prominence`, Phase 3); `NY-LICENSE-TYPE-WORDING`, `NY-REASONABLE-ACCOMMODATION-LINK` and
   `NY-SOP-POSTING` are checklist-only. A `data-re-required-link` mark on a container now stands for the
   first visible link inside it (label and target). TX and NY profiles version 3.
+- Fair-housing copy linter (Step 4.1): `data/compliance/fair-housing-terms.yaml` (kind `term-list`,
+  `not_exhaustive: true`, `reviewed_by` a TODO until a human reviews it) lists ten categories from niche
+  §4.1 with their reason, property-focused alternatives, terms and guard phrases; the plugin
+  `compliance.fair-housing` flags each match as `FH-<CATEGORY>` (confirm, ten rules) in the visible text of
+  built pages (`check`, every page kind but `legal`) and in content files' string fields and bodies
+  (`content validate`), never the guard phrases ("family room", "walk-in closet", "near the park").
+  `lintFairHousing(text, data)` is exported. New `data/compliance/federal.yaml` with the checklist-only
+  `FHA-AD-TARGETING` (paid housing ads not targeted by protected traits or proxies); each state profile
+  gains the checklist-only, unverified `<CODE>-PROTECTED-CLASSES` (CA, FL and WA version 3, TX and NY
+  version 4).
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

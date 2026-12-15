@@ -216,6 +216,26 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   (`associate_real_estate_broker`, `associate_broker`). Whether a NY label states the right type is the
   checklist-only `NY-LICENSE-TYPE-WORDING`. `licenseLabelRequirements(states, rules)` is exported for the
   Step 6.5 lookup tool.
+- `compliance.fair-housing` (`fair-housing.js`; inputs none, commands `check` and `content-validate`; tags
+  compliance, fair-housing; rules `FH-FAMILIAL-STATUS`, `FH-OCCUPANTS`, `FH-RELIGION`,
+  `FH-RACE-NATIONAL-ORIGIN`, `FH-DISABILITY`, `FH-SEX-ORIENTATION-GENDER`, `FH-EXCLUSIVITY`,
+  `FH-SAFETY-CODE-WORDS`, `FH-SOURCE-OF-INCOME`, `FH-DEMOGRAPHICS-RATINGS`, all `confirm`: it flags, it never
+  rejects (plan A5)). It reads the term list `fair-housing-terms` (kind `term-list`, `data-files.md`); each rule's
+  `params.category` names its category, and a rule naming a category the list lacks crashes the plugin
+  (`CHECK-CRASHED`). A term matches as whole words, case and accents ignored, spaces and hyphens
+  interchangeable; a match inside one of its category's guards ("family room", "walk-in closet", "near the
+  park") is dropped, and a shorter term inside a longer match of the same category is one flag. `check` (with
+  or without `--site`) lints each built page's visible text (`compliance-markup.md`) when its page kind is in
+  the rule's `applies_to.pages` (every kind but `legal`, where nondiscrimination notices list the protected
+  classes): one finding per page, rule and term, located at the page with an excerpt of the first line, keyed
+  by category and term. `content validate` lints every content entry's string values (not TODO values, not
+  one-token addresses, paths or e-mails, not site.yaml's `compliance` record; finding at the field, root
+  `site`) and each Markdown body (finding at the first line of the term in the body). The message names the
+  phrase and the category's reason; `evidence: { category, label, reason, alternatives, term, phrase,
+  occurrences }` (plus `page_kind` in `check`). `check --site` applies `site.yaml` acknowledgments, and
+  `content validate` applies them too (Step 3.3), so an acknowledged flag stops failing both. Content files
+  are linted by `content validate`, built pages by `check`. `lintFairHousing(text, data, { categories? })` is
+  the pure matcher (a term-list body, a categories array or a DataSet), for the Step 6.5 lookup tool.
 
 ## Producers
 

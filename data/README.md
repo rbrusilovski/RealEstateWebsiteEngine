@@ -8,6 +8,10 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
 - `compliance/states/`: state compliance profiles (`CA`, `TX`, `FL`, `NY`, `WA`, and `_unsupported` for every
   other state) with their rules, such as each state's team-name and identity rules and the TX and NY required-link and
   license-label rules (Phase 2).
+- `compliance/federal.yaml`: federal compliance rules (kind `rules`), starting with the checklist-only
+  `FHA-AD-TARGETING` (Phase 2).
+- `compliance/fair-housing-terms.yaml`: the fair-housing copy linter's term list (kind `term-list`; not
+  exhaustive, never an approved list; a human reviews it) and its `FH-*` rules (Phase 2).
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.

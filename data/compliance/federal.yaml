@@ -1,0 +1,42 @@
+# Federal compliance rules (Phase 2). Values come only from docs/research/niche.md (§4.1 fair housing; later
+# steps add EHO, TCPA/10DLC, CAN-SPAM and the NAR settlement rules). Step 4.1 starts the file with the
+# paid-ad targeting rule, which no check can evaluate on a built site (checklist-only).
+meta:
+  id: federal
+  title: Federal compliance rules
+  kind: rules
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "HUD, Advertising and marketing (Fair Housing Act)"
+      url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Federal Register, 2026-04-06, HUD withdrawal of FHEO guidance documents"
+      url: https://www.govinfo.gov/content/pkg/FR-2026-04-06/html/2026-06624.htm
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising) and the HUD and Federal Register pages above; confirm every rule below."
+rules:
+  - id: FHA-AD-TARGETING
+    title: Paid housing ads are not targeted by protected traits
+    description: "Paid housing ads must not target or exclude audiences by protected traits or proxies for them (ZIP-code exclusions, lookalike audiences built from skewed lists), and ad helpers use the platform's housing special ad category where offered. HUD withdrew its 2024 digital-advertising guidance effective 2025-09-17, but the Fair Housing Act still applies to targeted ads."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Federal Register, 2026-04-06, HUD withdrawal of FHEO guidance documents (incl. the 2024 digital-platform advertising guidance)"
+        url: https://www.govinfo.gov/content/pkg/FR-2026-04-06/html/2026-06624.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: HUD's 2024 digital-platform advertising guidance (targeting by protected traits or proxies such as ZIP code, lookalikes, algorithmic delivery) was withdrawn effective 2025-09-17; \"the Act remains enforceable\"; engine requirement: ad guidance says housing ads must not target by protected traits or proxies and paid-ad helpers use the housing special ad category. Checklist-only: no check sees ad targeting. Re-read the Federal Register notice and the HUD page."
+    non_suppressible: true
+    fix: "When you run paid ads for the site, choose the platform's housing special ad category and do not target or exclude audiences by protected traits, ZIP codes or lookalike lists; confirm the setup with your broker of record."

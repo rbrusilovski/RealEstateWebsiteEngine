@@ -54,5 +54,6 @@ test('no plugin registered for a validate command -> no checks section, engine d
   const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT, plugins: checkOnly });
   assert.deepEqual(JSON.parse(r.stdout).checks, []);
   const withDefaults = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env: { RE_ENGINE_NOW: '2026-12-15' }, cwd: REPO_ROOT });
-  assert.deepEqual(JSON.parse(withDefaults.stdout).checks.map((c) => c.id), ['compliance.team-name']);
+  // Step 4.1: compliance.fair-housing also runs in content validate.
+  assert.deepEqual(JSON.parse(withDefaults.stdout).checks.map((c) => c.id), ['compliance.team-name', 'compliance.fair-housing']);
 });

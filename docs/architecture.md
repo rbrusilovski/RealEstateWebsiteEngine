@@ -14,7 +14,8 @@ website-engine/
     engine/core-rules.yaml        metadata for every rule the CLI emits
     schema/                       generated JSON Schemas: data-file, rule, source, knowledge-frontmatter
     compliance/                   (Phase 2) compliance rule data: states/<CODE>.yaml for CA, TX, FL,
-                                  NY, WA and states/_unsupported.yaml (federal-only profile)
+                                  NY, WA and states/_unsupported.yaml (federal-only profile);
+                                  federal.yaml; fair-housing-terms.yaml (term list and FH-* rules)
     quality/                      (Phase 3) quality rule data
   knowledge/                      README only; knowledge files arrive in Phase 2
   packages/

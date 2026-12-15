@@ -5,7 +5,7 @@ meta:
   title: Florida state compliance profile
   kind: state-profile
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -92,3 +92,25 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: team names \"must not be in larger print than the brokerage name\" (also §9, Team-name rules row, Florida column, and §4.2 engine requirements: \"FL team name ≤ brokerage name\"). Re-read 61J2-10.026."
     non_suppressible: true
     fix: "Render the team name no larger than the brokerage name wherever both appear (the template's compliance type tokens do this)."
+  - id: FL-PROTECTED-CLASSES
+    title: Florida protected classes beyond the federal list
+    description: "Florida and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no Florida list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [FL]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Florida Realtors, Fair Housing Act: words matter in advertisements (local source-of-income rules)"
+        url: https://floridarealtors.org/news-media/news-articles/2020/05/fair-housing-act-words-matter-advertisements
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, Florida column: \"+ FL; local source-of-income rules [S]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes Florida and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."

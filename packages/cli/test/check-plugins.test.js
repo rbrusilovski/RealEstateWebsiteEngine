@@ -84,7 +84,8 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
     const one = JSON.parse((await main(args, opts)).stdout);
     const two = JSON.parse((await main(args, opts)).stdout);
     assert.equal(seen.core, 'Engine core rules');
-    assert.deepEqual(seen.kinds, ['core-rules', 'fake-rules']);
+    // Step 4.1: temp engine roots copy data/compliance/, whose federal.yaml is a `rules` file.
+    assert.deepEqual(seen.kinds, ['core-rules', 'fake-rules', 'federal']);
     const ids1 = one.findings.filter((f) => f.rule === 'FAKE-KEYED').map((f) => f.id);
     const ids2 = two.findings.filter((f) => f.rule === 'FAKE-KEYED').map((f) => f.id);
     assert.equal(new Set(ids1).size, 2);
@@ -113,7 +114,7 @@ test('site plugin skipped without --site: status skipped + CHECK-SKIPPED', async
 });
 
 test('default plugins are html-basics and site-gates, then the compliance plugins (Phase 2)', () => {
-  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels']);
+  assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates', 'compliance.team-name', 'compliance.state-support', 'compliance.identity', 'compliance.required-links', 'compliance.license-labels', 'compliance.fair-housing']);
 });
 
 test('J1-3: check enforces the producer cross-check (rule with no registered producer -> exit 2)', async () => {
@@ -130,7 +131,8 @@ test('J1-3: check enforces the producer cross-check (rule with no registered pro
     const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
     const good = await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
     assert.equal(good.exitCode, 0);
-    assert.deepEqual(JSON.parse(good.stdout).rules_to_confirm.map((r) => r.id), ['FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO']);
+    // Step 4.1: compliance.fair-housing also ran; its FH-SOURCE-OF-INCOME is a secondary rule.
+    assert.deepEqual(JSON.parse(good.stdout).rules_to_confirm.map((r) => r.id), ['FH-SOURCE-OF-INCOME', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO']);
   } finally { removeEngineRoot(root); }
 });
 

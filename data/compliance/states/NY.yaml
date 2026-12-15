@@ -5,7 +5,7 @@ meta:
   title: New York state compliance profile
   kind: state-profile
   domain: compliance
-  version: 3
+  version: 4
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -229,3 +229,25 @@ rules:
     verify_note: "Niche report §4.2, New York bullet: \"posting of Standardized Operating Procedures (RPL §442-H) on public websites, including agents' and teams' sites\" (also §9, New York column, \"SOP posted (RPL §442-H) [S]\"; §10 item 3: exact SOP website mechanics from secondary sources only). Kept unverified and checklist-only (plan A4). Ask DOS or counsel."
     non_suppressible: true
     fix: "Ask your supervising broker for the brokerage's Standardized Operating Procedures and how they must be posted on the site."
+  - id: NY-PROTECTED-CLASSES
+    title: New York protected classes beyond the federal list
+    description: "New York and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no New York list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [NY]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NY Department of State, fair housing guidance for real estate license holders"
+        url: https://dos.ny.gov/system/files/documents/2021/08/fair-housing-guidance-for-re-lic-holders.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, New York column: \"+ NY Human Rights Law; FHN required\" (the report gives no class list); §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes New York and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
