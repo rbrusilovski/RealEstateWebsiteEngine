@@ -72,3 +72,27 @@ test('J1-6: a loopback name still reaches the resolver (not blocked)', async () 
   const err = await r.resolve4('localhost').then(() => null, (e) => e);
   assert.notEqual(err?.code, 'ERR_NETWORK_BLOCKED');
 });
+
+test('J2-14: reverse lookups and lookupService are blocked for non-loopback addresses', async () => {
+  blocked(() => dns.reverse('192.0.2.1', () => {}));
+  await assert.rejects(dns.promises.reverse('192.0.2.1'), { code: 'ERR_NETWORK_BLOCKED' });
+  blocked(() => new dns.Resolver().reverse('192.0.2.1', () => {}));
+  await assert.rejects(new dns.promises.Resolver().reverse('192.0.2.1'), { code: 'ERR_NETWORK_BLOCKED' });
+  blocked(() => dns.lookupService('192.0.2.1', 80, () => {}));
+  await assert.rejects(dns.promises.lookupService('192.0.2.1', 80), { code: 'ERR_NETWORK_BLOCKED' });
+  const named = await import('node:dns');
+  blocked(() => named.reverse('192.0.2.1', () => {}));
+  blocked(() => named.lookupService('192.0.2.1', 80, () => {}));
+});
+
+test('J2-14: a loopback address still reaches the resolver for reverse lookups', async () => {
+  const r = new dns.promises.Resolver({ timeout: 200, tries: 1 });
+  r.setServers(['127.0.0.1:9']);
+  const err = await r.reverse('127.0.0.1').then(() => null, (e) => e);
+  assert.notEqual(err?.code, 'ERR_NETWORK_BLOCKED');
+  const cb = new dns.Resolver({ timeout: 200, tries: 1 });
+  cb.setServers(['127.0.0.1:9']);
+  const err2 = await new Promise((resolve) => { cb.reverse('127.0.0.1', (e) => resolve(e)); });
+  assert.notEqual(err2?.code, 'ERR_NETWORK_BLOCKED');
+  assert.doesNotThrow(() => dns.lookupService('127.0.0.1', 80, () => {}));
+});

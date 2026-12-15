@@ -19,7 +19,9 @@ export class NetworkBlockedError extends Error {
 
 function isLoopback(host) {
   if (host === undefined || host === null || host === '') return true; // Node defaults to localhost
-  return LOOPBACK.has(String(host).toLowerCase());
+  const h = String(host).toLowerCase();
+  // J2-14: loopback addresses (127.0.0.0/8, ::1 and IPv4-mapped 127.x) for reverse lookups.
+  return LOOPBACK.has(h) || /^(?:::ffff:)?127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
 }
 
 function hostFromRequestArgs(args) {
@@ -104,7 +106,8 @@ dns.promises.lookup = function guardedPromisesLookup(hostname, ...rest) {
 
 // dns.resolve*, dns.promises.resolve* and the Resolver classes (J1-6): every resolve method that takes
 // a host name is blocked for non-loopback names (sync throw for callback style, rejection for promises).
-const RESOLVE_RE = /^resolve/;
+// J2-14: `reverse` (an address) is guarded the same way, on the modules and both Resolver prototypes.
+const RESOLVE_RE = /^(?:resolve|reverse)/;
 function guardResolvers(target, label, promise) {
   for (const name of Object.getOwnPropertyNames(target)) {
     if (!RESOLVE_RE.test(name) || typeof target[name] !== 'function') continue;
@@ -123,6 +126,18 @@ guardResolvers(dns, 'dns', false);
 guardResolvers(dns.promises, 'dns.promises', true);
 guardResolvers(dns.Resolver.prototype, 'dns.Resolver', false);
 guardResolvers(dns.promises.Resolver.prototype, 'dns.promises.Resolver', true);
+
+// J2-14: dns.lookupService and dns.promises.lookupService (address, port) for non-loopback addresses.
+const origLookupService = dns.lookupService;
+dns.lookupService = function guardedLookupService(address, ...rest) {
+  if (!isLoopback(address)) throw new NetworkBlockedError('dns.lookupService', address);
+  return origLookupService.call(this, address, ...rest);
+};
+const origPromisesLookupService = dns.promises.lookupService;
+dns.promises.lookupService = function guardedPromisesLookupService(address, ...rest) {
+  if (!isLoopback(address)) return Promise.reject(new NetworkBlockedError('dns.promises.lookupService', address));
+  return origPromisesLookupService.call(this, address, ...rest);
+};
 syncBuiltinESMExports();
 
 globalThis.__RE_ENGINE_NO_NETWORK__ = true;
