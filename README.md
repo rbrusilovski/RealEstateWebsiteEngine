@@ -63,7 +63,8 @@ unacknowledged confirms), 2 usage or runtime error. Details: `docs/contracts/cli
 ## Test and fixture policy
 
 - Tests never use the network: `test/setup/no-network.js` makes non-loopback `fetch`, `http(s)`,
-  `net`, `tls` and `dns` lookups throw.
+  `net`, `tls` and `dns` lookups throw; a `dns` resolve or reverse query is allowed only for a loopback
+  name or address sent to loopback DNS servers.
 - Fixture data is fictional: phone numbers 555-0100 to 555-0199, `.test` domains and emails, license
   numbers marked `fixture: true`. Real regulator URLs appear only in `sources[].url`.
   `test/repo/fixture-hygiene.test.js` enforces this.

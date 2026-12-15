@@ -107,14 +107,39 @@ dns.promises.lookup = function guardedPromisesLookup(hostname, ...rest) {
 // dns.resolve*, dns.promises.resolve* and the Resolver classes (J1-6): every resolve method that takes
 // a host name is blocked for non-loopback names (sync throw for callback style, rejection for promises).
 // J2-14: `reverse` (an address) is guarded the same way, on the modules and both Resolver prototypes.
+// J3-4: a loopback name or address is not enough: the query goes to the resolver's DNS servers, so the
+// call is allowed only when every one of those servers is a loopback address too (a loopback stub such
+// as 127.0.0.53 may forward to the internet, but only for a non-loopback name, which stays blocked).
+
+/** Host part of a `getServers()` entry: `1.2.3.4`, `1.2.3.4:53`, `::1`, `[::1]:53`. */
+export function serverHost(server) {
+  const s = String(server);
+  if (s.startsWith('[')) return s.slice(1, s.indexOf(']'));
+  const colons = s.split(':').length - 1;
+  if (colons === 1) return s.slice(0, s.indexOf(':'));
+  return s; // a bare IPv4 address or a bare IPv6 address
+}
+
+/** True when the list is non-empty and every server is a loopback address. */
+export function allLoopbackServers(servers) {
+  return Array.isArray(servers) && servers.length > 0 && servers.every((sv) => { const h = serverHost(sv); return h !== '' && isLoopback(h); });
+}
+
 const RESOLVE_RE = /^(?:resolve|reverse)/;
-function guardResolvers(target, label, promise) {
+function guardResolvers(target, label, promise, servers) {
   for (const name of Object.getOwnPropertyNames(target)) {
     if (!RESOLVE_RE.test(name) || typeof target[name] !== 'function') continue;
     const orig = target[name];
     target[name] = function guardedResolve(hostname, ...rest) {
-      if (!isLoopback(hostname)) {
-        const err = new NetworkBlockedError(`${label}.${name}`, hostname);
+      let host = hostname;
+      let ok = isLoopback(hostname);
+      if (ok) {
+        const list = servers(this);
+        ok = allLoopbackServers(list);
+        if (!ok) host = `${hostname} via DNS server ${list.find((sv) => !isLoopback(serverHost(sv))) ?? '(none)'}`;
+      }
+      if (!ok) {
+        const err = new NetworkBlockedError(`${label}.${name}`, host);
         if (promise) return Promise.reject(err);
         throw err;
       }
@@ -122,10 +147,13 @@ function guardResolvers(target, label, promise) {
     };
   }
 }
-guardResolvers(dns, 'dns', false);
-guardResolvers(dns.promises, 'dns.promises', true);
-guardResolvers(dns.Resolver.prototype, 'dns.Resolver', false);
-guardResolvers(dns.promises.Resolver.prototype, 'dns.promises.Resolver', true);
+const origGetServers = dns.getServers.bind(dns);
+const origPromisesGetServers = dns.promises.getServers.bind(dns.promises);
+const instanceServers = (self) => (typeof self?.getServers === 'function' ? self.getServers() : []);
+guardResolvers(dns, 'dns', false, () => origGetServers());
+guardResolvers(dns.promises, 'dns.promises', true, () => origPromisesGetServers());
+guardResolvers(dns.Resolver.prototype, 'dns.Resolver', false, instanceServers);
+guardResolvers(dns.promises.Resolver.prototype, 'dns.promises.Resolver', true, instanceServers);
 
 // J2-14: dns.lookupService and dns.promises.lookupService (address, port) for non-loopback addresses.
 const origLookupService = dns.lookupService;
