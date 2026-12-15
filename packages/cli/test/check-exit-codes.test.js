@@ -18,7 +18,9 @@ test('exit 0: minimal dist with and without the harbor site', async () => {
   const r = await run(['check', 'test/fixtures/html/minimal', '--format', 'json']);
   assert.equal(r.exitCode, 0);
   const rep = JSON.parse(r.stdout);
-  assert.deepEqual(rep.findings.map((f) => [f.rule, f.severity]), [['CHECK-SKIPPED', 'info']]);
+  // Step 3.4: compliance.identity (inputs dist and site) is skipped without --site too.
+  assert.deepEqual(rep.findings.map((f) => [f.rule, f.severity]), [['CHECK-SKIPPED', 'info'], ['CHECK-SKIPPED', 'info']]);
+  assert.deepEqual(rep.findings.map((f) => f.message.split(' skipped')[0]), ['core.site-gates', 'compliance.identity']);
   assert.deepEqual(rep.checks.find((c) => c.id === 'core.site-gates'), { id: 'core.site-gates', title: 'Site release gates', status: 'skipped', reason: 'needs --site', findings: 0, duration_ms: 0 });
 });
 

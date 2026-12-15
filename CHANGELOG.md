@@ -20,6 +20,14 @@
   version 7). `intake validate` applies `intake.yaml` `acknowledgments` to confirm findings (same matcher
   and `ACK-UNUSED` as `check`); `content validate` applies `site.yaml` `compliance.acknowledged` (no
   `ACK-UNUSED` there); `check --site` still applies only `site.yaml` acknowledgments.
+- Identity and license numbers on built pages (Step 3.4): the plugin `compliance.identity` (`check --site`)
+  reports `CA-IDENTITY`, `TX-IDENTITY`, `FL-IDENTITY`, `NY-IDENTITY` and `WA-IDENTITY` (the brokerage
+  identity each state requires on every page, on the homepage or next to every contact point),
+  `CA-LICENSE-NUMBER` (the eight-digit number of each named California licensee, on the page and in their
+  people file) and `CA-TEAM-LICENSE` (a page showing a California team name names a licensed member), all
+  blockers. The size and prominence rules `TX-BROKER-NAME-SIZE`, `FL-TEAM-NAME-SIZE`,
+  `CA-LICENSE-NUMBER-SIZE` and `CA-BROKER-PROMINENCE` are later-phase rules (`browser.prominence`, Phase 3)
+  listed under "Rules to confirm". State profiles version 2.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

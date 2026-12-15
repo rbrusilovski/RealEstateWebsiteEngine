@@ -150,6 +150,38 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   roadmap §4) gives `INTAKE-SEGMENT-UNSUPPORTED` (`evidence: { segment, unsupported_segments }`).
   `content validate` does not run it; `check` without `--site` reports nothing. `stateSupport(data)` and
   `isStateSupported(state, data)` give the same answer without a run.
+- `compliance.identity` (`identity.js`; inputs `dist` and `site`, so it runs only in `check --site`; tags
+  compliance, identity; rules `CA-IDENTITY`, `TX-IDENTITY`, `FL-IDENTITY`, `NY-IDENTITY`, `WA-IDENTITY`,
+  `CA-LICENSE-NUMBER`, `CA-TEAM-LICENSE`, blockers in `data/compliance/states/*.yaml`, each scoped with
+  `applies_to.states` and `applies_to.pages`). Expected values come from site content: the brokerage's
+  `licensed_name` and `assumed_names`, its `phone` and `address.street`, the team name and members, and
+  each person's `full_name` and `licenses` (TODO values are left out). A page's identity parts are found as
+  `compliance-markup.md` § Identity line says: on a page with any `data-re-identity` mark only marked parts
+  count, and a marked part counts only when its text names an expected value (names and street: case and
+  white space ignored; `broker-phone`: the same ten digits; any non-empty text when site content gives no
+  value); on an unmarked page the heuristic looks for the expected values, the phone also in its usual
+  spellings (`(409) 555-0100`, `409-555-0100`, `409.555.0100`, `+1 ...`). Presence rules (`<CODE>-IDENTITY`)
+  carry `params.placement` and `params.elements` (`brokerage`; `licensee`, a licensed person's full name;
+  `licensee-or-team`; `broker-contact`, the brokerage's phone or street address): `every-page` reports
+  each page whose kind the rule covers and that lacks an element (one finding per page, `evidence: { state,
+  placement, page_kind, missing, marked }`); `home` does the same for pages of kind `home`, and one finding
+  at the dist root when the site has no homepage; `contact-points` reports each contact point
+  (`contactPoints`) with no required element adjacent to it (`adjacent`, same block narrower than the
+  page), located at the contact point with a key of its kind, value and ordinal. `CA-LICENSE-NUMBER`: on
+  every page that names a person licensed in the rule's state (full name in the visible text or a marked
+  `licensee` part, whether or not the page marks identity: fail closed), that person's license number must
+  appear (marked pages: a marked `license-number` part; unmarked pages: a run of digits in the visible text;
+  equal to the number in their people file, or of `params.digits` length when it is unknown), keyed by the
+  person; and every such license number in the people files must have `params.digits` digits (finding at
+  `/licenses/<n>/number` of the people file, root `site`). `CA-TEAM-LICENSE`: a page showing the team name
+  (visible text or a marked `team` part) must name at least `params.min_members` team member licensed in
+  the state (the number is `CA-LICENSE-NUMBER`'s, so one missing number gives one finding), and a team
+  with no member holding a license number in the state is reported at `/identity/team/members` of
+  `site.yaml`. A `site.yaml` that did not validate, or a run whose site has no license state, reports
+  nothing. `identityFacts(site)`, `pageIdentity(page, facts)` and `identityRequirements(states, rules)` (the
+  identity rules for a set of states, for the Step 6.5 lookup tool) are exported. Size and prominence
+  (TX broker-name ratio, FL team-name size, CA license-number size, CA broker prominence) are later-phase
+  rules of `browser.prominence`.
 
 ## Producers
 

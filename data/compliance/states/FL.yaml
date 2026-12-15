@@ -1,11 +1,11 @@
 # Florida state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (Florida, FREC). Later Phase 2 steps add the identity rules.
+# (Florida, FREC). Step 3.4 adds the identity rules.
 meta:
   id: state-fl
   title: Florida state compliance profile
   kind: state-profile
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -45,3 +45,50 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: \"Team names may use 'team' or 'group' ... and may not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty, or similar\" (also §9, Team-name rules row, Florida column). Re-read 61J2-10.026; the rule's list ends in \"or similar\", so the broker confirms names the list does not cover."
     non_suppressible: true
     fix: "Rename the team without any of the listed business-entity or brokerage terms, using \"team\" or \"group\" (for example \"Delgado Team\"); confirm the name with your broker of record."
+  - id: FL-IDENTITY
+    title: Florida brokerage name next to each contact point
+    description: "On internet advertising the licensed name of the Florida brokerage firm is adjacent to or immediately above or below each point of contact information (Fla. Admin. Code 61J2-10.025(1), (3)(a))."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [FL]
+      pages: [all]
+    params:
+      placement: contact-points
+      elements: [brokerage]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "61J2-10.025(1), (3)(a)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked as the same block (docs/contracts/compliance-markup.md); computed distance is Phase 3's. Re-read 61J2-10.025."
+    non_suppressible: true
+    fix: "Put the brokerage's licensed name in the same block as every phone number, e-mail link and contact form (directly above, below or beside it)."
+  - id: FL-TEAM-NAME-SIZE
+    title: Florida team name not larger than the brokerage name
+    description: "A Florida team name is not in larger print than the brokerage name (Fla. Admin. Code 61J2-10.026)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [FL]
+      pages: [all]
+    params:
+      max_ratio_to_brokerage: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising (print size)"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: team names \"must not be in larger print than the brokerage name\" (also §9, Team-name rules row, Florida column, and §4.2 engine requirements: \"FL team name ≤ brokerage name\"). Re-read 61J2-10.026."
+    non_suppressible: true
+    fix: "Render the team name no larger than the brokerage name wherever both appear (the template's compliance type tokens do this)."

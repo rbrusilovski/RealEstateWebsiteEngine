@@ -6,7 +6,7 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
 
 - `engine/core-rules.yaml`: metadata for every rule the CLI itself emits.
 - `compliance/states/`: state compliance profiles (`CA`, `TX`, `FL`, `NY`, `WA`, and `_unsupported` for every
-  other state) with their rules, such as each state's team-name rule (Phase 2).
+  other state) with their rules, such as each state's team-name and identity rules (Phase 2).
 - `schema/`: generated JSON Schemas for data files (do not edit; run `npm run schemas:export`).
 
 This README is not validated. See `docs/contracts/data-files.md`.

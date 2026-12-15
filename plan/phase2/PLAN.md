@@ -121,7 +121,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 3.1 [x] Per-state client fixtures and the compliance fixture runner
 - Step 3.2 [x] State profiles and team-name validation
 - Step 3.3 [x] Unsupported state and segment acknowledgment in `intake validate`
-- Step 3.4 [ ] Identity and license-number checks
+- Step 3.4 [x] Identity and license-number checks
 - Step 3.5 [ ] Required links and license-type labels
 - Step 4.1 [ ] Fair-housing terms data and linter
 - Step 4.2 [ ] REALTOR® marks and NAR Article 12 linter

@@ -61,7 +61,9 @@ the same gate from `site.yaml` (`identity.license_states`, `segment`), acknowled
 
 `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
 builds and `check`. Phase 2 identity checks (team name, state identity elements) run on site content as
-well as on intake: the team-name check reads `team.name` here and `identity.team.name` in `site.yaml`.
+well as on intake: the team-name check reads `team.name` here and `identity.team.name` in `site.yaml`. The
+state identity elements (brokerage identity, license numbers; `compliance.identity`, Step 3.4) are checked
+only by `check --site`, from `site.yaml` and the people files, since they are verified on built pages.
 
 ## brief.yaml
 

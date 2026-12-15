@@ -1,11 +1,11 @@
 # California state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (California, DRE). Later Phase 2 steps add the identity, license-number and other California rules.
+# (California, DRE). Step 3.4 adds the identity and license-number rules; later steps add the rest.
 meta:
   id: state-ca
   title: California state compliance profile
   kind: state-profile
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -52,3 +52,133 @@ rules:
     verify_note: "Niche report §4.2, California bullet: \"team name must include a member's surname with 'team,' 'group,' or 'associates' and cannot include 'broker'/'brokerage'\" (also §9, Team-name rules row, California column). Re-read DRE RE 559 and RE 27 for B&P 10159.6-10159.7."
     non_suppressible: true
     fix: "Rename the team so it includes a team member's surname and \"team\", \"group\" or \"associates\", without \"broker\" or \"brokerage\" (for example \"Rivera Group\"); confirm the name with your broker of record."
+  - id: CA-IDENTITY
+    title: California licensee and responsible broker identity
+    description: "Every page of a California licensee's website (first point of contact material) shows the responsible broker's identity and the licensee's name or team name (B&P 10140.6(b), 10015.4; Reg. 2773)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      placement: every-page
+      elements: [brokerage, licensee-or-team]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (first point of contact)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10140.6(b), 10015.4; Reg. 2773"
+      - title: "DRE RE 27, Real estate advertising"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"websites owned/controlled by the licensee are 'first point of contact' materials (B&P 10140.6(b), Reg. 2773). Required: licensee's name, the responsible broker's identity\" (also §9, Brokerage name required and Placement rows, California column). The every-page placement is the engine's reading (any page can be a consumer's first point of contact; §4.2 engine requirements: a site-wide compliance footer). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "Show the responsible broker's licensed name and the licensee's name (or the team name) on every page, for example in the site-wide footer identity line; confirm the wording with your broker of record."
+  - id: CA-LICENSE-NUMBER
+    title: California license number of each named licensee
+    description: "Wherever a California licensee is named, the page shows that licensee's eight-digit DRE license number (the broker's number is optional) (B&P 10140.6(b); Reg. 2773)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      digits: 8
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (license numbers)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10140.6(b); Reg. 2773"
+      - title: "DRE RE 27, Real estate advertising (license numbers)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"Required: ... the eight-digit license number of each licensee named (broker number optional)\" (also §9, Agent license number row, California column: \"Required: 8-digit number of each named licensee; broker number optional\"). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "Show the eight-digit DRE license number next to each licensee's name on the page (for example \"DRE #01234567\"), and record each person's eight-digit number in their people file."
+  - id: CA-TEAM-LICENSE
+    title: California team advertising names a licensed member
+    description: "A California page that shows a team name also shows the name and license number of at least one team member (B&P 10159.6-10159.7)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      digits: 8
+      min_members: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (team advertising)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+      - title: "DRE RE 27, Real estate advertising (team advertising)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"Team ads: team name conspicuous, plus name and license number of at least one member\" (also §9, Team-name rules row, California column: \"≥1 member name + license # (B&P 10159.6–10159.7)\"). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "On every page that shows the team name, also show at least one team member's name with their eight-digit DRE license number, and give at least one team member a California license in their people file."
+  - id: CA-LICENSE-NUMBER-SIZE
+    title: California license number type size
+    description: "A California license number is shown in a font no smaller than the smallest type used in the material (B&P 10140.6(b); Reg. 2773)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      min_ratio_to_smallest_type: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (license number size)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"license number font no smaller than the smallest type in the material\" (also §4.2 engine requirements: \"CA license number ≥ smallest type\"). Re-read DRE RE 559."
+    non_suppressible: true
+    fix: "Render license numbers at least as large as the smallest text on the page (the template's compliance type tokens do this)."
+  - id: CA-BROKER-PROMINENCE
+    title: California responsible broker as prominent as the team name or DBA
+    description: "On a California team or salesperson-DBA site the responsible broker's identity is at least as prominent as the team name or DBA (B&P 10159.6-10159.7; Reg. 2773)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed sizes and prominence from the Phase 3 browser harness."
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      min_ratio_to_team_or_dba: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (broker identity prominence)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"responsible broker identity as prominent as the team name\" and \"Salesperson-owned DBA: broker identity equally prominent\" (also §9, Team-name rules row, California column). Re-read DRE RE 559."
+    non_suppressible: true
+    fix: "Show the responsible broker's name at least as large and as prominent as the team name or DBA wherever the team name or DBA appears."

@@ -1,0 +1,6 @@
+# The ny-good page set with the identity line left off the search page (a listings-index page), which
+# 19 NYCRR §175.25(d)(3)(ii) covers like every other page. Fixture upkeep: later steps keep it failing only
+# on NY-IDENTITY.
+site: hudson-team-ny
+exit: 1
+rules: [NY-IDENTITY]

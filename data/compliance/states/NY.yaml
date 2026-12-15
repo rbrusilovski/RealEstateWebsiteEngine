@@ -1,11 +1,11 @@
 # New York state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (New York, DOS). Later Phase 2 steps add the identity, license-type and notice rules.
+# (New York, DOS). Step 3.4 adds the identity rule; later steps add the license-type and notice rules.
 meta:
   id: state-ny
   title: New York state compliance profile
   kind: state-profile
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -42,3 +42,26 @@ rules:
     verify_note: "Niche report §4.2, New York bullet: \"Team names must include 'team'; 'associate,' 'realty,' 'group' are prohibited\" (also §9, Team-name rules row, New York column, §175.25(e)). Re-read 19 NYCRR §175.25(e)."
     non_suppressible: true
     fix: "Rename the team so it includes \"team\" and does not include \"associate\", \"realty\" or \"group\" (for example \"Albright Team\"); confirm the name with your supervising broker."
+  - id: NY-IDENTITY
+    title: New York broker name and address or phone on every page
+    description: "Every page of a New York agent or team website, including search-result pages, shows the broker or brokerage name with the brokerage's full address or telephone number (19 NYCRR §175.25(c)(1)-(2), (d)(3)(ii))."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [NY]
+      pages: [all]
+    params:
+      placement: every-page
+      elements: [brokerage, broker-contact]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25(c)(1)-(2), (d)(3)(ii)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"every page, including search-result pages, must include the required information ... Required: broker/brokerage name plus full address or telephone\" (also §9, Brokerage name required and Placement rows, New York column). Re-read 19 NYCRR §175.25."
+    non_suppressible: true
+    fix: "Show the brokerage's licensed name with its full address or telephone number on every page, search and listing pages included (for example in the site-wide footer identity line)."

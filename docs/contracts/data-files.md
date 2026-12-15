@@ -60,7 +60,14 @@ supported state's team-name rule (`<CODE>-TEAM-NAME`, `check: compliance.team-na
 `applies_to.states: [<CODE>]`) carries its terms in `params`: `required_any` (list; at least one must
 appear), `required_at_end` (boolean; it must be the last word), `banned` (list), `allowed` (list; permitted,
 not required) and `surname_required` (boolean); `docs/contracts/check-plugins.md` § Compliance plugins says
-how they are matched. `test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
+how they are matched. Step 3.4 adds each state's identity rule (`<CODE>-IDENTITY`, `check:
+compliance.identity`; params `placement` (`every-page`, `home` or `contact-points`) and `elements` (from
+`brokerage`, `licensee`, `licensee-or-team`, `broker-contact`), with the page kinds in `applies_to.pages`),
+California's `CA-LICENSE-NUMBER` (params `digits`) and `CA-TEAM-LICENSE` (params `digits`, `min_members`),
+and the later-phase size and prominence rules `TX-BROKER-NAME-SIZE`, `FL-TEAM-NAME-SIZE`,
+`CA-LICENSE-NUMBER-SIZE` and `CA-BROKER-PROMINENCE` (`check: browser.prominence`, `deferred: { phase: 3 }`,
+their ratios in `params` for Phase 3). `test/repo/compliance-provenance.test.js` checks every rule under
+`data/compliance/`.
 
 ### Kind `mls-profile`
 

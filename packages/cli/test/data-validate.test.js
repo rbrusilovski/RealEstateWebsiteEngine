@@ -200,6 +200,8 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.team-name', rules: ['CA-TEAM-NAME', 'FL-TEAM-NAME', 'NY-TEAM-NAME', 'TX-TEAM-NAME', 'WA-TEAM-NAME'] },
       // Step 3.3: the engine rules it produces live in core-rules.yaml.
       { id: 'compliance.state-support', rules: ['INTAKE-STATE-UNSUPPORTED', 'INTAKE-SEGMENT-UNSUPPORTED', 'STATE-MANUAL-REVIEW'] },
+      // Step 3.4: the identity rules of the state profiles.
+      { id: 'compliance.identity', rules: ['CA-IDENTITY', 'CA-LICENSE-NUMBER', 'CA-TEAM-LICENSE', 'FL-IDENTITY', 'NY-IDENTITY', 'TX-IDENTITY', 'WA-IDENTITY'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);

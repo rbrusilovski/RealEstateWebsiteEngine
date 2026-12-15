@@ -26,7 +26,10 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
 - `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
   builds and `check`. Phase 2 identity checks (team name, state identity elements) run on site content as
   well as on intake: `content validate` and `check --site` check `identity.team.name` against each license
-  state's team-name rule (`compliance.team-name`, `docs/contracts/check-plugins.md`).
+  state's team-name rule (`compliance.team-name`, `docs/contracts/check-plugins.md`), and `check --site`
+  checks the built pages against the brokerage identity, team and people's licenses in site content
+  (`compliance.identity`, Step 3.4), including that each California licensee's license number in their
+  people file has eight digits.
 - Entry id = file name without extension; it must be lower-case words joined by hyphens.
 - Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
   file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).

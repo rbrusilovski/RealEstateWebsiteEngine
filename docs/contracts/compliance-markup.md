@@ -98,6 +98,14 @@ from `site.yaml` and people content; case and white space ignored), the innermos
 text holds it are parts, and their nearest block is the line. A page that marks identity must mark all of
 it; unmarked mentions on a marked page do not count.
 
+How `compliance.identity` (Step 3.4) reads these: a marked part satisfies a requirement only when its text
+names the expected value from site content (a marked `brokerage` naming another firm does not count;
+`broker-phone` compares the ten digits, so any spelling works), and a `license-number` part is compared
+digit for digit. A licensee counts as **named** on a page when their full name is in the page's visible
+text or in a marked `licensee` part, marked page or not (fail closed: a mention always triggers the
+license-number requirement, while only marks can meet it on a marked page). On unmarked pages the
+expected values include the brokerage phone's usual spellings. No new mark was needed.
+
 ## Required links
 
 `data-re-required-link="<RULE-ID>"` marks the link a rule requires (e.g. `TX-IABS-LINK`), on the `<a>`

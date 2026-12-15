@@ -1,11 +1,11 @@
 # Texas state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
-# (Texas, TREC). Later Phase 2 steps add the identity and required-link rules.
+# (Texas, TREC). Step 3.4 adds the identity rules; Step 3.5 adds the required-link rules.
 meta:
   id: state-tx
   title: Texas state compliance profile
   kind: state-profile
   domain: compliance
-  version: 1
+  version: 2
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -50,3 +50,55 @@ rules:
     verify_note: "Niche report §4.2, Texas bullet: \"Team names must not imply an independent brokerage ('brokerage,' 'company,' 'associates'); TREC's article says team names must end in 'team' or 'group' and be registered before use\" (also §9, Team-name rules row, Texas column). Re-read 22 TAC §535.155 and the TREC article."
     non_suppressible: true
     fix: "Rename the team so it ends in \"team\" or \"group\" and does not include \"brokerage\", \"company\" or \"associates\" (for example \"Rivera Team\"); register the name with TREC before use and confirm it with your broker of record."
+  - id: TX-IDENTITY
+    title: Texas license holder and broker name
+    description: "A Texas website names the license holder or team placing the advertisement and the broker's name, in a readily noticeable place on the homepage (22 TAC §535.155)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [TX]
+      pages: [home]
+    params:
+      placement: home
+      elements: [brokerage, licensee-or-team]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155, Advertisements"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§535.155(a)(2)"
+      - title: "TREC, TREC's advertising rules: what you need to know"
+        url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"ad must name the license holder or team placing it; broker's name at least half the size of the largest contact information\" and §9, Placement row, Texas column: \"Readily noticeable location; no explicit every-page rule found\" (so the engine checks the homepage). Re-read 22 TAC §535.155 and the TREC article."
+    non_suppressible: true
+    fix: "Show the broker's licensed name and the license holder's (or team's) name on the homepage, for example in the identity line beside the main contact details; confirm the wording with your broker of record."
+  - id: TX-BROKER-NAME-SIZE
+    title: Texas broker name size
+    description: "A Texas broker's name is at least half the size of the largest contact information for any agent or team in the advertisement (for a logo, the broker's name inside it) (22 TAC §535.155(a)(2))."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [TX]
+      pages: [all]
+    params:
+      min_ratio_to_largest_contact: 0.5
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155, Advertisements (broker name size)"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§535.155(a)(2)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Texas bullet: \"broker's name at least half the size of the largest contact information for any agent/team (for a logo, the broker's name inside it)\" (also §9, Brokerage name row, Texas column, and §4.2 engine requirements: \"TX broker name ≥ 50% of largest agent/team contact text\"). Re-read 22 TAC §535.155."
+    non_suppressible: true
+    fix: "Render the broker's name at least half as large as the largest agent or team contact text (the template's compliance type tokens do this)."

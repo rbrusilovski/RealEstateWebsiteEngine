@@ -290,14 +290,74 @@ deferred rules, `mls.profile`).
     deferred prominence rules appear in `rules_to_confirm`; Phase 1 acceptance prints `ALL PASS`.
   - Pass signal: the combined command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `docs/contracts/compliance-markup.md` updated if the check needed a mark it did not yet define
-  - [ ] FOLLOW-UPS item on identity checks on `site.yaml` marked fully done (step 3.4)
-  - [ ] No regressions: regression gate passes; any golden change is listed in the evidence with the reason
-  - [ ] Committed on `phase-2`
-- **Status:** [ ]
+  - [x] Test passes (pass signal observed)
+  - [x] `docs/contracts/compliance-markup.md` updated if the check needed a mark it did not yet define (no new
+        mark was needed; a paragraph now says how the identity check reads the existing marks)
+  - [x] FOLLOW-UPS item on identity checks on `site.yaml` marked fully done (step 3.4)
+  - [x] No regressions: regression gate passes; any golden change is listed in the evidence with the reason
+        (no golden changed)
+  - [x] Committed on `phase-2`
+- **Status:** [x]
 - **Evidence:**
-- **Notes:**
+  - Action command (`node --test --import ./test/setup/no-network.js packages/cli/test/compliance-identity.test.js
+    packages/cli/test/compliance-fixtures.test.js && bash scripts/acceptance/phase-1.sh`): exit 0; node:test
+    `# tests 25 / # pass 25 / # fail 0`; acceptance ends `ALL PASS`. Fixtures: `ca-good`, `tx-good`, `fl-good`,
+    `ny-good`, `wa-good` exit 0 with no open blocker/confirm; `ny-missing-identity-on-search-page` exits 1 with
+    only `NY-IDENTITY` (page `/search/`, kind listings-index, missing broker address or phone);
+    `ca-team-no-license` exits 1 with only `CA-TEAM-LICENSE`; `fl-team-banned-word` and `wa-realty-brand` still
+    fail only on their team-name rules. Deferred rules in `rules_to_confirm` ("checked from Phase 3"): TX
+    `TX-BROKER-NAME-SIZE`; CA `CA-BROKER-PROMINENCE`, `CA-LICENSE-NUMBER-SIZE`; FL `FL-TEAM-NAME-SIZE`; none for
+    NY or WA (asserted in the unit test). Unit cases per state: TX homepage only (meta decides the homepage; no
+    homepage gives one finding at the dist root); NY search and legal pages, a marked wrong broker phone; WA
+    missing licensee; FL adjacency failures (phone in main with the brokerage only in the footer, both directly
+    in main, a contact form without the brokerage; a search form is not a contact point; two identical contact
+    points get distinct ids); CA missing broker, a named licensee without number, a marked page whose number is
+    unmarked, team page with no member; site content (7-digit CA number at `/licenses/0/number`, team with no
+    CA licensee at `/identity/team/members`); scope (TX site gets no other state's finding; invalid site.yaml
+    gives none); skipped without `--site`.
+  - Regression gate: `npm test` exit 0 (576 tests, 575 pass, 0 fail, 1 skipped: the pre-existing root-only
+    J1-19 skip); `npm run schemas:check` exit 0 ("JSON Schemas up to date (19 files)"); `re-engine data validate`
+    exit 0 (PASS, 0 findings); `bash scripts/acceptance/phase-1.sh` `ALL PASS` (A6a minimal with harbor exits 0:
+    `html/minimal` already names the broker and Maren Okafor on its homepage, so it needed no change);
+    `npm run test:coverage` exit 0 (all files 99.70 lines / 95.55 branches / 98.95 functions; `identity.js`
+    100 / 86.45 / 100). No `.claude-plugin/`, `.mcp.json` or `packages/mcp` change, so `claude plugin validate .`
+    was not required. No dependency added.
+  - Data (each state file `meta.version` 1 -> 2): `CA-IDENTITY` (every page: brokerage + licensee or team),
+    `CA-LICENSE-NUMBER` (`digits: 8`), `CA-TEAM-LICENSE` (`digits: 8`, `min_members: 1`), `TX-IDENTITY`
+    (homepage: brokerage + licensee or team), `FL-IDENTITY` (brokerage adjacent to every contact point),
+    `NY-IDENTITY` (every page incl. search: brokerage + address or phone), `WA-IDENTITY` (every page: firm name +
+    broker's licensed name), all blocker/primary with [P] sources and a `verify_note` quoting niche §4.2/§9;
+    deferred (`browser.prominence`, phase 3): `TX-BROKER-NAME-SIZE` (`min_ratio_to_largest_contact: 0.5`),
+    `FL-TEAM-NAME-SIZE` (`max_ratio_to_brokerage: 1`), `CA-LICENSE-NUMBER-SIZE`, `CA-BROKER-PROMINENCE`.
+  - Files: `data/compliance/states/{CA,TX,FL,NY,WA}.yaml`; `packages/cli/src/checks/compliance/{identity.js,index.js}`;
+    `packages/cli/test/compliance-identity.test.js`; `test/fixtures/html/compliance/{ca-good,fl-good,ny-good,
+    wa-good,ny-missing-identity-on-search-page,ca-team-no-license}/`. Docs (Conventions):
+    `docs/contracts/{check-plugins,compliance-markup,data-files,content-model,intake-and-brief}.md`,
+    `data/README.md`, `CHANGELOG.md`; `plan/FOLLOW-UPS.md`. Core-rules unchanged (no engine rule added), so no
+    rule-count change in `CHANGELOG.md`/`docs/architecture.md`.
+  - Outside the deliverables: `test/fixtures/html/core/two-h1/index.html` gained one line naming Maren Okafor and
+    Tidewater Lane Realty LLC (A10: `check-suppressions.test.js` checks this Phase 1 fixture against harbor and
+    expects exit 0 once HTML-ONE-H1 is suppressed; without the line `TX-IDENTITY` fails its homepage). The
+    HTML-ONE-H1 findings and the acceptance A6a two-h1 case are unchanged.
+  - Existing tests updated only because the new plugin and its data now exist (none weakened):
+    `check-plugins.test.js` (default plugin list adds `compliance.identity`); `check-exit-codes.test.js`
+    (`check html/minimal` without `--site` now has a second `CHECK-SKIPPED`, for `compliance.identity`; the test
+    also asserts which plugins were skipped); `validate-plugins.test.js` (the check-only plugin list adds
+    `compliance.identity`); `data-validate.test.js` (cross-check list names the new producer);
+    `rules-deferred.test.js` (the repo's own `TX-BROKER-NAME-SIZE` is now listed with "checked from Phase 3" for
+    harbor; the "plugin rules carry no reason" assertion still covers every other entry). No `expect.yaml` or
+    golden changed.
+- **Notes:** Readings recorded in the rules' `verify_note`s: TX identity is checked on the homepage only (niche
+  §9: "no explicit every-page rule found"); CA identity on every page is the engine's reading of "first point of
+  contact" plus the §4.2 site-wide footer requirement; WA also requires the broker's licensed name (DOL guidance
+  "firm's and the broker's licensed names"); FL's "all ads include the brokerage name" is checked at contact
+  points only (pages without a contact point are not checked). Site-level checks cover only what the site schema
+  does not already force (brokerage name and phone are required fields; TODOs are `CONTENT-TODO`'s): CA license
+  numbers of eight digits and a CA team with a licensed member. To keep one root cause one finding,
+  `CA-TEAM-LICENSE` fires on a page only when no licensed member is named there; a named member without a number
+  is `CA-LICENSE-NUMBER`'s. Failed attempts: the first full `npm test` run failed 7 tests, the five listed above
+  plus the two `check-suppressions.test.js` cases fixed by the two-h1 line; the first unit-test run failed two
+  cases whose pages had no `<h1>` (HTML-ONE-H1 made the exit 1), fixed in the test's page helper.
 
 ## Step 3.5: Required links and license-type labels
 - **Goal:** `check --site` verifies each state's required homepage links and notices with their exact
