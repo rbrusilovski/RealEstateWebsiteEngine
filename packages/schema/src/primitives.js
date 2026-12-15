@@ -99,7 +99,8 @@ function isTypeMismatch(branchIssues) {
 /**
  * Flatten zod issues for reporting: an `invalid_union` issue where exactly one branch matched the
  * input's type (e.g. an object given to `orTodo(image)`) is replaced by that branch's issues, with
- * paths prefixed, so operators see `headshot.alt` rather than a generic union error.
+ * paths prefixed, so operators see `headshot.alt` rather than a generic union error. An
+ * `unrecognized_keys` issue becomes one issue per key with the key appended to its path (J1-15).
  * @param {Array<{code: string, path: PropertyKey[], message: string, errors?: any[][]}>} issues
  */
 export function flattenIssues(issues) {
@@ -112,6 +113,14 @@ export function flattenIssues(issues) {
         out.push(...flattenIssues(nested));
         continue;
       }
+    }
+    if (issue.code === 'unrecognized_keys' && Array.isArray(issue.keys) && issue.keys.length > 0) {
+      // J1-15: one issue per unknown key, located at the key itself.
+      const custom = !/^Unrecognized keys?\b/.test(String(issue.message));
+      for (const key of issue.keys) {
+        out.push({ ...issue, keys: [key], path: [...issue.path, key], message: custom ? issue.message : `Unrecognized key: "${key}"` });
+      }
+      continue;
     }
     out.push(issue);
   }

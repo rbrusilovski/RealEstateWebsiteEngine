@@ -264,3 +264,21 @@ test('J1-14: an unquoted "title: TODO: pick title" reports the file line, with n
     }
   } finally { removeCopy(site); }
 });
+
+test('J1-15: unknown keys are reported one per key, at the key (claim title on line 11, source.pages)', async () => {
+  const site = copyFixture(HARBOR);
+  try {
+    const f = path.join(site, 'content/claims/homes-closed-2025.yaml');
+    const orig = fs.readFileSync(f, 'utf8');
+    fs.writeFileSync(f, orig.replace('person: maren-okafor', 'title: Extra key\nperson: maren-okafor'));
+    let r = await main(['content', 'validate', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    assert.equal(r.exitCode, 1);
+    let hits = JSON.parse(r.stdout).findings.filter((x) => x.location.file === 'content/claims/homes-closed-2025.yaml');
+    assert.deepEqual(hits.map((x) => [x.rule, x.location.line, x.location.field, x.message]),
+      [['CONTENT-SCHEMA', 11, '/title', 'title: Unrecognized key: "title"']]);
+    fs.writeFileSync(f, orig.replace('  as_of: 2026-01-05', '  as_of: 2026-01-05\n  pages: 3\n  edition: 2'));
+    r = await main(['content', 'validate', site, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    hits = JSON.parse(r.stdout).findings.filter((x) => x.location.file === 'content/claims/homes-closed-2025.yaml');
+    assert.deepEqual(hits.map((x) => [x.location.line, x.location.field]), [[10, '/source/pages'], [11, '/source/edition']]);
+  } finally { removeCopy(site); }
+});

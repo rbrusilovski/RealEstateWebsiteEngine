@@ -63,7 +63,7 @@ test('raw material statuses are required and enumerated (N54)', () => {
 });
 
 test('unknown keys and bad enums rejected; injected z works', () => {
-  assert.deepEqual(paths(intake({ favourite_colour: 'teal' })), ['']);
+  assert.deepEqual(paths(intake({ favourite_colour: 'teal' })), ['favourite_colour']);
   assert.deepEqual(paths(intake({ listing_mode: 'api' })), ['listing_mode']);
   assert.equal(createIntakeSchema({ z }).safeParse(intake({ operator: { name: 'Op' }, notes: 'n', site_url: 'https://okafor-homes.test' })).success, true);
 });

@@ -220,3 +220,24 @@ test('future last_verified is a policy violation', async () => {
   assert.equal(r.exitCode, 1);
   assert.deepEqual(rulesOf(r), ['DATA-SEVERITY-POLICY']);
 });
+
+test('J1-15: data and knowledge unknown keys are reported one per key, at the key', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-keys-'));
+  try {
+    const rules = fs.readFileSync(path.join(REPO_ROOT, 'test/fixtures/data/good-compliance-rules.yaml'), 'utf8')
+      .replace('    category: compliance\n', '    category: compliance\n    owner: someone\n    notes: extra\n');
+    fs.writeFileSync(path.join(dir, 'rules.yaml'), rules);
+    let r = await run(['data', 'validate', path.join(dir, 'rules.yaml'), '--format', 'json']);
+    assert.equal(r.exitCode, 1);
+    // One finding per rule id per rule scope (C10) keeps the first key; it is now located at that key.
+    assert.deepEqual(JSON.parse(r.stdout).findings.map((f) => [f.rule, f.location.line, f.location.field, f.message]),
+      [['DATA-SCHEMA', 21, '/rules/0/owner', 'rules.0.owner: Unrecognized key: "owner"']]);
+    const note = fs.readFileSync(path.join(REPO_ROOT, 'test/fixtures/knowledge/good-note.md'), 'utf8')
+      .replace('confidence: primary\n', 'confidence: primary\nauthor: someone\n');
+    fs.writeFileSync(path.join(dir, 'note.md'), note);
+    r = await run(['data', 'validate', path.join(dir, 'note.md'), '--format', 'json']);
+    assert.equal(r.exitCode, 1);
+    assert.deepEqual(JSON.parse(r.stdout).findings.map((f) => [f.rule, f.location.line, f.location.field]),
+      [['KNOWLEDGE-FRONTMATTER', 11, '/author']]);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});

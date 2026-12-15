@@ -49,7 +49,7 @@ test('approved_by: operator and agent-rubric accepted; other types rejected (ADR
   assert.equal(S.safeParse(brief({ approved_by: { type: 'agent-rubric', agent: 'fixture-review-agent', date: '2026-12-15', mean_score: 4.2 } })).success, true);
   assert.deepEqual(paths(brief({ approved_by: { type: 'client', name: 'X', date: '2026-12-15' } })), ['approved_by.type']);
   assert.deepEqual(paths(brief({ approved_by: { type: 'agent-rubric', agent: 'a1', date: '2026-12-15', mean_score: 7 } })), ['approved_by.mean_score']);
-  assert.deepEqual(paths(brief({ approved_by: { type: 'operator', name: 'Op', date: '2026-12-15', agent: 'x' } })), ['approved_by']);
+  assert.deepEqual(paths(brief({ approved_by: { type: 'operator', name: 'Op', date: '2026-12-15', agent: 'x' } })), ['approved_by.agent']);
 });
 
 test('audience, signature move, tokens, imagery, style tiles', () => {

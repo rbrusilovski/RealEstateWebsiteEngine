@@ -28,7 +28,7 @@ test('altered: true requires original_url', () => {
 test('focal point is 0-100 percent; unknown keys rejected; src is a relative path', () => {
   ok(S.image, img({ focal_point: { x: 0, y: 100 } }));
   assert.deepEqual(paths(S.image, img({ focal_point: { x: 101, y: 5 } })), ['focal_point.x']);
-  assert.deepEqual(paths(S.image, img({ caption: 'x' })), ['']);
+  assert.deepEqual(paths(S.image, img({ caption: 'x' })), ['caption']);
   assert.deepEqual(paths(S.image, img({ src: '/etc/passwd' })), ['src']);
   assert.deepEqual(paths(S.image, img({ rights: 'stolen' })), ['rights']);
 });

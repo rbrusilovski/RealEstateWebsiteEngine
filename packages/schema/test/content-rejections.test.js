@@ -38,9 +38,9 @@ const CASES = [
   ['neighborhood-no-photo.md', ['photos'], 'neighborhood without client notes or owned photo'],
   ['site-bad-segment.yaml', ['segment'], 'segment outside the enum'],
   ['site-ad-pixels.yaml', ['analytics.ad_pixels'], 'ad pixels'],
-  ['site-meta-pixel-key.yaml', ['analytics'], 'ad pixels'],
+  ['site-meta-pixel-key.yaml', ['analytics.meta_pixel'], 'ad pixels'],
   ['listing-active-buyer-role.md', ['client_role'], 'own listings only (niche 3.1)'],
-  ['neighborhood-school-rating.md', ['schools.0'], 'no school ratings or demographics (N27)'],
+  ['neighborhood-school-rating.md', ['schools.0.rating'], 'no school ratings or demographics (N27)'],
 ];
 
 test('every content-invalid fixture has a case and fixture: true', () => {
