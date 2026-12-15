@@ -35,7 +35,7 @@ test('intake validate runs plugins registered for intake-validate', async () => 
 
 test('content validate runs plugins registered for content-validate', async () => {
   await withRoot(async (env) => {
-    const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, contentPlugin] });
+    const r = await main(['content', 'validate', 'test/fixtures/clients/harbor-solo-tx', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, intakePlugin, contentPlugin] });
     assert.equal(r.exitCode, 1);
     const rep = JSON.parse(r.stdout);
     assert.deepEqual(rep.findings.map((f) => [f.rule, f.message, f.location.root]), [['FAKE-CONTENT', '2 listings', 'site']]);

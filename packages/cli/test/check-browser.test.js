@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { main } from '../src/main.js';
+import { defaultPlugins } from '../src/checks/index.js';
 import { getBrowser } from '../src/checks/browser-provider.js';
 import { REPO_ROOT } from '../../../test/helpers/paths.js';
 import { makeEngineRoot, removeEngineRoot, fakeRulesYaml } from '../../../test/helpers/engine-root.js';
@@ -13,8 +14,9 @@ const browserPlugin = {
 async function run(args, extra = {}) {
   const root = makeEngineRoot({ 'fake.yaml': fakeRulesYaml([{ id: 'FAKE-BROWSER', check: 'fake.browser', severity: 'info' }]) });
   try {
-    const r = await main(['check', 'test/fixtures/html/minimal', '--format', 'json', ...args], {
-      env: { RE_ENGINE_NOW: '2026-12-15', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [browserPlugin], ...extra,
+    // J1-3: the core rules need their plugins registered; --only runs the fake browser plugin alone.
+    const r = await main(['check', 'test/fixtures/html/minimal', '--format', 'json', '--only', 'fake.browser', ...args], {
+      env: { RE_ENGINE_NOW: '2026-12-15', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, browserPlugin], ...extra,
     });
     return { ...r, report: JSON.parse(r.stdout) };
   } finally { removeEngineRoot(root); }

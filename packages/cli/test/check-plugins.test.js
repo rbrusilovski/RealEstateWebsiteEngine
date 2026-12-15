@@ -65,6 +65,7 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
   ]) });
   try {
     const seen = {};
+    const sneaky = { id: 'fake.sneaky', title: 'Sneaky', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-SNEAKY'], run(ctx) { ctx.report('HTML-LANG', { message: 'not mine' }); } };
     const keyed = {
       id: 'fake.keyed', title: 'Keyed', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-KEYED', 'FAKE-UNVERIFIED'],
       run(ctx) {
@@ -77,10 +78,11 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
         ctx.report('FAKE-KEYED', { message: 'two', location: { file: 'index.html' }, key: 'b' });
       },
     };
-    const sneaky = { id: 'fake.sneaky', title: 'Sneaky', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-SNEAKY'], run(ctx) { ctx.report('HTML-LANG', { message: 'not mine' }); } };
-    const opts = { env: { RE_ENGINE_NOW: '2026-12-15', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, keyed] };
-    const one = JSON.parse((await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], opts)).stdout);
-    const two = JSON.parse((await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], opts)).stdout);
+    // J1-3: every rule of the engine data needs a registered producer; --only picks the plugin under test.
+    const opts = { env: { RE_ENGINE_NOW: '2026-12-15', RE_ENGINE_ROOT: root }, cwd: REPO_ROOT, plugins: [...defaultPlugins, keyed, sneaky] };
+    const args = ['check', 'test/fixtures/html/minimal', '--format', 'json', '--only', 'core.html-basics,fake.keyed'];
+    const one = JSON.parse((await main(args, opts)).stdout);
+    const two = JSON.parse((await main(args, opts)).stdout);
     assert.equal(seen.core, 'Engine core rules');
     assert.deepEqual(seen.kinds, ['core-rules', 'fake-rules']);
     const ids1 = one.findings.filter((f) => f.rule === 'FAKE-KEYED').map((f) => f.id);
@@ -90,7 +92,7 @@ test('fake plugins: undeclared rule -> CHECK-CRASHED exit 2; rules_to_confirm; c
     assert.deepEqual(ids1, ids2);
     assert.deepEqual(one.rules_to_confirm.map((r) => [r.id, r.confidence]), [['FAKE-KEYED', 'secondary'], ['FAKE-UNVERIFIED', 'unverified']]);
 
-    const r = await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { ...opts, plugins: [sneaky] });
+    const r = await main(['check', 'test/fixtures/html/minimal', '--format', 'json', '--only', 'fake.sneaky'], opts);
     assert.equal(r.exitCode, 2);
     const rep = JSON.parse(r.stdout);
     assert.ok(rep.findings.some((f) => f.rule === 'CHECK-CRASHED' && /undeclared rule HTML-LANG/.test(f.message)));
@@ -112,4 +114,22 @@ test('site plugin skipped without --site: status skipped + CHECK-SKIPPED', async
 
 test('default plugins are html-basics and site-gates', () => {
   assert.deepEqual(defaultPlugins.map((p) => p.id), ['core.html-basics', 'core.site-gates']);
+});
+
+test('J1-3: check enforces the producer cross-check (rule with no registered producer -> exit 2)', async () => {
+  const fs = await import('node:fs');
+  const { fixture } = await import('../../../test/helpers/paths.js');
+  const root = makeEngineRoot({ 'good-compliance-rules.yaml': fs.readFileSync(fixture('data/good-compliance-rules.yaml'), 'utf8') });
+  try {
+    const env = { RE_ENGINE_NOW: '2026-12-15T12:00:00Z', RE_ENGINE_ROOT: root };
+    const bad = await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env, cwd: REPO_ROOT });
+    assert.equal(bad.exitCode, 2);
+    assert.equal(bad.stdout, '');
+    assert.match(bad.stderr, /rule FX-PRIMARY-BLOCKER has check "compliance\.fixture"/);
+    assert.match(bad.stderr, /run re-engine data validate/);
+    const fx = { id: 'compliance.fixture', title: 'Fixture compliance', tags: ['compliance'], inputs: ['dist'], rules: ['FX-PRIMARY-BLOCKER', 'FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO'], run() {} };
+    const good = await main(['check', 'test/fixtures/html/minimal', '--format', 'json'], { env, cwd: REPO_ROOT, plugins: [...defaultPlugins, fx] });
+    assert.equal(good.exitCode, 0);
+    assert.deepEqual(JSON.parse(good.stdout).rules_to_confirm.map((r) => r.id), ['FX-SECONDARY-CONFIRM', 'FX-UNVERIFIED-INFO']);
+  } finally { removeEngineRoot(root); }
 });

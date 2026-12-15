@@ -11,6 +11,7 @@ import { makeFinding } from '../model/finding.js';
 import { buildReport } from '../model/report.js';
 import { EngineError } from '../util/errors.js';
 import { CheckRegistry } from './registry.js';
+import { ENGINE_PRODUCERS } from '../rules/registry.js';
 import { getBrowser as defaultGetBrowser } from './browser-provider.js';
 import { defaultPlugins } from './index.js';
 
@@ -115,13 +116,27 @@ export async function runPlugins({ plugins, rules, data, engine, inputs, options
 }
 
 /**
- * Load engine data and register plugins (exit 2 on invalid data or plugins).
+ * Producer cross-check (J1-3, same rule as `data validate`): every rule's `check` must be an engine
+ * producer or a registered plugin id, otherwise the rule would never be evaluated. Throws EngineError.
+ */
+export function checkProducers(rules, registry) {
+  const ids = new Set(registry.all().map((p) => p.id));
+  for (const r of rules.all()) {
+    if (ENGINE_PRODUCERS.includes(r.check) || ids.has(r.check)) continue;
+    throw new EngineError(`rule ${r.id} has check "${r.check}", which is neither an engine producer nor a registered check plugin; run re-engine data validate`);
+  }
+}
+
+/**
+ * Load engine data and register plugins (exit 2 on invalid data, invalid plugins or a rule without
+ * a producer).
  * @returns {{ data: any, rules: any, registry: CheckRegistry, engine: object }}
  */
 export function prepareEngine({ engineRoot, now, plugins = defaultPlugins }) {
   const data = deepFreeze(loadEngineData(engineRoot, { now }));
   const registry = new CheckRegistry(data.rules);
   for (const p of plugins) registry.register(p);
+  checkProducers(data.rules, registry);
   const engine = Object.freeze({ root: engineRoot, version: ENGINE_VERSION, dataVersions: data.versions, stale: engineStale(data, { now }) });
   return { data, rules: data.rules, registry, engine };
 }

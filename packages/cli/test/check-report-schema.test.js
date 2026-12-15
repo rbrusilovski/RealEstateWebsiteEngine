@@ -35,12 +35,15 @@ test('JSON reports from pass, fail, error, suppressed and acknowledged runs vali
 
     const confirm = { id: 'fake.confirm', title: 'Confirm', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-CONFIRM'], run(ctx) { ctx.report('FAKE-CONFIRM', { message: 'Please confirm' }); } };
     editYaml(path.join(site, 'content/site/site.yaml'), (d) => d.setIn(['compliance'], { acknowledged: [{ rule: 'FAKE-CONFIRM', by: 'Fixture Operator', role: 'operator', date: '2026-12-15', note: 'Checked with the broker.' }] }));
-    const ack = await json(['check', 'test/fixtures/html/minimal', '--site', site], { env: { RE_ENGINE_ROOT: root }, plugins: [...defaultPlugins, confirm] });
+    const boom = { id: 'fake.boom', title: 'Boom', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-BOOM'], run() { throw new Error('x'); } };
+    // J1-3: every rule in the engine data needs a registered producer, so both fake plugins are registered
+    // and --only selects the one under test.
+    const all = [...defaultPlugins, confirm, boom];
+    const ack = await json(['check', 'test/fixtures/html/minimal', '--site', site, '--only', 'fake.confirm'], { env: { RE_ENGINE_ROOT: root }, plugins: all });
     assert.equal(ack.summary.acknowledged, 1);
     assert.equal(ack.rules_to_confirm[0].id, 'FAKE-CONFIRM');
 
-    const boom = { id: 'fake.boom', title: 'Boom', tags: ['fake'], inputs: ['dist'], rules: ['FAKE-BOOM'], run() { throw new Error('x'); } };
-    assert.equal((await json(['check', 'test/fixtures/html/minimal'], { env: { RE_ENGINE_ROOT: root }, plugins: [boom] })).result.status, 'error');
+    assert.equal((await json(['check', 'test/fixtures/html/minimal', '--only', 'fake.boom'], { env: { RE_ENGINE_ROOT: root }, plugins: all })).result.status, 'error');
   } finally { removeCopy(site); removeEngineRoot(root); }
 
   await json(['data', 'validate', 'test/fixtures/data/bad-missing-sources.yaml']);
