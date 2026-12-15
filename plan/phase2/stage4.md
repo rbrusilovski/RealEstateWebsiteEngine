@@ -11,6 +11,31 @@ REALTOR® and "free" fixtures doing the same, and every good fixture plus `html/
 `content validate` on a copy of harbor with a flagged neighborhood note exits 1 with the fair-housing rule;
 the guard tests pass.
 **Testing layer:** AUTONOMOUS (Step 4.1 queues H1, a human review of the term list's content; it is not a test and holds no step)
+**Validation evidence (2026-12-15, after Step 4.4, commit b176bf8):** PASS.
+- Fixtures, one `re-engine check <fixture>/dist --site <expect.yaml site> --format json` each (clock pinned
+  `RE_ENGINE_NOW=2026-12-15T12:00:00Z`; open blocker/confirm ids): `fh-violations` exit 1 with exactly the ten
+  `FH-*` ids (`FH-DEMOGRAPHICS-RATINGS`, `FH-DISABILITY`, `FH-EXCLUSIVITY`, `FH-FAMILIAL-STATUS`, `FH-OCCUPANTS`,
+  `FH-RACE-NATIONAL-ORIGIN`, `FH-RELIGION`, `FH-SAFETY-CODE-WORDS`, `FH-SEX-ORIENTATION-GENDER`,
+  `FH-SOURCE-OF-INCOME`); `regz-payment-no-terms` exit 1 `REGZ-TRIGGER`; `consent-prechecked` exit 1
+  `CONSENT-SMS-UNCHECKED`; `consent-bundled-with-terms` exit 1 `CONSENT-SMS-SEPARATE`; `realtor-marks-misuse` exit 1
+  `REALTOR-ADJACENT`, `REALTOR-BLOCK-R`, `REALTOR-CASE`, `REALTOR-DESCRIPTOR`, `REALTOR-FOOTNOTE`;
+  `realtor-non-member` exit 1 `REALTOR-NON-MEMBER`; `free-to-buyers` exit 1 `NAR-12-1`. Good fixtures `ca-good`,
+  `tx-good`, `fl-good`, `ny-good`, `wa-good` exit 0, no open blocker, confirm or warn; `re-engine check
+  test/fixtures/html/minimal --site test/fixtures/clients/harbor-solo-tx` exit 0 (0 blocker, 0 confirm, 0 warn).
+  Every fixture the Validation names exists; the Stage 3 bad fixtures still exit 1 with only their own ids
+  (19 fixture folders in all).
+- `content validate`: a copy of harbor made in a temporary directory (`mktemp -d`, removed afterwards; not in the
+  repo) with its neighborhood note's `client_notes` starting "A safe neighborhood of raised cottages ..." exits 1
+  with one open `FH-SAFETY-CODE-WORDS` confirm (`content/neighborhoods/salt-cedar-flats.md`, field `/client_notes`,
+  phrase "safe neighborhood"); the unmodified harbor exits 0.
+- Stage step tests and guard tests together: `node --test --import ./test/setup/no-network.js
+  packages/cli/test/compliance-fixtures.test.js packages/cli/test/compliance-fair-housing.test.js
+  packages/cli/test/compliance-realtor.test.js packages/cli/test/compliance-free-regz.test.js
+  packages/cli/test/compliance-eho-consent.test.js test/repo/compliance-provenance.test.js` exit 0,
+  `# tests 81 / # pass 81 / # fail 0` (guard cases pass: "guard phrases are never flagged", "check: guard phrases
+  alone give no finding and exit 0 for the Texas client", "lintFreeClaims guards ...", "check: \"free
+  consultation\" in a service line is flagged ...; the guards pass").
+- `bash scripts/acceptance/phase-1.sh` exit 0: 36 `PASS` lines, 0 `FAIL`, last line `ALL PASS`.
 **Depends on:** Stage 3 (fixture runner, state clients, compliance plugin index). Stage 2 for data kinds.
 
 ## Step 4.1: Fair-housing terms data and linter
