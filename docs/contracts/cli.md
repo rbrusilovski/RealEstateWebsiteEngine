@@ -23,6 +23,9 @@ Notes:
   every check plugin, so release gates can never be skipped by a plugin selection.
 - `--format` is `md` (default) or `json`; the report goes to stdout. `--out-dir` also writes `report.md`
   and `report.json`.
+- A reader that closes stdout early (`re-engine check dist | head`) does not change the exit code: the
+  CLI exits with the code it computed (0, 1 or 2) and prints no stack trace. Any other error writing the
+  report to stdout exits 2 with one line on stderr.
 - Not in Phase 1 (added by their phases, never stubbed): `new` (Phase 4), `screenshots` and
   `review validate` (Phase 3), `export-skills` (Phase 7), `check --broker-checklist` (Phase 2).
 
