@@ -205,6 +205,23 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   a title.
 - Review round 1, C14: the REALTOR® copy linter runs in linear time on long comma-free lines (it scans back at
   most 12 words and finds separators once per line).
+- Review round 2, C5 and C12: a lone wrapper below `<body>` or below any page-wide element (`main`,
+  `role="main"` included) is page-wide, so `<main><div class="container"><div class="row">` no longer collapses
+  the Reg Z scope or identity adjacency; on a page with no `main`, the root wrapper may sit beside a skip link,
+  cookie or announcement bar, dialog or other small sibling. `isPageWide` is O(1) per call.
+- Review round 2, C7: a `header`, `footer` or `nav` is a page landmark only when its parent is `<body>` or the root
+  wrapper chain, so a card's own header or a testimonial's footer no longer makes its card page-wide (no false
+  `REGZ-TRIGGER` on fully disclosed cards).
+- Review round 2, C6: a list item stands for its list in the Reg Z scope only as a line item (inline content or a
+  single `p`); a card item (heading, figure, img, article or two or more blocks) is its own scope, like an
+  `article` card.
+- Review round 2, C4: listing blocks grow through grouping blocks (`li`, `figure`, `section` ...), so a "Recently
+  sold" section heading or a card's "Sold" badge is part of the listing's block and gives `NAR-12-7`; a
+  multi-listing card grid still keeps one block per card.
+- Review round 2, C8: the TX title window also ends at "and", "or", "but", "nor", "not" and possessives, at the
+  `)` closing a `(` separator and at a second `,`, so "Maren Okafor, sales agent, and her managing broker review
+  every offer" is no longer a `TX-LICENSE-TITLE` blocker; "Broker", "Owner", "Broker/Owner", "Owner and CEO" and
+  "REALTOR®, Broker Associate" still are.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

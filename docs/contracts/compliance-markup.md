@@ -142,8 +142,10 @@ nearest marked `licensee` before it in the same line (else the first after it). 
 page (fail closed), the title window after a licensee's full name, with the brokerage and team names taken
 out: only when a separator follows the name (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), and
 then up to the end of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case
-prose word ("with", "who", "helps" ...) or 8 words. Prose after a name ("Maren Okafor helps owners ...") is
-not a title (review C7). No new mark was needed.
+prose word ("with", "who", "helps", "and", "not", "her" ...; "and"/"or" between two capitalised words, as in
+"Owner and CEO", joins them), the `)` closing a `(` separator, a second `,` once the first segment holds a
+word other than a designation such as REALTOR®, or 8 words. Prose after a name ("Maren Okafor helps owners
+...", "Maren Okafor, sales agent, and her managing broker ...") is not a title (review C7, round 2 C8). No new mark was needed.
 
 ## Listing, IDX and image marks
 
