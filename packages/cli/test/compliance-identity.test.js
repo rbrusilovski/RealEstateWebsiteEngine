@@ -24,7 +24,7 @@ const CLIENT = {
   NY: fixture('clients/hudson-team-ny'),
   WA: fixture('clients/cascade-solo-wa'),
 };
-const IDENTITY_IDS = new Set(IDENTITY_RULES);
+const IDENTITY_IDS = new Set([...IDENTITY_RULES, ...Object.values(IDENTITY_TWINS)]);
 
 /** A whole page around a body fragment (one h1, so core checks pass); `kind` adds the page-kind meta. */
 const html = (body, kind) => `<!doctype html>\n<html lang="en-US">\n<head>\n<meta charset="utf-8">\n${kind ? `<meta name="re-page-kind" content="${kind}">\n` : ''}<title>Fixture</title>\n</head>\n<body>\n<h1>Fixture page</h1>\n${body}\n</body>\n</html>\n`;
@@ -188,34 +188,80 @@ test('WA: every viewable page shows the firm name and the broker\'s licensed nam
   assert.deepEqual(bad.findings.map((f) => [f.rule, f.location.page, f.evidence.missing]), [['WA-IDENTITY', '/contact/', ['licensee']]]);
 });
 
-test('FL: the brokerage name must share a block with every contact point (adjacency failures)', async () => {
+// Stage 7 Step 7.6 (D-017, D-018, A29): a contact point's scope comes only from its contact area
+// (data-re-contact-area or an identity line); outside every area the run is the narrow reading and the page the
+// wide one: FL-IDENTITY when the page lacks the brokerage, FL-IDENTITY-UNMARKED when it is only elsewhere.
+const FL_FINDING = (f) => [f.rule, f.location.page, f.evidence.contact.kind, f.evidence.reading, f.evidence.missing];
+
+test('FL unmarked contact points: the brokerage in the run passes, elsewhere on the page is the twin, absent is FL-IDENTITY', async () => {
   const ok = await checkPages({
-    'index.html': '<div><p>Delgado Team at Coralline Key Realty LLC</p><p><a href="tel:+12395550121">(239) 555-0121</a></p></div><p>No contact here.</p>',
-    'contact/index.html': '<form action="/x"><p>Coralline Key Realty LLC</p><input type="email" name="e"></form>',
+    // Brokerage and phone in one <p>; a link inside the text that names the brokerage.
+    'index.html': '<p>Delgado Team at Coralline Key Realty LLC. Call <a href="tel:+12395550121">(239) 555-0121</a>.</p>',
+    // Text directly in main is main's own run (no structure is guessed, A27).
+    'contact/index.html': '<main>Coralline Key Realty LLC <a href="mailto:inez@delgado-team.test">Email</a></main>',
     'about/index.html': '<p>About the team, no contact point.</p>',
   }, CLIENT.FL);
-  assert.deepEqual(ok.ids, []);
+  assert.deepEqual([ok.exit, ok.ids], [0, []]);
 
-  const bad = await checkPages({
-    // The phone link sits in main; the brokerage only in the footer: not adjacent.
+  const twin = await checkPages({
+    // The phone link sits in main; the brokerage only in the footer.
     'index.html': '<main><p>Call <a href="tel:+12395550121">(239) 555-0121</a></p></main><footer><p>Coralline Key Realty LLC</p></footer>',
-    // Both directly in main: their common block is main, too wide to be adjacent.
-    'contact/index.html': '<main>Coralline Key Realty LLC <a href="mailto:inez@delgado-team.test">Email</a></main>',
-    // A contact form with no brokerage name in it; a search form is not a contact point.
-    'form/index.html': '<p>Coralline Key Realty LLC</p><form action="/x"><textarea name="m"></textarea></form><form role="search"><input type="email" name="q"></form>',
+    // A sibling <p> in one wrapper is another run: once a scope guess, now the twin.
+    'contact/index.html': '<div><p>Delgado Team at Coralline Key Realty LLC</p><p><a href="mailto:inez@delgado-team.test">Email</a></p></div>',
+    // A contact form's run leaves out the <p> nested in it; a search form is not a contact point.
+    'form/index.html': '<form action="/x"><p>Coralline Key Realty LLC</p><textarea name="m"></textarea></form><form role="search"><input type="email" name="q"></form>',
   }, CLIENT.FL);
-  assert.equal(bad.exit, 1);
-  assert.deepEqual(bad.findings.map((f) => [f.rule, f.location.page, f.evidence.contact.kind, typeof f.location.line]).sort(), [
-    ['FL-IDENTITY', '/', 'phone', 'number'],
-    ['FL-IDENTITY', '/contact/', 'email', 'number'],
-    ['FL-IDENTITY', '/form/', 'form', 'number'],
+  assert.equal(twin.exit, 1);
+  assert.deepEqual(twin.findings.map(FL_FINDING).sort(), [
+    ['FL-IDENTITY-UNMARKED', '/', 'phone', 'unmarked', ['brokerage']],
+    ['FL-IDENTITY-UNMARKED', '/contact/', 'email', 'unmarked', ['brokerage']],
+    ['FL-IDENTITY-UNMARKED', '/form/', 'form', 'unmarked', ['brokerage']],
   ]);
-  assert.match(bad.findings.find((f) => f.location.page === '/').message, /The phone contact point "tel:\+12395550121" on \/ does not have the brokerage's licensed name in the same block, which FL requires next to every point of contact \(FL-IDENTITY\)/);
+  const home = twin.findings.find((f) => f.location.page === '/');
+  assert.equal(home.severity, 'confirm');
+  assert.equal(typeof home.location.line, 'number');
+  assert.deepEqual([home.evidence.narrow, home.evidence.wide], [{ missing: ['brokerage'] }, {}]);
+  assert.match(home.message, /The phone contact point "tel:\+12395550121" on \/ does not have the brokerage's licensed name in the same block; the page shows it elsewhere.*data-re-contact-area.*\(FL-IDENTITY-UNMARKED\)/);
+
+  // No brokerage anywhere on the page: the rule itself, whatever the scope.
+  const none = await checkPages({ 'index.html': '<main><p>Delgado Team. Call <a href="tel:+12395550121">(239) 555-0121</a></p></main>' }, CLIENT.FL);
+  assert.equal(none.exit, 1);
+  assert.deepEqual(none.findings.map(FL_FINDING), [['FL-IDENTITY', '/', 'phone', 'unmarked', ['brokerage']]]);
+  assert.deepEqual([none.findings[0].severity, none.findings[0].evidence.narrow, none.findings[0].evidence.wide], ['blocker', { missing: ['brokerage'] }, { missing: ['brokerage'] }]);
+  assert.match(none.findings[0].message, /does not have the brokerage's licensed name in the same block, and the page does not show the brokerage's licensed name anywhere, which FL requires next to every point of contact \(FL-IDENTITY\)/);
 
   // Two identical contact points on one page get distinct, stable ids.
   const twice = await checkPages({ 'index.html': '<main><p><a href="tel:+12395550121">A</a></p><p><a href="tel:+12395550121">B</a></p></main><footer><p>Coralline Key Realty LLC</p></footer>' }, CLIENT.FL);
-  assert.equal(twice.findings.length, 2);
+  assert.deepEqual(twice.findings.map((f) => f.rule), ['FL-IDENTITY-UNMARKED', 'FL-IDENTITY-UNMARKED']);
   assert.notEqual(twice.findings[0].id, twice.findings[1].id);
+});
+
+test('FL contact areas: the area alone decides; the brokerage must lie inside it', async () => {
+  const ok = await checkPages({
+    // Brokerage and phone in different blocks of one area.
+    'index.html': '<main><div data-re-contact-area><p>Delgado Team at Coralline Key Realty LLC</p><div><p>Call <a href="tel:+12395550121">(239) 555-0121</a></p></div></div></main>',
+    // An identity line counts as a contact area; the form's own run lacks the brokerage, the area holds it.
+    'contact/index.html': '<section data-re-identity="line"><p><span data-re-identity="team">Delgado Team</span> at <span data-re-identity="brokerage">Coralline Key Realty LLC</span></p><form action="/x"><textarea name="m"></textarea></form></section>',
+  }, CLIENT.FL);
+  assert.deepEqual([ok.exit, ok.ids], [0, []]);
+
+  const bad = await checkPages({
+    // The brokerage shares the phone link's run but sits outside the area: the area alone is judged.
+    'index.html': '<p>Coralline Key Realty LLC <span data-re-contact-area>Call <a href="tel:+12395550121">(239) 555-0121</a></span></p>',
+    // The brokerage just outside the area, in the block before it.
+    'contact/index.html': '<p>Coralline Key Realty LLC</p><div data-re-contact-area><p>Email <a href="mailto:inez@delgado-team.test">inez@delgado-team.test</a></p></div>',
+    // A hidden area is no area: the phone link is unmarked and the brokerage is only in the footer.
+    'about/index.html': '<div data-re-contact-area hidden><p>Coralline Key Realty LLC</p></div><main><p><a href="tel:+12395550121">Call</a></p></main><footer><p>Coralline Key Realty LLC</p></footer>',
+  }, CLIENT.FL);
+  assert.equal(bad.exit, 1);
+  assert.deepEqual(bad.findings.map(FL_FINDING).sort(), [
+    ['FL-IDENTITY', '/', 'phone', 'marked', ['brokerage']],
+    ['FL-IDENTITY', '/contact/', 'email', 'marked', ['brokerage']],
+    ['FL-IDENTITY-UNMARKED', '/about/', 'phone', 'unmarked', ['brokerage']],
+  ]);
+  const home = bad.findings.find((f) => f.location.page === '/');
+  assert.equal(home.evidence.narrow, undefined);
+  assert.match(home.message, /The phone contact point "tel:\+12395550121" on \/ sits in a contact area that does not hold the brokerage's licensed name, which FL requires next to every point of contact \(FL-IDENTITY\)/);
 });
 
 test('CA: broker identity on every page; the license number of each named licensee; marks only on marked pages', async () => {
