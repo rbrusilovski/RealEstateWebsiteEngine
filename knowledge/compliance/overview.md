@@ -87,6 +87,15 @@ point), link labels, banned terms, image flags and form consent markup. `intake 
 rules to confirm, and `check --broker-checklist` writes them, with every rule of severity `confirm`, to a
 file the broker signs off.
 
+Which text belongs together (one financing ad, one listing card, a contact point and the identity next to it, an
+altered image and its label, an SMS box and its disclosure, a licensee's title) comes only from the `data-re-*`
+scope marks the engine's template emits (`docs/contracts/compliance-markup.md` § Scope marks). Inside a mark a
+rule is judged on the mark's text alone. Outside every mark the engine reads the claim's own block of text and
+the whole page: a problem under both readings is the rule itself, and a problem under only one, where the verdict
+depends on a layout the page does not mark, is the rule's `-UNMARKED` confirm, which the broker of record
+confirms and acknowledges. A hand-built page is never passed on a guess; a page built from the template carries
+the marks and does not get these confirms.
+
 ## Unsupported states
 
 A client licensed only outside CA, TX, FL, NY and WA gets "manual review required": only federal and
@@ -100,8 +109,10 @@ advertising rules (license disclosures, team names, required notices) before lau
 down payment, the number of payments or period of repayment, the amount of a payment, or the amount of a
 finance charge) must also state the down payment, the terms of repayment and the "annual percentage
 rate", using that term and noting whether it may increase (12 CFR §1026.24(d), [P]). The engine blocks a
-payment, down-payment or finance-charge example unless all the required terms are in the same block, also
-when a rate is stated with it; a term of repayment stated alone is held as a confirm (below).
+payment, down-payment or finance-charge example unless all the required terms are in the same ad, also when a
+rate is stated with it. An ad is the text inside one `data-re-ad` mark; for an example in text with no mark, the
+engine blocks when a term is missing from the whole page and holds it as `REGZ-TRIGGER-UNMARKED` when the term
+is only elsewhere on the page. A term of repayment stated alone is held as a confirm (below).
 
 `REGZ-TRIGGER-UNMARKED` (confirm): which text makes up one ad comes from the `data-re-ad` mark the engine's
 template puts around every financing ad or payment example (`docs/contracts/compliance-markup.md` § Scope
@@ -114,7 +125,7 @@ template does, or have the broker of record confirm the disclosures go with it a
 marks and do not get it.
 
 `REGZ-TERM-MENTION`: a term of repayment stated alone ("30-year fixed", "360 monthly payments"), with no
-down payment, payment amount or finance charge in the same block, may be market commentary ("the 30-year
+down payment, payment amount or finance charge in the same ad (its mark, or its block of unmarked text), may be market commentary ("the 30-year
 fixed averaged 6.5% this month") rather than an ad for credit. The engine holds it for the broker of
 record (severity confirm): add the disclosures if the text advertises a loan, or acknowledge it in
 `site.yaml` if it is commentary.
@@ -128,12 +139,14 @@ dwelling-secured ad also needs each rate and how long it applies (§1026.24(f)(2
 credit must comply, real estate agents and builders too, not only lenders (comment 2(a)(2)-2), but
 market-research or educational material that does not solicit business is not an ad (comment
 2(a)(2)-1.ii.E). The engine cannot tell the two apart from the text, so a rate with no trigger term and no
-APR in its block is held for the broker of record (severity confirm, every page kind): state the APR next to
+APR in its ad (its `data-re-ad` mark, or its block of unmarked text) is held for the broker of record (severity confirm, every page kind): state the APR next to
 the rate ("6.25% interest rate, 6.41% APR") if the text advertises a loan, or acknowledge it in `site.yaml`
 `compliance.acknowledged` if it is commentary. Give the acknowledgment a `target` naming the page: one without
 a target covers every finding of the rule on the site, including a later real rate ad. Cap, vacancy, tax and
-similar rates are not read as rates of finance charge. A rate stated with a trigger term gives that trigger's
-finding (`REGZ-TRIGGER` or `REGZ-TERM-MENTION`, which already ask for the APR), one finding per block.
+similar rates are not read as rates of finance charge when the word comes right before the rate, with only
+spaces or hyphens between ("cap rates from 5.5%"; "No lender fees. Rates from 6.25%." is still a rate). A rate
+stated with a trigger term gives that trigger's finding (`REGZ-TRIGGER` or `REGZ-TERM-MENTION`, which already
+ask for the APR), one finding per ad.
 
 Regulation N (12 CFR §1014.3, [P]) separately bars misrepresenting any mortgage rate, or using "fixed" for a
 rate or payment that can change; it needs no check of its own here.

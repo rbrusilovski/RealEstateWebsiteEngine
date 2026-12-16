@@ -116,15 +116,18 @@ they took part in (Standards of Practice 12-4 and 12-7, [P]).
   advertised as available (22 TAC §535.155(d)(14); Standard of Practice 12-8).
 - `NAR-12-7-UNMARKED`, `LISTING-SOLD-ROLE-UNMARKED` and `LISTING-STATUS-LABEL-UNMARKED` (confirm): the
   engine's template puts each listing card in a `data-re-listing` mark inside a `data-re-listing-group` that
-  also holds any heading or ribbon over the cards, and a marked card is judged by the three rules above. A
-  listing named in unmarked text (or a marked card outside every group) is read two ways, its own block and
-  the whole page. When only one reading has the problem (a "Recently sold" heading elsewhere on the page over
-  an active listing, a status label or role statement elsewhere on the page but not in the listing's block, a
-  closed listing shown as sold by a heading with its role stated only elsewhere), which listing the text
-  speaks of depends on a scope the page does not mark, so the engine reports the twin confirm instead of the
-  blocker; a problem under both readings is the blocker itself. Mark the cards and group as the template does,
-  or have the broker of record confirm the page and acknowledge it in `site.yaml` `compliance.acknowledged`
-  with a `target` naming the page.
+  also holds any heading or ribbon over the cards, and a marked card is judged by the three rules above on its
+  own text plus its group's heading or ribbon (a "Recently sold" heading counts for every card in the group).
+  A listing named in unmarked text, a listing page with no marks included, is read two ways, its own block and
+  the whole page; a marked card outside every group also gets `NAR-12-7-UNMARKED` when a sold word near its
+  active or pending listing is only in the page text around it. When only one reading has the problem (a
+  "Recently sold" heading elsewhere on the page over an active listing, a status label or role statement
+  elsewhere on the page but not in the listing's block, a closed listing shown as sold by a heading with its
+  role stated only elsewhere), which listing the text speaks of depends on a scope the page does not mark, so
+  the engine reports the twin confirm instead of the blocker; a problem under both readings is the blocker
+  itself. So on such a page any sold word anywhere puts an unmarked active listing before the broker as a
+  confirm. Mark the cards and group as the template does, or have the broker of record confirm the page and
+  acknowledge it in `site.yaml` `compliance.acknowledged` with a `target` naming the page.
 - `LISTING-MLS-PHOTO-RIGHTS` (unverified, info): a listing whose photos come from the MLS is listed for
   the broker. Most MLS rules claim copyright in the listing compilation and the terms differ per MLS;
   the safest default is the client's own photos and copy.
