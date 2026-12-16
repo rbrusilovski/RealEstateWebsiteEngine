@@ -260,9 +260,12 @@ rule (D-012).
 CFPB, 12 CFR §1026.24(c) and (d) [P]) holds `REGZ-TRIGGER` (blocker, `applies_to.pages: [all]`, check
 `compliance.reg-z`), `REGZ-RATE-NO-APR` (confirm, `applies_to.pages: [all]`, same check: a rate stated with no
 trigger term and no APR in its scope, 12 CFR §1026.24(c), sources the CFPB §1026.24 page and official
-interpretations, decision D-014; params `rate_statements`, phrase templates like those below, and
-`rate_exclusions`, whole words that make a match right after them a non-credit rate: `cap`, `vacancy`, `tax`
-...) and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
+interpretations, decision D-014; params `rate_statements`, phrase templates like those below ("rates from
+#%", "#% fixed rate", "rate fixed at #%", "#% fixed for # years", "financing at #%" ...; since version 5 no bare
+"#% fixed", "fixed at #%" or "#% financing", which match fee, commission and loan-to-value copy, review round 3
+C10), and `rate_exclusions`, whole words that make a match right after them a non-credit rate: `cap`,
+`vacancy`, `tax`, `commission`, `rent`, `fee`, `fees`, `price`, `dues` ..., each also matching its plural with
+a trailing "s" or "es") and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
 whose only trigger is a term of repayment, which may be market commentary; the broker of record can acknowledge
 it). The params of `REGZ-TRIGGER`, which all three rules read (`REGZ-RATE-NO-APR` only its `disclosures`), are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
 percentage, `$#` a dollar amount):
