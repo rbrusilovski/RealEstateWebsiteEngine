@@ -19,8 +19,10 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
   `LISTING-STATUS-LABEL` and `LISTING-MLS-PHOTO-RIGHTS` by `compliance.listings` on every site;
   `LISTING-STATUS-STALE` (outside Texas; `states/TX.yaml` holds `TX-LISTING-STATUS-STALE`, decision D-012) and
   `STAT-STALE` by `compliance.staleness` on every site's content.
-- `compliance/reg-z-triggers.yaml`: the Regulation Z mortgage-ad rule `REGZ-TRIGGER` (kind `rules`) checked by
-  `compliance.reg-z` (Phase 2).
+- `compliance/reg-z-triggers.yaml`: the Regulation Z mortgage-ad rules (kind `rules`) checked by
+  `compliance.reg-z` (Phase 2): `REGZ-TRIGGER` (blocker: a payment, down-payment or finance-charge example
+  without its disclosures) and `REGZ-TERM-MENTION` (confirm: a term of repayment stated alone, which may be
+  market commentary).
 - `compliance/consent.yaml`: the SMS consent markup rules `CONSENT-*` (kind `rules`) checked by
   `compliance.consent` on lead forms that collect a phone number, and the checklist-only 10DLC wording rule
   (Phase 2). `compliance/federal.yaml` also holds `EHO-STATEMENT` (checked by `compliance.eho`) and the

@@ -281,19 +281,23 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   phrase inside a longer match is one claim ("no cost to you", "free of charge"). One finding per page and
   phrase, located at the page with an excerpt of the first line, keyed by the phrase; `evidence: { term,
   phrase, occurrences, page_kind }`. `lintFreeClaims(text, params)` is the pure matcher.
-- `compliance.reg-z` (`reg-z.js`, Step 4.3; no required input, command `check`; tags compliance, reg-z; rule
-  `REGZ-TRIGGER` in `data/compliance/reg-z-triggers.yaml`, blocker). It reads each page's runs of visible
+- `compliance.reg-z` (`reg-z.js`, Step 4.3; no required input, command `check`; tags compliance, reg-z; rules
+  `REGZ-TRIGGER`, blocker, and `REGZ-TERM-MENTION`, confirm, in `data/compliance/reg-z-triggers.yaml`; both
+  read the params of `REGZ-TRIGGER`). It reads each page's runs of visible
   text (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden
   elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
   `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
   checked in its **ad scope** (`adScope(block)`: the nearest grouping block around it narrower than the page,
-  else the nearest container block, else its own block, with page-wideness decided by structure so a root
+  a list item standing for its `ul`, `ol` or `dl` when that list is narrower than the page, else the nearest
+  container block, else its own block, with page-wideness decided by structure so a root
   wrapper is never the scope; a run directly in a page-wide block is its own scope; compliance-markup.md
   § Adjacency and block scope). The scope's
   visible text must state the down payment (a `down_payment` template), the terms of repayment (a `term`
   and a `payment` template), the APR (`params.disclosures.apr`, "6.875% APR", "annual percentage rate of
   ...") and whether it may increase (`params.disclosures.rate_change`). One finding per scope with a missing
-  disclosure, located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
+  disclosure: `REGZ-TERM-MENTION` when every trigger in the scope's visible text is a `term` (no down payment,
+  payment or finance charge; e.g. "the 30-year fixed averaged 6.5% this month", which the broker of record can
+  acknowledge as market commentary), else `REGZ-TRIGGER`; located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
   { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
   `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
 - `compliance.eho` (`eho.js`, Step 4.4; no required input, command `check`; tags compliance, eho; rule

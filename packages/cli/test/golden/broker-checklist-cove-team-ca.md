@@ -6,11 +6,11 @@ Compliance checklist for review by your broker of record. Not legal advice.
 - License states: CA
 - Segment: team
 - Generated: 2026-12-15T12:00:00.000Z by re-engine 0.1.0; check result PASS (exit 0)
-- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 2, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
+- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 3, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
 
 Every compliance rule below applies to this site's license states and segment and needs the broker of record: rules of severity confirm, whose findings fail `re-engine check` until they are acknowledged in site.yaml, and every unverified, secondary, checklist-only or later-phase rule, whether or not a check ran it. Mark each rule, then sign at the end.
 
-## Rules (28)
+## Rules (29)
 
 ### `CA-AB723-EFFECTIVE-DATE`
 
@@ -408,6 +408,20 @@ No descriptive words go with the term REALTOR® \("Top Chicago REALTOR®", "my R
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
 - Broker note:
 
+### `REGZ-TERM-MENTION`
+
+Text that states a period of repayment or number of payments \("30-year fixed", "360 monthly payments"\) with no down payment, payment amount or finance charge in the same block: in an ad for closed-end credit it is a trigger term that needs the down payment, the terms of repayment and the "annual percentage rate" and whether it may increase \(12 CFR §1026.24\(d\)\); in market commentary \("the 30-year fixed averaged 6.5% this month"\) it is not an ad for credit. The broker of record decides which and acknowledges commentary.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: reg-z-triggers
+- Sources:
+  - CFPB, Regulation Z §1026.24\(d\) Advertisement of terms that require additional disclosures (P) <https://www.consumerfinance.gov/rules-policy/regulations/1026/24/>
+- Verify: Niche report §4.9: "stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure" and "MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied". The block stays on REGZ-TRIGGER for payment, down-payment and finance-charge examples; a term stated alone is held for the broker because market commentary is not an ad for credit \(engine reading, review round 1 C1\). Re-read §1026.24\(d\)\(1\) on the CFPB page.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
 ### `TCPA-WRITTEN-CONSENT`
 
 Telemarketing calls and texts sent with an autodialer or a prerecorded voice need the person's prior express written consent: a signed \(electronic signatures count\) written agreement that clearly authorizes the seller to call or text a specified number, with a clear and conspicuous disclosure that they are not required to agree as a condition of purchase; calls only between 8 a.m. and 9 p.m. local time; revocation by any reasonable means honoured within 10 business days. Phase 6's lead handler records the consent evidence; until then the broker of record confirms it.
@@ -424,7 +438,7 @@ Telemarketing calls and texts sent with an autodialer or a prerecorded voice nee
 
 ## Broker sign-off
 
-I am the broker of record for this site and reviewed the 28 rules above.
+I am the broker of record for this site and reviewed the 29 rules above.
 
 - Broker of record (name):
 - License number and state:
