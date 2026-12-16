@@ -2,11 +2,18 @@
 // licensees, on built pages, in the people files' `role_title` and (where the rule says so) in the site's
 // domain. The prohibited labels, how they match and which license types they concern are rule `params`
 // (`data/compliance/states/*.yaml`); people's license types come from site content (`licenses[].type`).
-// Marks and heuristics are `docs/contracts/compliance-markup.md` § Identity line (helpers in `markup.js`).
+// Marks and heuristics are `docs/contracts/compliance-markup.md` § Identity line (helpers in `markup.js`); titles
+// on pages follow § Required links, last paragraph (Stage 7 Step 7.8, D-020): a prohibited label in a marked
+// licensee, license-type or title part, or forming the whole first segment after the licensee's name, is the rule;
+// any other on a page naming the licensee, outside the marked identity parts and the brokerage and team names, is
+// its confirm twin (`scopeVerdict`, a forbidden neighbour: lenient = marked parts and first segment, strict = page).
 import { isTodo } from '@website-engine/schema';
 import { toPointer } from '../../util/pointer.js';
 import { identityFacts } from './identity.js';
-import { pageKind, rulePagesInclude, identityLines, marked, visibleText, locationOf } from './markup.js';
+import { fold, phrasePattern } from './fair-housing.js';
+import {
+  pageKind, rulePagesInclude, identityLines, marked, locationOf, pageText, scopeVerdict, elements, isHidden, BLOCK_ELEMENTS,
+} from './markup.js';
 
 export const LICENSE_LABELS_PLUGIN_ID = 'compliance.license-labels';
 export const LICENSE_LABEL_RULES = Object.freeze(['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']);
@@ -57,138 +64,137 @@ const typesIn = (person, state) => person.licenses.filter((l) => l?.state === st
 /** The prohibited entries that concern a person: no `license_types`, or one of the person's types there. */
 const entriesFor = (prohibited, types) => prohibited.filter((e) => !e.license_types || e.license_types.some((t) => types.includes(t)));
 
+/** Whether a text names a person: their full name as whole words (case and accents ignored; round-1 C8). */
+const namesPerson = (text, name) => fold(text ?? '').search(phrasePattern(name)) !== -1;
+
+/** A marked `licensee` part's text beyond the person's name (every whole-word occurrence of the name taken out). */
+const beyondName = (text, name) => fold(text ?? '').replace(phrasePattern(name), ' ');
+
+/** Identity parts whose text a person can own as a label: judged by `markedLabels` for their owner, never by the page rule. */
+const LABEL_PARTS = new Set(['licensee', 'license-type', 'title']);
+
 /**
- * Label texts attached to a person on a page, from marks: each `license-type` part of an identity line
- * belongs to the nearest marked `licensee` before it in that line (else the first one after it).
- * @returns {Array<{ text: string, element: any }>}
+ * The marked identity parts of a page (contract § Required links, last paragraph; D-020): `owned` lists the label
+ * texts each person owns (a `license-type` or `title` part belongs to the nearest marked `licensee` before it in
+ * its identity line, else the first one after it; a `licensee` part naming the person gives its text beyond the
+ * name), and `out` the elements whose text the page rule takes out: every marked part other than `licensee`,
+ * `license-type` and `title`, every `licensee` part naming one of the site's people, and every `license-type` or
+ * `title` part with an owner in its line, whoever that owner is. A `licensee` part naming no one the site knows and
+ * a `license-type` or `title` part with no `licensee` in its line have no owner to judge them, so their text stays
+ * in the page rule's text (fail closed).
+ * @param {any} page
+ * @param {Array<{ name: string }>} people every person of the site with a name
+ * @returns {{ owned: Array<{ person: any, part: string, text: string, element: any }>, out: Set<any> }}
  */
-function markedLabels(page, person) {
-  if (marked(page, 'identity').length === 0) return [];
-  const out = [];
+function markedLabels(page, people) {
+  const owned = [];
+  const out = new Set();
+  if (marked(page, 'identity').length === 0) return { owned, out };
   for (const line of identityLines(page)) {
-    const people = (line.parts.licensee ?? []).slice().sort((a, b) => offset(a.element) - offset(b.element));
-    if (people.length === 0) continue;
-    for (const t of line.parts['license-type'] ?? []) {
-      const before = people.filter((p) => offset(p.element) < offset(t.element));
-      const owner = before.length > 0 ? before[before.length - 1] : people[0];
-      if (norm(owner.text).includes(norm(person.name))) out.push({ text: t.text, element: t.element });
+    for (const [name, parts] of Object.entries(line.parts)) {
+      if (!LABEL_PARTS.has(name)) for (const p of parts) out.add(p.element);
+    }
+    const licensees = (line.parts.licensee ?? []).slice().sort((a, b) => offset(a.element) - offset(b.element));
+    for (const l of licensees) {
+      for (const person of people.filter((p) => namesPerson(l.text, p.name))) {
+        out.add(l.element);
+        owned.push({ person, part: 'licensee', text: beyondName(l.text, person.name), element: l.element });
+      }
+    }
+    if (licensees.length === 0) continue;
+    for (const part of ['license-type', 'title']) {
+      for (const t of line.parts[part] ?? []) {
+        const before = licensees.filter((p) => offset(p.element) < offset(t.element));
+        const owner = before.length > 0 ? before[before.length - 1] : licensees[0];
+        out.add(t.element);
+        for (const person of people.filter((p) => namesPerson(owner.text, p.name))) {
+          owned.push({ person, part, text: t.text, element: t.element });
+        }
+      }
     }
   }
-  return out;
+  return { owned, out };
 }
 
-/** A title position: right after the name, a separator (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space). */
-const TITLE_SEPARATOR = /^\s*(?:[,|/:(·–—]|-(?=\s))/u;
-/** Where a title window ends: the end of the clause (`.` `;`), a further bar, or the end of the line. */
-const WINDOW_END = /[.;|\n]/;
-/**
- * Lower-case words that start prose rather than continue a title ("…, sales agent with …", "…, who helps …",
- * "…, sales agent, and her managing broker …", "…, your agent, not the owner …").
- */
-const PROSE_WORDS = new Set([
-  'with', 'at', 'for', 'in', 'of', 'from', 'to', 'by', 'on', 'near', 'about', 'across', 'since', 'serving',
-  'who', 'whom', 'whose', 'which', 'that', 'where', 'when',
-  'and', 'or', 'but', 'nor', 'not',
-  'her', 'his', 'their', 'our', 'your',
-  'is', 'was', 'are', 'has', 'have', 'had', 'will', 'can', 'helps', 'help', 'works', 'work', 'sells', 'sell',
-]);
-/**
- * Of `PROSE_WORDS`, the ones that join two capitalised title words ("Owner and CEO"), or a title and a
- * prohibited label ("sales agent and broker"), instead of ending the window.
- */
-const TITLE_JOINERS = new Set(['and', 'or']);
-/** A designation word (REALTOR®, ABR, CRS): a comma segment of only these does not yet close a `,` window. */
-const DESIGNATION = /^\p{Lu}{2,}$/u;
-const CAPITAL = /^\p{Lu}/u;
-const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’&-]*/gu;
-/** The most words a title window holds after its separator. */
-export const TITLE_WINDOW_WORDS = 8;
-
-/** The first word of `text` at or after `from` ('' when none). */
-function nextWord(text, from) {
-  const word = new RegExp(WORD.source, WORD.flags);
-  word.lastIndex = from;
-  return word.exec(text)?.[0] ?? '';
-}
+/** The separators a title follows (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space). */
+const SEPARATOR = /^\s*(?:[,|/:(·–—]|-(?=\s))/u;
+/** Where a first segment ends: the next separator, `.`, `;`, `)` or the end of the line. */
+const SEGMENT_END = /[,|/:(·–—.;)]|-(?=\s)/u;
 
 /**
- * The title window after a licensee's name, or null when the name is not in a title position: the text
- * must start with a separator (`TITLE_SEPARATOR`), and the window runs from there to the first of the end
- * of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case prose word
- * (`PROSE_WORDS`: prepositions, relative words, conjunctions and "not", possessives, a few verbs; "and" or
- * "or" is a joiner instead, and does not end it, between two capitalised words, as in "Owner and CEO", or
- * before the first word of one of `labels`, as in "sales agent and broker"), the first word after the `)`
- * that closes a `(` separator, the first word after a second `,` once the first comma segment holds a word
- * other than a designation (a `,` separator; "REALTOR®", "ABR" alone do not close it) unless that word is
- * capitalised, a designation or the first word of one of `labels` (a title list such as "Founder, Broker"
- * goes on), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" gives ", Broker, "; "Maren
- * Okafor, Founder, Broker" gives ", Founder, Broker"; "Maren Okafor, sales agent, and her managing broker …"
- * gives ", sales agent, "; "Maren Okafor (sales agent) and her broker …" gives " (sales agent) "; "Maren
- * Okafor, or her broker, …" and "Maren Okafor helps owners …" give null.
- * @param {string} rest the line after the name (brokerage and team names already taken out)
- * @param {string[]} others the other people's names
- * @param {string[]} labels the person's prohibited label texts (their first words, case ignored, keep a
- *   title list or an "and"/"or" join going)
+ * The first segment after a licensee's name (contract § Required links, D-020): after optional white space, one
+ * separator (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), the text up to the next of those, `.`, `;`,
+ * `)` or the line end, trimmed; null when `rest` does not start with a separator. ", Broker, with …" gives
+ * "Broker"; " | Owner" gives "Owner"; ", Founder, Broker" gives "Founder"; " helps owners …" gives null.
+ * @param {string} rest the line after the name
+ * @returns {string|null}
  */
-export function titleWindow(rest, others = [], labels = []) {
-  const sep = TITLE_SEPARATOR.exec(rest);
+export function firstSegment(rest) {
+  const sep = SEPARATOR.exec(String(rest ?? ''));
   if (!sep) return null;
-  const from = sep[0].length;
-  const kind = sep[0].trim();
-  let end = rest.length;
-  const stop = rest.slice(from).search(WINDOW_END);
-  if (stop !== -1) end = from + stop;
-  const lower = rest.toLowerCase();
-  for (const other of others) {
-    const j = lower.indexOf(other.toLowerCase(), from);
-    if (j !== -1 && j < end) end = j;
-  }
-  const close = kind === '(' ? rest.indexOf(')', from) : -1;
-  const firsts = new Set(labels.map((l) => norm(l).split(' ')[0]).filter(Boolean));
-  const isLabelStart = (w) => firsts.has(w.toLowerCase());
-  const goesOn = (w) => CAPITAL.test(w) || DESIGNATION.test(w) || isLabelStart(w); // after a further `,`
-  const word = new RegExp(WORD.source, WORD.flags);
-  word.lastIndex = from;
-  let count = 0;
-  let titled = false; // a `,` window's first segment holds a word other than a designation
-  let last = from;
-  let prev = '';
-  for (let m = word.exec(rest); m && m.index < end; m = word.exec(rest)) {
-    const closed = (close !== -1 && m.index > close)
-      || (kind === ',' && titled && rest.slice(last, m.index).includes(',') && !goesOn(m[0]));
-    const next = TITLE_JOINERS.has(m[0]) ? nextWord(rest, m.index + m[0].length) : '';
-    const joiner = TITLE_JOINERS.has(m[0]) && ((CAPITAL.test(prev) && CAPITAL.test(next)) || isLabelStart(next));
-    const prose = PROSE_WORDS.has(m[0]) && !joiner;
-    if (closed || prose || count === TITLE_WINDOW_WORDS) { end = m.index; break; }
-    if (!DESIGNATION.test(m[0])) titled = true;
-    last = m.index + m[0].length;
-    prev = m[0];
-    count += 1;
-  }
-  const text = rest.slice(0, end);
-  return text.slice(from).trim() ? text : null;
+  const tail = rest.slice(sep[0].length);
+  const stop = tail.search(SEGMENT_END);
+  return (stop === -1 ? tail : tail.slice(0, stop)).replace(/\s+/g, ' ').trim();
 }
 
+/** Whether a segment is exactly a prohibited label (case ignored, a plural "s" allowed). */
+const segmentIs = (entry, segment) => {
+  const s = norm(segment);
+  const l = norm(entry.label);
+  return s !== '' && (s === l || s === `${l}s`);
+};
+
 /**
- * Label texts attached to a person in a page's visible text (every page, marked or not: fail closed): on
- * each line naming them in a title position, the title window after their name (`titleWindow`), with the
- * brokerage and team names taken out first (so "Okafor Brokers LLC" is no title). Prose that merely
- * follows the name ("Maren Okafor helps owners …") is no label. `labels` are the person's prohibited label
- * texts, passed on to `titleWindow`.
+ * The first segments after each whole-word occurrence of a person's name in a page's visible text, one line at a
+ * time (every page, marked or not).
+ * @returns {string[]}
  */
-function textLabels(text, person, names, orgs, labels) {
+function firstSegments(text, person) {
   const out = [];
-  const others = names.filter((other) => norm(other) !== norm(person.name));
-  for (let line of text.split('\n')) {
-    for (const o of orgs) line = line.replace(new RegExp(escape(o), 'giu'), ' ');
-    const lower = line.toLowerCase();
-    const name = person.name.toLowerCase();
-    for (let i = lower.indexOf(name); i !== -1; i = lower.indexOf(name, i + name.length)) {
-      const win = titleWindow(line.slice(i + name.length), others, labels);
-      if (win) out.push({ text: win, element: null });
+  const re = phrasePattern(person.name);
+  for (const line of text.split('\n')) {
+    const folded = fold(line);
+    const src = folded.length === line.length ? line : folded;
+    re.lastIndex = 0;
+    for (let m = re.exec(folded); m; m = re.exec(folded)) {
+      const seg = firstSegment(src.slice(m.index + m[0].length));
+      if (seg) out.push(seg);
     }
   }
   return out;
+}
+
+/** Elements that never render text (as in the contract's visibility rule). */
+const NO_TEXT = new Set(['script', 'style', 'template', 'noscript', 'iframe', 'head', 'title', 'object']);
+const attrOf = (el, name) => el.attrs?.find((a) => a.name === name)?.value;
+const altText = (el) => ((el.tagName === 'img' || (el.tagName === 'input' && String(attrOf(el, 'type') ?? '').toLowerCase() === 'image')) ? (attrOf(el, 'alt') ?? '') : '');
+
+/**
+ * A page's visible text (as `visibleText`) with the text of the elements in `skip` taken out: each skipped element
+ * stands as a line break.
+ */
+function textOutside(page, skip) {
+  const body = [...elements(page.tree())].find((e) => e.tagName === 'body');
+  if (!body || isHidden(body)) return '';
+  const walk = (node) => {
+    if (node.nodeName === '#text') return node.value;
+    if (!node.tagName) return (node.childNodes ?? []).map(walk).join('');
+    if (skip.has(node)) return '\n';
+    if (NO_TEXT.has(node.tagName) || isHidden(node)) return '';
+    const alt = altText(node);
+    let s = alt ? ` ${alt} ` : '';
+    for (const c of node.childNodes ?? []) s += walk(c);
+    if (BLOCK_ELEMENTS.has(node.tagName)) return `\n${s}\n`;
+    return node.tagName === 'br' ? '\n' : s;
+  };
+  return walk(body).split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
+}
+
+/** The text a prohibited label matched in `text` (the label itself for a `whole` match). */
+function matchedText(entry, text) {
+  if (entry.match === 'whole') return entry.label;
+  const words = norm(entry.label).split(' ').map(escape).join('\\s+');
+  return new RegExp(`(?<![\\p{L}\\p{N}])${words}s?(?![\\p{L}\\p{N}])`, 'iu').exec(text)?.[0] ?? entry.label;
 }
 
 const pageLoc = (page) => ({ root: 'dist', file: page.file, page: page.urlPath });
@@ -199,7 +205,6 @@ function checkRule(ctx, rule, pages, facts) {
   const { prohibited, check_site_url: checkUrl } = rule.params;
   const people = facts.people.filter((p) => p.name && typesIn(p, state).length > 0)
     .map((p) => ({ ...p, types: typesIn(p, state), entries: entriesFor(prohibited, typesIn(p, state)) }));
-  const names = facts.people.map((p) => p.name).filter(Boolean);
   const orgs = [...facts.brokerage, ...(facts.team ? [facts.team.name] : [])].sort((a, b) => b.length - a.length);
 
   for (const person of people) {
@@ -216,21 +221,55 @@ function checkRule(ctx, rule, pages, facts) {
     }
   }
 
+  const named = facts.people.filter((p) => p.name);
+  const twin = LICENSE_LABEL_TWINS[rule.id];
   for (const page of pages) {
     if (!rulePagesInclude(rule, pageKind(page))) continue;
-    const text = visibleText(page);
+    const text = pageText(page);
+    const here = people.filter((p) => p.entries.length > 0 && namesPerson(text, p.name));
+    const { owned, out } = markedLabels(page, named);
+    let rest = null; // the page rule's text: computed once per page, when a person is judged on it
     for (const person of people) {
       if (person.entries.length === 0) continue;
-      const labels = [...markedLabels(page, person), ...textLabels(text, person, names, orgs, person.entries.map((e) => e.label))];
+      const marks = owned.filter((o) => o.person.id === person.id);
+      const firsts = here.includes(person) ? firstSegments(text, person) : [];
+      if (marks.length === 0 && !here.includes(person)) continue;
       for (const e of person.entries) {
-        const hit = labels.find((l) => labelMatches(e, l.text));
-        if (!hit) continue;
-        ctx.report(rule.id, {
-          message: `Page ${page.urlPath} labels ${state} licensee ${person.name} with ${describe(e)} ("${hit.text.trim()}"), which ${state} does not allow for a ${person.types.join(' or ')} licensee (${rule.id}).`,
-          location: { ...pageLoc(page), ...(hit.element ? locationOf(hit.element) : {}) },
-          key: `${page.urlPath}|${person.id}|${e.label}`,
-          evidence: { state, person: person.id, license_types: person.types, label: e.label, match: e.match, found: hit.text.trim(), source: hit.element ? 'markup' : 'text' },
-        });
+        const mark = marks.find((o) => labelMatches(e, o.text));
+        const seg = mark ? null : firsts.find((sg) => segmentIs(e, sg));
+        const lenient = !!(mark || seg);
+        let onPage = false;
+        if (!lenient && here.includes(person)) {
+          rest ??= orgs.reduce((t, o) => t.replace(new RegExp(escape(o), 'giu'), ' '), textOutside(page, out));
+          onPage = labelMatches(e, rest);
+        }
+        const verdict = scopeVerdict({ strict: lenient || onPage, lenient });
+        if (verdict === 'pass') continue;
+        const base = { state, person: person.id, license_types: person.types, label: e.label, match: e.match };
+        const key = `${page.urlPath}|${person.id}|${e.label}`;
+        if (verdict === 'rule' && mark) {
+          ctx.report(rule.id, {
+            message: `Page ${page.urlPath} labels ${state} licensee ${person.name} with ${describe(e)} ("${mark.text.trim()}", in a marked ${mark.part} part), which ${state} does not allow for a ${person.types.join(' or ')} licensee (${rule.id}).`,
+            location: { ...pageLoc(page), ...locationOf(mark.element) },
+            key,
+            evidence: { ...base, found: mark.text.trim(), source: 'markup', part: mark.part, reading: 'marked' },
+          });
+        } else if (verdict === 'rule') {
+          ctx.report(rule.id, {
+            message: `Page ${page.urlPath} labels ${state} licensee ${person.name} with ${describe(e)} ("${seg}", the whole first segment after the name), which ${state} does not allow for a ${person.types.join(' or ')} licensee (${rule.id}).`,
+            location: pageLoc(page),
+            key,
+            evidence: { ...base, found: seg, source: 'text', reading: 'unmarked', narrow: { found: [e.label] }, wide: { found: [e.label] } },
+          });
+        } else {
+          const found = matchedText(e, rest);
+          ctx.report(twin, {
+            message: `Page ${page.urlPath} names ${state} licensee ${person.name} and shows ${describe(e)} ("${found}") outside the marked identity parts and the first segment after the name, so whether it is that licensee's title depends on the page's layout; ${state} does not allow it for a ${person.types.join(' or ')} licensee (${rule.id}). Mark the title with data-re-identity="title" as the template does, or have your broker of record acknowledge it (${twin}).`,
+            location: pageLoc(page),
+            key,
+            evidence: { ...base, found, source: 'text', reading: 'unmarked', narrow: {}, wide: { found: [e.label] } },
+          });
+        }
       }
     }
   }
