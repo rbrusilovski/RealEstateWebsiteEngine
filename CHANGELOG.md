@@ -192,6 +192,19 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   path, and the link's target is neither changed nor created; a regular file is replaced through a `wx` temp
   file renamed over it. `out_dir` itself may still be a symlink. New test
   `packages/cli/test/out-dir-no-follow.test.js` and C13 cases in `packages/mcp/test/tools.test.js`.
+- Review round 1, C1: a term of repayment stated alone ("30-year fixed" in market commentary) now gives the new
+  `REGZ-TERM-MENTION` (confirm), which the broker can acknowledge (`reg-z-triggers` 3). Payment, down-payment
+  and finance-charge examples stay `REGZ-TRIGGER` blockers. Reg Z list items share their `ul`/`ol`/`dl` as one
+  ad scope, unless the list is page-wide.
+- Review round 1, C2: `check --broker-checklist` lists unsupported license states and segments under "Not
+  checked by the engine", with their findings and acknowledgments.
+- Review round 1, C3: reports where a compliance plugin ran, including `intake validate` and the MCP
+  `intake_validate` tool, carry the broker-review `disclaimer`.
+- Review round 1, C7: `TX-LICENSE-TITLE` reads only a title position after a licensee's name (a separator, then
+  up to the end of the clause, the next name, a prose word or 8 words); prose after a name is no longer read as
+  a title.
+- Review round 1, C14: the REALTOR® copy linter runs in linear time on long comma-free lines (it scans back at
+  most 12 words and finds separators once per line).
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

@@ -139,8 +139,11 @@ reported; an unmarked candidate with a bad target is reported only when no candi
 
 `compliance.license-labels` (Step 3.5) reads the identity line's `license-type` parts: each belongs to the
 nearest marked `licensee` before it in the same line (else the first after it). It also reads, on every
-page (fail closed), the visible text after a licensee's full name up to the end of the clause (`.`, `;`,
-`|`) or the next person's name, with the brokerage and team names taken out. No new mark was needed.
+page (fail closed), the title window after a licensee's full name, with the brokerage and team names taken
+out: only when a separator follows the name (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), and
+then up to the end of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case
+prose word ("with", "who", "helps" ...) or 8 words. Prose after a name ("Maren Okafor helps owners ...") is
+not a title (review C7). No new mark was needed.
 
 ## Listing, IDX and image marks
 
