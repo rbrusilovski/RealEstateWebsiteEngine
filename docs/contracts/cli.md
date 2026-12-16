@@ -31,7 +31,16 @@ Notes:
   `confirm` or unverified, secondary, checklist-only or later-phase, whether or not its plugin ran (sorted
   by id; each with description, why it is listed, severity, confidence, data file id, sources, verify note,
   its findings in this run and its `site.yaml` acknowledgments, and boxes for the broker), and a broker
-  sign-off block. The file holds no absolute path, so the CLI and the MCP `check` tool write the same file.
+  sign-off block. Before the rules, a section "Not checked by the engine" (review round 1, C2; roadmap
+  Phase 2) names every license state with no supported state profile ("States with no engine profile: OR.
+  Their own advertising rules ... were not checked and are not listed below; only federal and national
+  rules are. Confirm them manually.") and an unsupported segment, each with the federal-only profile's
+  operator warning (states), its rule (`INTAKE-STATE-UNSUPPORTED` / `INTAKE-SEGMENT-UNSUPPORTED`), the
+  run's findings of that rule and their status (or that `compliance.state-support` did not run), its
+  `site.yaml` acknowledgments and boxes for the broker; the sign-off then names them too. The states and
+  segment come from `site.yaml` and the loaded state profiles whether or not `compliance.state-support`
+  ran (plus any named by its findings); a site whose states and segment are all supported has no such
+  section. The file holds no absolute path, so the CLI and the MCP `check` tool write the same file.
   The exit code is the check's own.
 - Output files are written only inside the `--out-dir` directory (review round 1, C13; roadmap §1.8). Each
   of `report.md`, `report.json` and `broker-checklist.md` is checked with `lstat` first: if it exists and is

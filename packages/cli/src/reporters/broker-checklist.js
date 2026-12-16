@@ -4,8 +4,14 @@
 // secondary, checklist-only or later-phase rule, whether or not a check ran it. Deterministic; site-derived
 // text is escaped like the Markdown report. Nothing in it depends on the paths as typed, so the CLI and the
 // MCP `check` tool write the same file.
+// Review round 1 (C2; roadmap Phase 2, "every confirm and unverified rule for the site's state"): a license
+// state with no supported state profile, or a segment v1 does not support, gets a section before the rules
+// saying that its own rules were not checked, with the run's INTAKE-STATE-UNSUPPORTED /
+// INTAKE-SEGMENT-UNSUPPORTED findings and their acknowledgments (those rules are engine-domain, so the rule
+// list below never shows them).
 import path from 'node:path';
 import { appliesTo, needsConfirmation, confirmReason } from '../rules/registry.js';
+import { isSegmentSupported } from '../checks/compliance/state-support.js';
 import { BROKER_REVIEW_LINE } from '../model/report.js';
 import { escapeText } from './markdown.js';
 
@@ -38,6 +44,12 @@ function sourceLine(s) {
   return `  - ${escapeText(s.title)} (${s.evidence_label})${where ? ` ${where}` : ''}`;
 }
 
+/** One site.yaml acknowledgment as a nested list line. */
+function ackLine(a) {
+  const target = a.target !== undefined ? ` for ${escapeText(a.target)}` : '';
+  return `  - ${escapeText(a.by)} (${escapeText(a.role)}, ${escapeText(a.date)})${target}: ${escapeText(a.note)}`;
+}
+
 /** "2 open, 1 acknowledged" for the rule's findings in this run, or null when it has none. */
 function findingStatus(findings, id) {
   const n = { open: 0, acknowledged: 0, suppressed: 0 };
@@ -50,13 +62,48 @@ function plural(n, one, many = `${one}s`) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+const STATE_RULE = 'INTAKE-STATE-UNSUPPORTED';
+const SEGMENT_RULE = 'INTAKE-SEGMENT-UNSUPPORTED';
+const FALLBACK_WARNING = 'Manual review required: the engine has no rules for this state, so only federal and national rules are checked.';
+
+/**
+ * License states and the segment the engine does not check, sorted: from the site's scope and the supported
+ * states (whether or not `compliance.state-support` ran), plus any state or segment named by a finding of
+ * the two rules (a site.yaml that did not validate has no scope).
+ * @returns {Array<{ kind: 'state'|'segment', value: string, rule: string, findings: any[] }>}
+ */
+export function uncheckedScope(report, scope, support) {
+  const supported = support?.supported ?? null;
+  const items = new Map();
+  const add = (kind, value) => {
+    const k = `${kind}:${value}`;
+    if (!items.has(k)) items.set(k, { kind, value, rule: kind === 'state' ? STATE_RULE : SEGMENT_RULE, findings: [] });
+    return items.get(k);
+  };
+  if (supported && Array.isArray(scope.states)) for (const st of scope.states) if (!supported.includes(st)) add('state', st);
+  if (typeof scope.segment === 'string' && !isSegmentSupported(scope.segment)) add('segment', scope.segment);
+  for (const f of report.findings) {
+    if (f.rule === STATE_RULE && typeof f.evidence?.state === 'string') add('state', f.evidence.state).findings.push(f);
+    else if (f.rule === SEGMENT_RULE && typeof f.evidence?.segment === 'string') add('segment', f.evidence.segment).findings.push(f);
+  }
+  return [...items.values()].sort((a, b) => (a.kind !== b.kind ? (a.kind === 'state' ? -1 : 1) : a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
+}
+
+/** "1 open" / "1 acknowledged" for an unchecked state or segment, or a note when the check did not run. */
+function uncheckedStatus(item, report) {
+  if (item.findings.length > 0) return findingStatus(item.findings, item.rule);
+  const ran = (report.checks ?? []).some((c) => c.id === 'compliance.state-support' && c.status === 'ran');
+  return ran ? 'none' : 'none (compliance.state-support did not run)';
+}
+
 /**
  * Render the broker checklist of a `check --site` run.
  * @param {{ report: any, rules: any, site: any, scope: { segment?: string, states?: string[] } }} run
- *   as returned by `runCheckRun` (the site model is required)
+ *   as returned by `runCheckRun` (the site model is required; `support` is `stateSupport(data)`, the
+ *   supported states and the federal-only profile's operator warning)
  * @returns {string} Markdown
  */
-export function renderBrokerChecklist({ report, rules, site, scope }) {
+export function renderBrokerChecklist({ report, rules, site, scope, support }) {
   const config = site?.config ?? null;
   const siteDoc = site?.entries?.get('site')?.[0] ?? null;
   const acks = Array.isArray(siteDoc?.data?.compliance?.acknowledged) ? siteDoc.data.compliance.acknowledged : [];
@@ -78,6 +125,38 @@ export function renderBrokerChecklist({ report, rules, site, scope }) {
     + 'record: rules of severity confirm, whose findings fail `re-engine check` until they are acknowledged in '
     + 'site.yaml, and every unverified, secondary, checklist-only or later-phase rule, whether or not a check '
     + 'ran it. Mark each rule, then sign at the end.');
+
+  const unchecked = uncheckedScope(report, scope, support);
+  if (unchecked.length > 0) {
+    const states = unchecked.filter((u) => u.kind === 'state').map((u) => escapeText(u.value));
+    const segments = unchecked.filter((u) => u.kind === 'segment').map((u) => escapeText(u.value));
+    out.push('', `## Not checked by the engine (${unchecked.length})`, '');
+    if (states.length > 0) {
+      out.push(`States with no engine profile: ${states.join(', ')}. Their own advertising rules (license `
+        + 'disclosures, team names, required notices) were not checked and are not listed below; only federal '
+        + 'and national rules are. Confirm them manually.');
+    }
+    if (segments.length > 0) {
+      if (states.length > 0) out.push('');
+      out.push(`Segment with no engine support: ${segments.join(', ')}. The engine has no page set or compliance `
+        + 'rules for it, so the rules below may not cover it. Confirm its rules manually.');
+    }
+    for (const u of unchecked) {
+      out.push('', `### ${u.kind === 'state' ? 'State' : 'Segment'} ${escapeText(u.value)}: not checked`, '');
+      if (u.kind === 'state') out.push(`- Operator warning: ${escapeText(support?.warning ?? FALLBACK_WARNING)}`);
+      out.push(`- Rule: \`${u.rule}\` (severity confirm; acknowledge it in site.yaml only after a manual review)`);
+      out.push(`- Findings in this run: ${uncheckedStatus(u, report)}`);
+      const mine = acks.filter((a) => a?.rule === u.rule);
+      if (mine.length === 0) out.push('- Acknowledgments in site.yaml: none');
+      else {
+        out.push(`- Acknowledgments in site.yaml: ${plural(mine.length, 'entry', 'entries')}`);
+        for (const a of mine) out.push(ackLine(a));
+      }
+      out.push(`- Broker: [ ] the ${u.kind}'s own rules confirmed manually  [ ] needs a change (note below)`);
+      out.push('- Broker note:');
+    }
+  }
+
   out.push('', `## Rules (${list.length})`);
 
   for (const r of list) {
@@ -97,17 +176,15 @@ export function renderBrokerChecklist({ report, rules, site, scope }) {
     if (mine.length === 0) out.push('- Acknowledgments in site.yaml: none');
     else {
       out.push(`- Acknowledgments in site.yaml: ${plural(mine.length, 'entry', 'entries')}`);
-      for (const a of mine) {
-        const target = a.target !== undefined ? ` for ${escapeText(a.target)}` : '';
-        out.push(`  - ${escapeText(a.by)} (${escapeText(a.role)}, ${escapeText(a.date)})${target}: ${escapeText(a.note)}`);
-      }
+      for (const a of mine) out.push(ackLine(a));
     }
     out.push('- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)');
     out.push('- Broker note:');
   }
 
   out.push('', '## Broker sign-off', '');
-  out.push(`I am the broker of record for this site and reviewed the ${plural(list.length, 'rule')} above.`, '');
+  const notChecked = unchecked.length > 0 ? ` and the ${plural(unchecked.length, 'state or segment', 'states or segments')} the engine did not check` : '';
+  out.push(`I am the broker of record for this site and reviewed the ${plural(list.length, 'rule')}${notChecked} above.`, '');
   out.push('- Broker of record (name):');
   out.push('- License number and state:');
   out.push('- Signature:');

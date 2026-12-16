@@ -128,8 +128,9 @@ Commands: `data validate`, `data stale`, `intake validate`, `brief validate`, `c
 commands and the MCP server share; findings and reports in `docs/contracts/findings-and-reports.md`; the plugin
 interface in `docs/contracts/check-plugins.md`. Phase 2 added the compliance plugins to `check`,
 `intake validate` and `content validate`, and `check --broker-checklist` (requires `--site` and
-`--out-dir`; writes `<out-dir>/broker-checklist.md`: every applicable confirm rule and rule to confirm, with
-sources, verify notes, acknowledgment status and a broker sign-off). Each command but `help` has an MCP
+`--out-dir`; writes `<out-dir>/broker-checklist.md`: any license state or segment the engine does not check,
+then every applicable confirm rule and rule to confirm, with sources, verify notes, acknowledgment status and
+a broker sign-off). Each command but `help` has an MCP
 tool (`docs/contracts/mcp.md`). Later: browser
 checks, `screenshots`, `review validate` *(Phase 3)*, `new` *(Phase 4)*, `export-skills` *(Phase 7)*.
 

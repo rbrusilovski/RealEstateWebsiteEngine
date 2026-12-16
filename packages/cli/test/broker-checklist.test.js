@@ -253,3 +253,78 @@ test('renderBrokerChecklist: unknown scope, sources without URL, unsafe URL, no 
   assert.match(one, /^- License states: \(none\)$/m);
   assert.match(one, /reviewed the 1 rule above/);
 });
+
+// Review round 1, C2: an unsupported license state (or segment) is named on the checklist as not checked.
+const WILLAMETTE = 'test/fixtures/clients/willamette-solo-or';
+const MINIMAL_DIST = 'test/fixtures/html/minimal';
+const NOT_CHECKED = /^## Not checked by the engine/m;
+const stateBlock = (md, st) => md.split('\n### ').find((b) => b.startsWith(`State ${st}: not checked`));
+
+test('C2: the willamette-solo-or (OR) checklist names OR as a state whose own rules were not checked', async () => {
+  const r = await brokerRun(MINIMAL_DIST, WILLAMETTE);
+  assert.equal(r.exitCode, 1, r.stderr);
+  const md = r.checklist;
+  assert.match(md, /^## Not checked by the engine \(1\)$/m);
+  assert.match(md, /^States with no engine profile: OR\. Their own advertising rules \(license disclosures, team names, required notices\) were not checked and are not listed below; only federal and national rules are\. Confirm them manually\.$/m);
+  // The section comes before the rule list, and the rule list itself is unchanged (federal and national rules only).
+  assert.ok(md.indexOf('## Not checked by the engine') < md.indexOf('\n## Rules ('));
+  assert.deepEqual(checklistIds(md), expected({ states: ['OR'], segment: 'solo_agent' }).checklist);
+  const block = stateBlock(md, 'OR');
+  assert.ok(block, 'State OR block');
+  assert.match(block, /^- Operator warning: Manual review required: the engine has no rules for this state/m);
+  assert.match(block, /^- Rule: `INTAKE-STATE-UNSUPPORTED` /m);
+  assert.match(block, /^- Findings in this run: 1 open$/m);
+  assert.match(block, /^- Acknowledgments in site.yaml: none$/m);
+  assert.match(block, /^- Broker: \[ \] the state's own rules confirmed manually {2}\[ \] needs a change \(note below\)$/m);
+  assert.doesNotMatch(md, /^### Segment /m);
+  assert.match(md, /reviewed the \d+ rules and the 1 state or segment the engine did not check above\.\n/);
+});
+
+test('C2: an acknowledged unsupported state shows the acknowledgment; the section stays when the check did not run', async () => {
+  const site = copyFixture(fixture('clients/willamette-solo-or'));
+  try {
+    editYaml(path.join(site, 'content/site/site.yaml'), (d) => d.setIn(['compliance'], { acknowledged: [{ rule: 'INTAKE-STATE-UNSUPPORTED', by: 'Fixture Operator', role: 'operator', date: '2026-12-15', note: 'Manual build and review.' }] }));
+    const ack = await brokerRun(MINIMAL_DIST, site);
+    const block = stateBlock(ack.checklist, 'OR');
+    assert.match(block, /^- Findings in this run: 1 acknowledged$/m);
+    assert.match(block, /^- Acknowledgments in site.yaml: 1 entry\n {2}- Fixture Operator \(operator, 2026-12-15\): Manual build and review\.$/m);
+  } finally { removeCopy(site); }
+  const only = await brokerRun(MINIMAL_DIST, WILLAMETTE, ['--only', 'core.html-basics']);
+  assert.match(only.checklist, /^States with no engine profile: OR\./m);
+  assert.match(stateBlock(only.checklist, 'OR'), /^- Findings in this run: none \(compliance\.state-support did not run\)$/m);
+});
+
+test('C2: a supported-state site\'s checklist has no "Not checked by the engine" section', async () => {
+  for (const [dist, site] of [[TX_DIST, HARBOR], [CA_DIST, COVE]]) {
+    const r = await brokerRun(dist, site);
+    assert.doesNotMatch(r.checklist, NOT_CHECKED, site);
+    assert.match(r.checklist, /reviewed the \d+ rules above\.\n/, site);
+  }
+});
+
+test('C2: renderBrokerChecklist names an unsupported segment, and a state known only from a finding', async () => {
+  const { renderBrokerChecklist, uncheckedScope } = await import('../src/reporters/broker-checklist.js');
+  const { createRuleRegistry } = await import('../src/rules/registry.js');
+  const rules = createRuleRegistry([]);
+  const base = {
+    inputs: { site: null }, generated_at: '2026-12-15T12:00:00.000Z', tool: { version: '0.0.0' },
+    result: { status: 'fail', exit_code: 1 }, data_versions: {}, checks: [{ id: 'compliance.state-support', status: 'ran' }],
+  };
+  const support = { supported: ['TX'], warning: 'Warn [x](y)', profile: 'state-unsupported' };
+  const seg = renderBrokerChecklist({ report: { ...base, findings: [{ rule: 'INTAKE-SEGMENT-UNSUPPORTED', status: 'open', evidence: { segment: 'investor' } }] }, rules, site: null, scope: { states: ['TX'], segment: 'investor' }, support });
+  assert.match(seg, /^## Not checked by the engine \(1\)$/m);
+  assert.match(seg, /^Segment with no engine support: investor\. /m);
+  assert.doesNotMatch(seg, /^States with no engine profile/m);
+  assert.match(seg, /^### Segment investor: not checked\n\n- Rule: `INTAKE-SEGMENT-UNSUPPORTED` .*\n- Findings in this run: 1 open$/m);
+  assert.match(seg, /^- Broker: \[ \] the segment's own rules confirmed manually/m);
+  // No scope (site.yaml did not validate): the state comes from the finding; the warning is escaped.
+  const report = { ...base, findings: [{ rule: 'INTAKE-STATE-UNSUPPORTED', status: 'open', evidence: { state: 'ID' } }] };
+  const md = renderBrokerChecklist({ report, rules, site: null, scope: {}, support });
+  assert.match(md, /^States with no engine profile: ID\./m);
+  assert.match(md, /^- Operator warning: Warn \\\[x\\\]\\\(y\\\)$/m);
+  assert.deepEqual(uncheckedScope(report, { states: ['TX', 'OR', 'AK'], segment: 'property_manager' }, support).map((u) => `${u.kind}:${u.value}`),
+    ['state:AK', 'state:ID', 'state:OR', 'segment:property_manager']);
+  assert.deepEqual(uncheckedScope({ findings: [] }, { states: ['TX'], segment: 'team' }, support), []);
+  const none = renderBrokerChecklist({ report: { ...base, checks: [], findings: [] }, rules, site: null, scope: { states: ['OR'], segment: 'team' }, support });
+  assert.match(none, /^- Findings in this run: none \(compliance\.state-support did not run\)$/m);
+});

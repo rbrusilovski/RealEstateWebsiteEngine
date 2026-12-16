@@ -134,7 +134,10 @@ field and selector) has newlines collapsed, the Markdown characters `\ [ ] ( ) !
 printed as given on the command line, never absolute (C20). A report with `disclaimer` (Phase 2 Step 6.1)
 starts with that line, then a blank line, then the title. Validate commands use the same reporter with
 their kind in the title. `check --broker-checklist` also writes `broker-checklist.md`
-(`packages/cli/src/reporters/broker-checklist.js`; contents in `docs/contracts/cli.md`).
+(`packages/cli/src/reporters/broker-checklist.js`; contents in `docs/contracts/cli.md`). The
+`INTAKE-STATE-UNSUPPORTED` / `INTAKE-SEGMENT-UNSUPPORTED` rules are engine-domain, so they are never in the
+checklist's rule list; the checklist names an unsupported state or segment, with those rules' findings and
+acknowledgments, in its own "Not checked by the engine" section (review round 1, C2).
 
 stdout carries the report in `--format md` (default) or `json`. `--out-dir DIR` (created if missing)
 also writes `report.md` and `report.json`. Usage errors go to stderr only, with no report.
