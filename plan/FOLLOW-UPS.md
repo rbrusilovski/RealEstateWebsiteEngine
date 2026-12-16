@@ -131,9 +131,8 @@ when it is handled; never delete one.
   `data-re-consent-disclosure`. (done in Phase 2 review round 5 fixes: the three sections above)
 - [ ] C5 (nit): one exported visible-text-outside helper in `markup.js`, built on `NEVER_TEXT`/`altOf`, used by
   `listings.js` `readText` and `license-labels.js` `textOutside`; delete the two local `NO_TEXT` copies.
-- [ ] C6 (nit): tick R1-1 above and append a superseded note to D-016 in `plan/DECISIONS-LOG.md` (D-017/D-018;
-  Step 7.9 removed the page-wide code). (R1-1 half done in Phase 2 review round 5 fixes; the D-016 note is the
-  boss's)
+- [x] C6 (nit): tick R1-1 above and append a superseded note to D-016 in `plan/DECISIONS-LOG.md` (D-017/D-018;
+  Step 7.9 removed the page-wide code). (R1-1 ticked by fix group D; D-016 superseded note in DECISIONS-LOG, 196a61a)
 - [ ] C15 (nit): in `compliance-scope-regression.test.js`, assert `removed > 0` for every `GOOD` entry or drop the
   mark-less fixtures (`ca-good`, `ny-good`, `wa-good`); add a good page variant with a marked financing example, a
   marked title part and a marked altered figure so stripping exercises them; remove the unreachable `gap`
