@@ -247,6 +247,13 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   `reg-z-triggers` 5. New tests cover an APR stated elsewhere in the block and the MCP lookups.
 - Review round 3, C2: D-015 records that N49 is met for a rate stated alone by the `REGZ-RATE-NO-APR` confirm,
   which holds the site until the broker acknowledges it; two wording questions are queued for the owner.
+- Scope-fallback twins (Stage 7, Step 7.3; D-017, D-019): nine confirm rules `<ID>-UNMARKED`
+  (`REGZ-TRIGGER-UNMARKED`, `NAR-12-7-UNMARKED`, `LISTING-SOLD-ROLE-UNMARKED`, `LISTING-STATUS-LABEL-UNMARKED`,
+  `CONSENT-SMS-DISCLOSURE-UNMARKED`, `CA-ALTERED-IMAGE-UNMARKED`, `FL-IDENTITY-UNMARKED`,
+  `TX-LICENSE-TITLE-UNMARKED`, `NY-LICENSE-TYPE-UNMARKED`; primary, non-suppressible, no params), each in its
+  base rule's data file with the same scope and sources, declared by the base rule's producer, explained in its
+  knowledge note and shown by the broker checklist and the MCP lookups; no check reports them yet. Data versions:
+  reg-z-triggers 6, nar-code 6, consent 3, state-ca 6, state-fl 5, state-tx 7, state-ny 6.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

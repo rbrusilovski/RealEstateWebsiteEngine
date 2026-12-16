@@ -30,6 +30,10 @@ export const LISTING_RULES = Object.freeze({
   status: 'LISTING-STATUS-LABEL',
   photos: 'LISTING-MLS-PHOTO-RIGHTS',
 });
+/** Confirm twin of each scope-dependent blocker (D-019), keyed by the base rule: declared in `rules` only, with no
+ * paramsSchemas entry (a twin has no params; the producer reads the base rule's) and outside the rule lists `run`
+ * loops over. */
+export const LISTING_TWINS = Object.freeze(Object.fromEntries([LISTING_RULES.sold, LISTING_RULES.role, LISTING_RULES.status].map((id) => [id, `${id}-UNMARKED`])));
 export const CLIENT_ROLE_VALUES = Object.freeze(['listing', 'buyer', 'both']);
 /** Statuses that need a label wherever the listing is shown. */
 export const LABELLED_STATUSES = Object.freeze(['closed', 'pending']);
@@ -293,7 +297,7 @@ export const listingsPlugin = {
   tags: ['compliance', 'listings'],
   inputs: ['dist', 'site'],
   commands: ['check'],
-  rules: Object.values(LISTING_RULES),
+  rules: [...Object.values(LISTING_RULES), ...Object.values(LISTING_TWINS)],
   paramsSchemas,
   run(ctx) {
     const { listings, invalidIds } = siteListings(ctx.site);

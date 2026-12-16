@@ -14,7 +14,7 @@ import {
   requiredLinksPlugin, requiredLinkRequirements, targetProblem, hostOf, REQUIRED_LINK_RULES, LINK_PLACEMENTS, LINK_TARGETS,
 } from '../src/checks/compliance/required-links.js';
 import {
-  licenseLabels, licenseLabelRequirements, labelMatches, titleWindow, LICENSE_LABEL_RULES, LABEL_MATCHES, TITLE_WINDOW_WORDS,
+  licenseLabels, licenseLabelRequirements, labelMatches, titleWindow, LICENSE_LABEL_RULES, LICENSE_LABEL_TWINS, LABEL_MATCHES, TITLE_WINDOW_WORDS,
 } from '../src/checks/compliance/license-labels.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
@@ -65,17 +65,30 @@ const NY_NOTICE = link('New York State Housing and Anti-Discrimination Notice', 
 const NY_BROKER = link('Kestrel Falls Realty LLC', 'https://kestrel-falls-realty.test/');
 const nyPage = (extra = '') => `${NY_ID}<p>${extra}</p></footer>`;
 
-test('plugin shapes: inputs dist and site, check only, one params schema per rule, rules declared in data', () => {
-  for (const [p, id, rules] of [
-    [requiredLinksPlugin, 'compliance.required-links', ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK']],
-    [licenseLabels, 'compliance.license-labels', ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']],
+/** Step 7.3 (D-019): a twin is its base rule's confirm copy: same producer, scope, sources and note; no params. */
+function assertTwin(base, twin) {
+  assert.ok(base && twin, `${base?.id}: twin missing`);
+  assert.equal(twin.id, `${base.id}-UNMARKED`);
+  assert.deepEqual([twin.category, twin.check, twin.severity, twin.confidence, twin.non_suppressible, twin.params, twin.last_verified], ['compliance', base.check, 'confirm', 'primary', true, undefined, '2026-12-15'], twin.id);
+  assert.deepEqual([twin.applies_to, twin.sources, twin.knowledge], [base.applies_to, base.sources, base.knowledge], twin.id);
+  assert.match(twin.verify_note, new RegExp(`^Scope fallback twin of ${base.id} \\(D-017, D-018, D-019`), twin.id);
+  assert.match(twin.fix, /template/, twin.id);
+  assert.match(twin.fix, /acknowledge.*target naming the page/, twin.id);
+}
+
+test('plugin shapes: inputs dist and site, check only, one params schema per base rule, rules and twins declared in data', () => {
+  // Step 7.3: license-labels also declares the two confirm twins, after its rules and with no params schema.
+  for (const [p, id, rules, twins] of [
+    [requiredLinksPlugin, 'compliance.required-links', ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK'], []],
+    [licenseLabels, 'compliance.license-labels', ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE'], ['NY-LICENSE-TYPE-UNMARKED', 'TX-LICENSE-TITLE-UNMARKED']],
   ]) {
     assert.equal(p.id, id);
     assert.deepEqual(p.inputs, ['dist', 'site']);
     assert.deepEqual(p.commands, ['check']);
     assert.deepEqual(p.tags, ['compliance', id.split('.')[1]]);
-    assert.deepEqual(p.rules, rules);
+    assert.deepEqual(p.rules, [...rules, ...twins]);
     assert.deepEqual(Object.keys(p.paramsSchemas).sort(), rules);
+    for (const t of twins) assertTwin(rule(t.slice(0, 2), t.replace(/-UNMARKED$/, '')), rule(t.slice(0, 2), t));
     for (const r of rules) {
       const data = rule(r.slice(0, 2), r);
       assert.equal(data.check, id, r);
@@ -83,6 +96,7 @@ test('plugin shapes: inputs dist and site, check only, one params schema per rul
       assert.equal(data.confidence, 'primary', r);
     }
   }
+  assert.deepEqual(LICENSE_LABEL_TWINS, { 'NY-LICENSE-TYPE': 'NY-LICENSE-TYPE-UNMARKED', 'TX-LICENSE-TITLE': 'TX-LICENSE-TITLE-UNMARKED' });
   assert.deepEqual(LINK_PLACEMENTS, ['home', 'site']);
   assert.deepEqual(LINK_TARGETS, ['any', 'brokerage-website']);
   assert.deepEqual(LABEL_MATCHES, ['word', 'whole']);
@@ -470,7 +484,9 @@ test('requirement lookups list each state\'s link and label rules with their par
   assert.deepEqual(requiredLinkRequirements(['NY'], rules).map((r) => [r.rule, r.params.placement, r.params.target]), [
     ['NY-BROKER-SITE-LINK', 'home', 'brokerage-website'], ['NY-HOUSING-NOTICE', 'site', 'any'],
   ]);
-  assert.deepEqual(licenseLabelRequirements(['NY', 'TX'], rules).map((r) => r.rule), ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']);
+  assert.deepEqual(licenseLabelRequirements(['NY', 'TX'], rules).map((r) => [r.rule, r.severity]), [
+    ['NY-LICENSE-TYPE', 'blocker'], ['NY-LICENSE-TYPE-UNMARKED', 'confirm'], ['TX-LICENSE-TITLE', 'blocker'], ['TX-LICENSE-TITLE-UNMARKED', 'confirm'],
+  ]); // Step 7.3: the twins are listed with their base rules
   assert.deepEqual(requiredLinkRequirements(['CA', 'FL', 'WA', 'OR'], rules), []);
   assert.deepEqual(licenseLabelRequirements(null, { all: () => rules }), []);
 });

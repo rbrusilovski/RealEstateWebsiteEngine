@@ -13,7 +13,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import { eho, ehoStatement, hasEhoStatement, EHO_PLUGIN_ID, EHO_RULE } from '../src/checks/compliance/eho.js';
 import {
-  consent, consentControls, phoneForms, CONSENT_PLUGIN_ID, CONSENT_RULES,
+  consent, consentControls, phoneForms, CONSENT_PLUGIN_ID, CONSENT_RULES, CONSENT_TWINS,
 } from '../src/checks/compliance/consent.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
@@ -77,7 +77,7 @@ test('federal.yaml (version 2) gains EHO-STATEMENT (warn) and three checklist-on
     const r = rule(FED, id);
     assert.deepEqual([r.check, r.severity, r.confidence, r.sources[0].url, r.sources[0].evidence_label], ['engine.checklist', 'info', confidence, url, 'P'], id);
   }
-  assert.deepEqual([CONSENT.meta.id, CONSENT.meta.kind, CONSENT.meta.version], ['consent', 'rules', 2]); // version 2 since Step 6.4 (knowledge paths)
+  assert.deepEqual([CONSENT.meta.id, CONSENT.meta.kind, CONSENT.meta.version], ['consent', 'rules', 3]); // version 2 since Step 6.4 (knowledge paths), 3 since Step 7.3 (twin)
   for (const id of CONSENT_RULES) {
     const r = rule(CONSENT, id);
     assert.deepEqual([r.check, r.severity, r.confidence, r.non_suppressible], [CONSENT_PLUGIN_ID, 'blocker', 'primary', true], id);
@@ -89,12 +89,27 @@ test('federal.yaml (version 2) gains EHO-STATEMENT (warn) and three checklist-on
   assert.deepEqual([w.check, w.severity, w.confidence], ['engine.checklist', 'info', 'unverified']);
 });
 
+/** Step 7.3 (D-019): a twin is its base rule's confirm copy: same producer, scope, sources and note; no params. */
+function assertTwin(base, twin) {
+  assert.ok(base && twin, `${base?.id}: twin missing`);
+  assert.equal(twin.id, `${base.id}-UNMARKED`);
+  assert.deepEqual([twin.category, twin.check, twin.severity, twin.confidence, twin.non_suppressible, twin.params, twin.last_verified], ['compliance', base.check, 'confirm', 'primary', true, undefined, '2026-12-15'], twin.id);
+  assert.deepEqual([twin.applies_to, twin.sources, twin.knowledge], [base.applies_to, base.sources, base.knowledge], twin.id);
+  assert.match(twin.verify_note, new RegExp(`^Scope fallback twin of ${base.id} \\(D-017, D-018, D-019`), twin.id);
+  assert.match(twin.fix, /template/, twin.id);
+  assert.match(twin.fix, /acknowledge.*target naming the page/, twin.id);
+}
+
 test('both plugins are registered for check only, need no input, and own their rules', () => {
   const ids = defaultPlugins.map((p) => p.id);
   assert.ok(ids.includes(EHO_PLUGIN_ID) && ids.includes(CONSENT_PLUGIN_ID));
   assert.deepEqual([eho.inputs, eho.commands, eho.rules], [[], ['check'], [EHO_RULE]]);
-  assert.deepEqual([consent.inputs, consent.commands, consent.rules], [[], ['check'], ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED']]);
+  // Step 7.3: the CONSENT-SMS-DISCLOSURE-UNMARKED twin is declared after the rules run loops over, with no params schema.
+  assert.deepEqual([consent.inputs, consent.commands, consent.rules], [[], ['check'], ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED', 'CONSENT-SMS-DISCLOSURE-UNMARKED']]);
   for (const id of CONSENT_RULES) assert.equal(typeof consent.paramsSchemas[id], 'function');
+  assert.deepEqual(Object.keys(consent.paramsSchemas).sort(), [...CONSENT_RULES]);
+  assert.deepEqual(CONSENT_TWINS, { 'CONSENT-SMS-DISCLOSURE': 'CONSENT-SMS-DISCLOSURE-UNMARKED' });
+  assertTwin(rule(CONSENT, 'CONSENT-SMS-DISCLOSURE'), rule(CONSENT, 'CONSENT-SMS-DISCLOSURE-UNMARKED'));
 });
 
 // ---- EHO statement ------------------------------------------------------------------------------------

@@ -13,12 +13,16 @@
 # Phrase templates: whole words, case-insensitive; a space or hyphen matches any run of them. `#` stands for a
 # number ("30", "1,850", "6.5"), `#%` for a percentage ("5%", "6.875 %") and `$#` for a dollar amount
 # ("$1,850", "$ 10,000.00").
+#
+# Version 6 (Step 7.3, D-017/D-019) adds REGZ-TRIGGER-UNMARKED, the confirm twin of REGZ-TRIGGER for a trigger term
+# outside every data-re-ad mark whose disclosures are on the page but not in its own block (no params; the plugin
+# reads REGZ-TRIGGER's).
 meta:
   id: reg-z-triggers
   title: Regulation Z mortgage advertising trigger terms
   kind: rules
   domain: compliance
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -137,6 +141,28 @@ rules:
     verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). This rule reports an ad scope that states a down payment, a payment amount or a finance charge; a scope whose only trigger is a term of repayment is REGZ-TERM-MENTION. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
     non_suppressible: true
     fix: "Next to the payment or rate example, in the same block, state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
+    knowledge:
+      - knowledge/compliance/overview.md
+  - id: REGZ-TRIGGER-UNMARKED
+    title: "Mortgage trigger terms outside an ad mark: disclosures to confirm"
+    description: "Text outside every data-re-ad mark states a down payment, a payment amount or a finance charge (12 CFR §1026.24(d)(1)) without the down payment, the terms of repayment or the \"annual percentage rate\" and whether it may increase (§1026.24(d)(2)) in its own block, and the rest of the page states them. Whether those disclosures belong to the same ad depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of REGZ-TRIGGER.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(d) Advertisement of terms that require additional disclosures"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(d)"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of REGZ-TRIGGER (D-017, D-018, D-019): compliance.reg-z reports it, reading REGZ-TRIGGER's params, when an unmarked block states a trigger term without a disclosure that the page's visible text elsewhere supplies; a disclosure missing from the whole page stays REGZ-TRIGGER, and a trigger inside a data-re-ad mark is judged by REGZ-TRIGGER alone. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page, as for REGZ-TRIGGER."
+    non_suppressible: true
+    fix: "Mark the financing ad or payment example with data-re-ad around the trigger term and its disclosures, as the engine's template does, so the check reads one ad (it is then REGZ-TRIGGER if a disclosure is missing from the mark); or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/overview.md
   - id: REGZ-TERM-MENTION

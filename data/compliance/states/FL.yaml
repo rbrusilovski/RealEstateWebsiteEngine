@@ -1,11 +1,13 @@
 # Florida state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
 # (Florida, FREC). Step 3.4 adds the identity rules.
+# Version 5 (Step 7.3, D-017/D-019) adds FL-IDENTITY-UNMARKED, the confirm twin of FL-IDENTITY for a contact point
+# outside every contact area (no params; the plugin reads FL-IDENTITY's).
 meta:
   id: state-fl
   title: Florida state compliance profile
   kind: state-profile
   domain: compliance
-  version: 4
+  version: 5
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -70,6 +72,29 @@ rules:
     verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked as the same block (docs/contracts/compliance-markup.md); computed distance is Phase 3's. Re-read 61J2-10.025."
     non_suppressible: true
     fix: "Put the brokerage's licensed name in the same block as every phone number, e-mail link and contact form (directly above, below or beside it)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: FL-IDENTITY-UNMARKED
+    title: "Florida contact point outside a contact area: brokerage name placement to confirm"
+    description: "A phone number, e-mail link or contact form outside every data-re-contact-area and identity line does not have the licensed name of the Florida brokerage firm in its own block, and the name appears elsewhere on the page. Whether it is adjacent to or immediately above or below that contact point (Fla. Admin. Code 61J2-10.025(1), (3)(a)) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [FL]
+      pages: [all]
+    # No params: the plugin reads the params of FL-IDENTITY.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "61J2-10.025(1), (3)(a)"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of FL-IDENTITY (D-017, D-018, D-019): compliance.identity reports it, reading FL-IDENTITY's params, for an unmarked contact point whose block lacks a required element that the page shows elsewhere; an element missing from the whole page stays FL-IDENTITY, and a contact point in a contact area or identity line is judged by FL-IDENTITY alone. Re-read 61J2-10.025, as for FL-IDENTITY."
+    non_suppressible: true
+    fix: "Wrap each contact point and the brokerage's licensed name in one data-re-contact-area (or an identity line), as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/state-disclosures.md
   - id: FL-TEAM-NAME-SIZE

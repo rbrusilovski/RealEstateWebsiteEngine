@@ -15,6 +15,10 @@ import { targetProblem } from './required-links.js';
 
 export const CONSENT_PLUGIN_ID = 'compliance.consent';
 export const CONSENT_RULES = Object.freeze(['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED']);
+/** Confirm twin of each scope-dependent blocker (D-019), keyed by the base rule: declared in `rules` only, with no
+ * paramsSchemas entry (a twin has no params; the producer reads the base rule's) and outside the rule lists `run`
+ * loops over. */
+export const CONSENT_TWINS = Object.freeze({ 'CONSENT-SMS-DISCLOSURE': 'CONSENT-SMS-DISCLOSURE-UNMARKED' });
 
 const phrases = (z) => z.array(z.string().min(1)).min(1);
 const PARAMS = {
@@ -268,7 +272,7 @@ export const consent = {
   // name the business (site.yaml identity and people).
   inputs: [],
   commands: ['check'],
-  rules: [...CONSENT_RULES],
+  rules: [...CONSENT_RULES, ...Object.values(CONSENT_TWINS)],
   paramsSchemas: PARAMS,
   run(ctx) {
     if (ctx.dist && CONSENT_RULES.some((id) => ctx.applies(id))) checkPages(ctx);

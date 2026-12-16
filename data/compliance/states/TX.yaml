@@ -2,12 +2,14 @@
 # (Texas, TREC). Step 3.4 adds the identity rules; Step 3.5 adds the required-link and license-title rules;
 # Step 5.4 adds TX-LISTING-STATUS-STALE (niche §3.1-3.2; compliance.staleness; LISTING-STATUS-STALE in nar-code.yaml covers
 # the other states).
+# Version 7 (Step 7.3, D-017/D-019/D-020) adds TX-LICENSE-TITLE-UNMARKED, the confirm twin of TX-LICENSE-TITLE for a
+# prohibited title outside the marked identity parts and the first segment (no params; the plugin reads the base rule's).
 meta:
   id: state-tx
   title: Texas state compliance profile
   kind: state-profile
   domain: compliance
-  version: 6
+  version: 7
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -278,6 +280,32 @@ rules:
     verify_note: "Niche report §4.2, Texas bullet: \"Sales agents may not be called 'broker'; associated brokers should use 'associated broker'/'broker associate'; titles like owner/president/CEO implying a sales agent runs the brokerage are misleading, including in a URL\" (also §9, Agent name rules row, Texas column). The engine checks the sales-agent prohibitions; the associated-broker wording is a recommendation it does not check. Re-read 22 TAC §535.155 and the TREC article."
     non_suppressible: true
     fix: "Call a Texas sales agent a sales agent (not broker) and drop owner, president or CEO titles from the site and its domain; an associated broker uses \"associated broker\" or \"broker associate\". Confirm the wording with your broker of record."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: TX-LICENSE-TITLE-UNMARKED
+    title: "Texas sales agent title outside the marked identity parts: to confirm"
+    description: "A prohibited title (\"broker\", or a title such as owner, president or CEO) appears on a page that names a Texas sales agent, but not in the agent's marked identity parts, not as the first segment after the agent's name and not in the brokerage or team name. It may be the sales agent's title (22 TAC §535.155; TREC advertising article) or describe someone or something else; that depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.license-labels
+    applies_to:
+      states: [TX]
+      pages: [all]
+    # No params: the plugin reads the params of TX-LICENSE-TITLE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155, Advertisements"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "TREC, TREC's advertising rules: what you need to know (titles)"
+        url: https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of TX-LICENSE-TITLE (D-017, D-018, D-019, D-020): compliance.license-labels reports it, reading TX-LICENSE-TITLE's params, once per person and label per page for a prohibited label in the visible text of a page naming the sales agent, outside every marked identity part and the brokerage and team names, when no TX-LICENSE-TITLE is reported for that person and label there; a label in the agent's marked licensee, license-type or title part, or forming the whole first segment after the name, stays TX-LICENSE-TITLE. Re-read 22 TAC §535.155 and the TREC article, as for TX-LICENSE-TITLE."
+    non_suppressible: true
+    fix: "Show each licensee's title in a data-re-identity=\"title\" part next to their name and a sponsoring broker's label inside the brokerage part, as the engine's template does (a prohibited title in the agent's own part is then TX-LICENSE-TITLE); or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/state-disclosures.md
   - id: TX-PROTECTED-CLASSES

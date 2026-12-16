@@ -72,8 +72,10 @@ rule_ids:
   - TX-IABS-LINK-SIZE
   - TX-CPN-LINK-SIZE
   - TX-LICENSE-TITLE
+  - TX-LICENSE-TITLE-UNMARKED
   - FL-TEAM-NAME
   - FL-IDENTITY
+  - FL-IDENTITY-UNMARKED
   - FL-TEAM-NAME-SIZE
   - NY-TEAM-NAME
   - NY-IDENTITY
@@ -81,6 +83,7 @@ rule_ids:
   - NY-HOUSING-NOTICE-PLACEMENT
   - NY-BROKER-SITE-LINK
   - NY-LICENSE-TYPE
+  - NY-LICENSE-TYPE-UNMARKED
   - NY-LICENSE-TYPE-WORDING
   - NY-REASONABLE-ACCOMMODATION-LINK
   - NY-SOP-POSTING
@@ -133,6 +136,14 @@ Reg. 2773) ([P] DRE RE 559, RE 27).
 - `TX-LICENSE-TITLE`: a sales agent is not called "broker"; associated brokers use "associated broker"
   or "broker associate"; titles such as owner, president or CEO that imply a sales agent runs the
   brokerage are misleading, including in a URL.
+- `TX-LICENSE-TITLE-UNMARKED` (confirm): the engine's template shows each licensee's title in a marked `title`
+  identity part next to their name, and a prohibited label in the sales agent's marked parts, or forming the
+  whole first segment after the name ("Maren Okafor, Broker"), is `TX-LICENSE-TITLE`. Any other prohibited
+  label on a page that names the sales agent, outside the marked identity parts and the brokerage and team
+  names, may be the agent's title or describe someone or something else, so the engine reports this confirm.
+  Mark titles as the template does (a sponsoring broker's label goes inside the brokerage part), or have the
+  broker of record confirm the page and acknowledge it in `site.yaml` `compliance.acknowledged` with a
+  `target` naming the page.
 
 Texas listing-status rules (`TX-LISTING-STATUS-STALE`) are in [MLS and IDX display](mls-idx-display.md).
 
@@ -142,6 +153,13 @@ Texas listing-status rules (`TX-LISTING-STATUS-STALE`) are in [MLS and IDX displ
   they deal with a licensee; on internet ads it is adjacent to or immediately above or below each point
   of contact information (61J2-10.025(1), (3)(a)). A licensee's name uses at least the last name as
   registered. No license-number requirement appears in the rule text reviewed.
+- `FL-IDENTITY-UNMARKED` (confirm): the engine's template wraps each contact point and the brokerage name in a
+  `data-re-contact-area` (or an identity line), judged by `FL-IDENTITY`. For a contact point outside every
+  contact area the engine reads the contact point's own block and the whole page: a brokerage name missing
+  from the whole page is still `FL-IDENTITY`, but one shown elsewhere on the page and not in the contact
+  point's block may not be adjacent to it, so the engine reports this confirm. Use contact areas as the
+  template does, or have the broker of record confirm the placement and acknowledge it in `site.yaml`
+  `compliance.acknowledged` with a `target` naming the page.
 - `FL-TEAM-NAME`: a team name may use "team" or "group" and may not include Agency, Associates,
   Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property,
   Real Estate, Realty or similar terms (61J2-10.026).
@@ -158,6 +176,12 @@ under supervision.
   (§175.25(d)(3)(ii)).
 - `NY-LICENSE-TYPE`: the license type is stated accurately; "sales associate", "licensed sales agent"
   and plain "broker" for an associate broker are prohibited (abbreviations are fine).
+- `NY-LICENSE-TYPE-UNMARKED` (confirm): read like `TX-LICENSE-TITLE-UNMARKED`. A prohibited label in the
+  licensee's marked `license-type` or `title` part, or forming the first segment after the name, is
+  `NY-LICENSE-TYPE`; another prohibited label on a page naming the licensee, outside every marked identity
+  part (another licensee's included) and the brokerage and team names, is this confirm. Mark license types as
+  the template does, or have the broker of record confirm the page and acknowledge it in `site.yaml`
+  `compliance.acknowledged` with a `target` naming the page.
 - `NY-LICENSE-TYPE-WORDING` (checklist): each licensee's correct license type is stated, with the full
   licensed name when a nickname is used, and non-brokerage phone numbers are labelled (cell, desk). The
   engine checks only the prohibited labels.

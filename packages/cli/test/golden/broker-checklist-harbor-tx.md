@@ -6,11 +6,11 @@ Compliance checklist for review by your broker of record. Not legal advice.
 - License states: TX
 - Segment: solo\_agent
 - Generated: 2026-12-15T12:00:00.000Z by re-engine 0.1.0; check result PASS (exit 0)
-- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 5, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
+- Data versions: consent 3, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 6, realtor-marks 2, reg-z-triggers 6, state-ca 6, state-fl 5, state-ny 6, state-tx 7, state-unsupported 1, state-wa 4, strict-default 2
 
 Every compliance rule below applies to this site's license states and segment and needs the broker of record: rules of severity confirm, whose findings fail `re-engine check` until they are acknowledged in site.yaml, and every unverified, secondary, checklist-only or later-phase rule, whether or not a check ran it. Mark each rule, then sign at the end.
 
-## Rules (30)
+## Rules (36)
 
 ### `CAN-SPAM-POSTAL-ADDRESS`
 
@@ -35,6 +35,21 @@ The SMS consent disclosure and SMS terms commonly state the message frequency, "
 - Sources:
   - Twilio, Error 30925 \(10DLC campaign rejected: opt-in\) (P) <https://www.twilio.com/docs/api/errors/30925>
 - Verify: Niche report §4.5: "Commonly required wording \(message frequency, 'Msg &amp; data rates may apply,' STOP/HELP, no sharing of mobile numbers with third parties for marketing\) is widely cited by vendors but was not confirmed on a primary carrier document here \[UNVERIFIED exact wording\]"; §10 open question 8. Kept unverified and checklist-only \(plan A3, A4\). Ask the texting provider for its campaign requirements.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
+### `CONSENT-SMS-DISCLOSURE-UNMARKED`
+
+A form's SMS consent box has no data-re-consent-disclosure, and a part of its disclosure \(the business that will text, that consent is not a condition of purchase, the privacy policy link, the SMS terms link\) is missing from the box's own block, label and aria-describedby text but appears elsewhere on the page. Whether it is the disclosure next to the box \(47 CFR §64.1200\(f\)\(9\)\) depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: consent
+- Sources:
+  - 47 CFR §64.1200 Delivery restrictions \(TCPA rules\) (P) <https://www.law.cornell.edu/cfr/text/47/64.1200>
+  - Twilio changelog, U.S. A2P 10DLC campaign registration: Privacy Policy and Terms URL fields (P) <https://www.twilio.com/en-us/changelog/-u-s--a2p-10dlc--campaign-registration---privacy-policy---terms->
+- Verify: Scope fallback twin of CONSENT-SMS-DISCLOSURE \(D-017, D-018, D-019\): compliance.consent reports it, reading CONSENT-SMS-DISCLOSURE's params, once per SMS box when every disclosure part is on the page but some part is not in the box's block, label or aria-describedby text; a part missing from the whole page stays CONSENT-SMS-DISCLOSURE, and a marked disclosure is judged by CONSENT-SMS-DISCLOSURE alone. Re-read §64.1200\(f\)\(9\) and the Twilio changelog, as for CONSENT-SMS-DISCLOSURE.
 - Findings in this run: none
 - Acknowledgments in site.yaml: none
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
@@ -238,6 +253,35 @@ A listing whose photos come from the MLS \(photo\_rights: mls\) is listed for th
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
 - Broker note:
 
+### `LISTING-SOLD-ROLE-UNMARKED`
+
+A closed listing named outside every data-re-listing card is shown as sold by a sold word or status label elsewhere on the page with no role statement in its own block, or is shown as sold in its own block with the role statement only elsewhere on the page. Whether the sold property states the client's role \(listing side, buyer side or both; NAR Standard of Practice 12-7\) depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: nar-code
+- Sources:
+  - NAR, Code of Ethics Article 12, Standard of Practice 12-7 (P) <https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12>
+- Verify: Scope fallback twin of LISTING-SOLD-ROLE \(D-017, D-018, D-019\): compliance.listings reports it, reading LISTING-SOLD-ROLE's params, for an unmarked closed-listing mention when the conditional reading disagrees \(strict: the listing shown as sold anywhere on the page and the role missing from its block; lenient: shown as sold in its block and the role missing from the page\); both readings stay LISTING-SOLD-ROLE, and a marked card is judged by LISTING-SOLD-ROLE alone. Re-read SoP 12-7 and niche §2.4, as for LISTING-SOLD-ROLE.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
+### `LISTING-STATUS-LABEL-UNMARKED`
+
+A closed or pending listing is named outside every data-re-listing card without its status label \(sold or closed; pending or under contract\) in its own block, and a label appears elsewhere on the page. Whether the listing shows its current status \(22 TAC §535.155\(d\)\(14\); NAR Standard of Practice 12-8\) depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: nar-code
+- Sources:
+  - 22 TAC §535.155\(d\)\(14\), Texas Real Estate Commission advertising rules (P) <https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155>
+  - NAR, Code of Ethics Article 12, Standard of Practice 12-8 (P) <https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12>
+- Verify: Scope fallback twin of LISTING-STATUS-LABEL \(D-017, D-018, D-019\): compliance.listings reports it, reading LISTING-STATUS-LABEL's params, for an unmarked mention of a closed or pending listing whose block lacks the label when the page has one; no label anywhere on the page stays LISTING-STATUS-LABEL, and a marked card is judged by LISTING-STATUS-LABEL alone \(its group's text included\). Re-read §535.155\(d\)\(14\) and SoP 12-8, as for LISTING-STATUS-LABEL.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
 ### `MLS-LAST-UPDATED`
 
 Whether the client's MLS requires IDX displays to show a "last updated" timestamp, and in what form. Many MLSs require one, but the requirement was not found in the example MLS's rules; the strict default keeps it on.
@@ -291,6 +335,21 @@ A REALTOR® who collects consumer information online discloses whether that info
 - Sources:
   - NAR, Code of Ethics Article 12, Standard of Practice 12-11 (P) <https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12>
 - Verify: Niche report §4.3: "12-11: disclose if consumer data collected online will be shared or sold"; engine requirement: "MUST include a privacy policy statement on whether lead data is shared or sold \(12-11\)" \(also §9 checklist, CalOPPA privacy policy row\). Applies to REALTOR® members. Re-read SoP 12-11.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
+### `NAR-12-7-UNMARKED`
+
+A sold word appears on a page that names an active or pending listing outside every data-re-listing card, or beside a marked card that sits in no data-re-listing-group, and only the wider page text holds it; or a closed listing sold at a prior firm is shown as sold and that firm is named elsewhere on the page but not in the listing's own block. Whether the page claims that listing as sold without the participation NAR Standard of Practice 12-7 requires depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: nar-code
+- Sources:
+  - NAR, Code of Ethics Article 12, Standard of Practice 12-7 (P) <https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12>
+  - Carolwood Estates website footer \(sold-attribution caveat for sales closed before agents joined the firm\) (P) <https://carolwoodre.com>
+- Verify: Scope fallback twin of NAR-12-7 \(D-017, D-018, D-019\): compliance.listings reports it, reading NAR-12-7's params, for an unmarked listing mention \(and an ungrouped marked card\) whose problem holds under the page reading but not under its own block's; a sold word in the listing's own block, or a prior firm named nowhere on the page, stays NAR-12-7, and a marked card in a data-re-listing-group is judged by NAR-12-7 alone. Re-read SoP 12-7, as for NAR-12-7.
 - Findings in this run: none
 - Acknowledgments in site.yaml: none
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
@@ -382,6 +441,20 @@ Text that states a period of repayment or number of payments \("30-year fixed", 
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
 - Broker note:
 
+### `REGZ-TRIGGER-UNMARKED`
+
+Text outside every data-re-ad mark states a down payment, a payment amount or a finance charge \(12 CFR §1026.24\(d\)\(1\)\) without the down payment, the terms of repayment or the "annual percentage rate" and whether it may increase \(§1026.24\(d\)\(2\)\) in its own block, and the rest of the page states them. Whether those disclosures belong to the same ad depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: reg-z-triggers
+- Sources:
+  - CFPB, Regulation Z §1026.24\(d\) Advertisement of terms that require additional disclosures (P) <https://www.consumerfinance.gov/rules-policy/regulations/1026/24/>
+- Verify: Scope fallback twin of REGZ-TRIGGER \(D-017, D-018, D-019\): compliance.reg-z reports it, reading REGZ-TRIGGER's params, when an unmarked block states a trigger term without a disclosure that the page's visible text elsewhere supplies; a disclosure missing from the whole page stays REGZ-TRIGGER, and a trigger inside a data-re-ad mark is judged by REGZ-TRIGGER alone. Re-read §1026.24\(d\)\(1\) and \(d\)\(2\) on the CFPB page, as for REGZ-TRIGGER.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
 ### `TCPA-WRITTEN-CONSENT`
 
 Telemarketing calls and texts sent with an autodialer or a prerecorded voice need the person's prior express written consent: a signed \(electronic signatures count\) written agreement that clearly authorizes the seller to call or text a specified number, with a clear and conspicuous disclosure that they are not required to agree as a condition of purchase; calls only between 8 a.m. and 9 p.m. local time; revocation by any reasonable means honoured within 10 business days. Phase 6's lead handler records the consent evidence; until then the broker of record confirms it.
@@ -438,6 +511,21 @@ The Information About Brokerage Services link label is at least 10 point when it
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
 - Broker note:
 
+### `TX-LICENSE-TITLE-UNMARKED`
+
+A prohibited title \("broker", or a title such as owner, president or CEO\) appears on a page that names a Texas sales agent, but not in the agent's marked identity parts, not as the first segment after the agent's name and not in the brokerage or team name. It may be the sales agent's title \(22 TAC §535.155; TREC advertising article\) or describe someone or something else; that depends on a scope the page does not mark, so the broker of record confirms it.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: state-tx
+- Sources:
+  - 22 TAC §535.155, Advertisements (P) <https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155>
+  - TREC, TREC's advertising rules: what you need to know \(titles\) (P) <https://www.trec.texas.gov/article/trecs-advertising-rules-what-you-need-know>
+- Verify: Scope fallback twin of TX-LICENSE-TITLE \(D-017, D-018, D-019, D-020\): compliance.license-labels reports it, reading TX-LICENSE-TITLE's params, once per person and label per page for a prohibited label in the visible text of a page naming the sales agent, outside every marked identity part and the brokerage and team names, when no TX-LICENSE-TITLE is reported for that person and label there; a label in the agent's marked licensee, license-type or title part, or forming the whole first segment after the name, stays TX-LICENSE-TITLE. Re-read 22 TAC §535.155 and the TREC article, as for TX-LICENSE-TITLE.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
 ### `TX-PROTECTED-CLASSES`
 
 Texas and its cities may protect more classes than the Fair Housing Act's seven \(for example source of income, sexual orientation, gender identity\); the research gives no Texas list, so the broker of record confirms which classes the site's copy and ads must respect \(unverified\).
@@ -454,7 +542,7 @@ Texas and its cities may protect more classes than the Fair Housing Act's seven 
 
 ## Broker sign-off
 
-I am the broker of record for this site and reviewed the 30 rules above.
+I am the broker of record for this site and reviewed the 36 rules above.
 
 - Broker of record (name):
 - License number and state:
