@@ -1,0 +1,10 @@
+# The regz-payment-no-terms page set for harbor-solo-tx without its data-re-ad marks (Phase 2 Stage 7 Step 7.4,
+# D-018): the payment example ("a payment of $1,850") states a Regulation Z trigger term with no disclosure in its
+# own block, and the full example two sections down states every disclosure. With no mark to say whether they are
+# one ad, the narrow reading (the payment's run) lacks the disclosures and the wide reading (the page) has them, so
+# the check reports REGZ-TRIGGER-UNMARKED (confirm, acknowledgeable) instead of passing or blocking; the full
+# example passes in its own run. The run exits 1 with only REGZ-TRIGGER-UNMARKED.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - REGZ-TRIGGER-UNMARKED
