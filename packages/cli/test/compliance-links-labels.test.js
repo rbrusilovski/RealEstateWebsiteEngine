@@ -328,7 +328,8 @@ test('titleWindow (R2-C8): conjunctions, "not", possessives, a closing parenthes
   assert.equal(titleWindow(' | Owner'), ' | Owner');
   assert.equal(titleWindow(', Broker/Owner'), ', Broker/Owner');
   assert.equal(titleWindow(', Broker – Owner'), ', Broker – Owner');
-  assert.equal(titleWindow(', Broker, REALTOR®'), ', Broker, ');
+  // R3-C5: a designation (or any capitalised word) after a further comma keeps a title list going.
+  assert.equal(titleWindow(', Broker, REALTOR®'), ', Broker, REALTOR®');
   assert.equal(titleWindow(', Founder and CEO'), ', Founder and CEO');
   assert.equal(titleWindow(' | President or CEO'), ' | President or CEO');
   // A comma segment of designations only does not close a `,` window: the title after it still counts.
@@ -337,6 +338,44 @@ test('titleWindow (R2-C8): conjunctions, "not", possessives, a closing parenthes
   // The closing parenthesis ends a `(` window only; an unclosed one runs on.
   assert.equal(titleWindow(' (Broker), Owner'), ' (Broker), ');
   assert.equal(titleWindow(' (Broker Owner'), ' (Broker Owner');
+});
+
+test('titleWindow (R3-C5): a title list after commas, and "and"/"or" before a prohibited label, stay in the window', () => {
+  const TX_LABELS = rule('TX', 'TX-LICENSE-TITLE').params.prohibited.filter((e) => e.license_types.includes('sales_agent')).map((e) => e.label);
+  assert.deepEqual(TX_LABELS, ['broker', 'owner', 'president', 'CEO']);
+  const kept = [
+    [', Founder, Broker', /Broker$/],
+    [', Sales Agent, Owner', /Owner$/],
+    [', Team Lead, Broker', /Broker$/],
+    [', sales agent and broker', /broker$/],
+    [', REALTOR® and broker', /broker$/],
+  ];
+  for (const [rest, label] of kept) {
+    const win = titleWindow(rest, [], TX_LABELS);
+    assert.equal(win, rest, rest);
+    assert.match(win, label, rest);
+  }
+  // A capitalised word or a designation after a further comma keeps the list going with no labels too.
+  assert.equal(titleWindow(', Founder, Broker'), ', Founder, Broker');
+  assert.equal(titleWindow(', Founder, Broker, with Tidewater.', [], TX_LABELS), ', Founder, Broker, ');
+  // Without the labels, "and" before a lower-case word still ends the window.
+  assert.equal(titleWindow(', sales agent and broker'), ', sales agent ');
+  // The round-2 (R2-C8) prose cases keep their windows with the labels passed.
+  const prose = [
+    [', sales agent, and her managing broker review every offer with you.', ', sales agent, '],
+    [', sales agent, then the managing broker signs every contract.', ', sales agent, '],
+    [', sales agent, but the managing broker signs every contract.', ', sales agent, '],
+    [', or her broker, can answer questions about your offer.', null],
+    [' (sales agent) and her broker review every offer.', ' (sales agent) '],
+    [' (sales agent), with her broker on every call.', ' (sales agent), '],
+    [', your agent, not the owner of the brokerage', null],
+    [', sales agent, and broker Nora Albright signs every contract.', ', sales agent, '],
+  ];
+  for (const [rest, want] of prose) assert.equal(titleWindow(rest, [], TX_LABELS), want, rest);
+  // Unchanged: the closing parenthesis, the 8-word cap.
+  assert.equal(titleWindow(' (Broker), Owner', [], TX_LABELS), ' (Broker), ');
+  const long = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'Owner'].join(' ');
+  assert.equal(titleWindow(`, ${long}`, [], TX_LABELS).trim(), ', one two three four five six seven eight');
 });
 
 test('TX titles (C7): prose after a sales agent\'s name is no title; a title after a separator still is', async () => {
@@ -363,6 +402,15 @@ test('TX titles (C7): prose after a sales agent\'s name is no title; a title aft
     assert.deepEqual([conj.exit, conj.titles], [0, []]);
     const slash = await run('Maren Okafor, Broker/Owner');
     assert.deepEqual([slash.exit, slash.titles], [1, [['/', 'owner', 'text'], ['/', 'broker', 'text']]]);
+    // R3-C5: a title list after commas, and "and" before a prohibited label, are still titles.
+    const list = await run('Maren Okafor, Founder, Broker');
+    assert.deepEqual([list.exit, list.titles], [1, [['/', 'broker', 'text']]]);
+    const owner = await run('Maren Okafor, Sales Agent, Owner');
+    assert.deepEqual([owner.exit, owner.titles], [1, [['/', 'owner', 'text']]]);
+    const and = await run('Maren Okafor, sales agent and broker');
+    assert.deepEqual([and.exit, and.titles], [1, [['/', 'broker', 'text']]]);
+    const or = await run('Maren Okafor, or her broker, can answer questions about your offer.');
+    assert.deepEqual([or.exit, or.titles], [0, []]);
   } finally { removeCopy(site); }
 });
 
