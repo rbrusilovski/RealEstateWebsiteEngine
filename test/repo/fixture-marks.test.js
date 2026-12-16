@@ -10,8 +10,7 @@
 //   - every phone form whose visible text says consent is not a condition of purchase holds a
 //     `data-re-consent-disclosure`;
 //   - every altered image sits inside a container carrying `data-re-altered`.
-// The mark attributes are read directly (the names `markScope` reads). `textRuns` comes from reg-z.js at this
-// base; Step 7.4 moves the import to markup.js.
+// The mark attributes are read directly (the names `markScope` reads). `textRuns` comes from markup.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
