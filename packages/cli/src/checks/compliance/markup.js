@@ -431,14 +431,31 @@ export function nearestGroupingBlock(node) {
   return blocksBelowPage(node).find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? null;
 }
 
+/** List items and the lists that hold them: for a scope, the items of one list share the list. */
+const LIST_ITEMS = new Set(['li', 'dd', 'dt']);
+const LISTS = new Set(['ul', 'ol', 'dl']);
+
 /**
- * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page; with none,
- * the nearest block narrower than the page that is not a line, list or table part (a `div`, a landmark ...);
- * with none, the nearest block narrower than the page; null when the node sits directly in a page-wide block.
+ * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page, where a
+ * list item (`li`, `dd`, `dt`) stands for its list (`ul`, `ol`, `dl`, through any `div` between) when
+ * the list is narrower than the page; with none, the nearest block narrower than the page that is not a line,
+ * list or table part (a `div`, a landmark ...); with none, the nearest block narrower than the page; null when
+ * the node sits directly in a page-wide block.
  */
 export function scopeBlock(node) {
   const chain = blocksBelowPage(node);
-  return chain.find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? chain.find((b) => !LINE_BLOCKS.has(b.tagName)) ?? chain[0] ?? null;
+  const i = chain.findIndex((b) => GROUPING_BLOCKS.has(b.tagName) || LIST_ITEMS.has(b.tagName));
+  if (i >= 0 && LIST_ITEMS.has(chain[i].tagName)) {
+    // The item's own list, if it is narrower than the page (blocksBelowPage stops below a page-wide one).
+    for (let j = i + 1; j < chain.length; j += 1) {
+      if (LISTS.has(chain[j].tagName)) return chain[j];
+      if (chain[j].tagName !== 'div') break;
+    }
+    if (GROUPING_BLOCKS.has(chain[i].tagName)) return chain[i];
+    return chain.slice(i + 1).find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? chain.find((b) => !LINE_BLOCKS.has(b.tagName)) ?? chain[0];
+  }
+  if (i >= 0) return chain[i];
+  return chain.find((b) => !LINE_BLOCKS.has(b.tagName)) ?? chain[0] ?? null;
 }
 
 /** Two nodes are adjacent when their nearest common block is narrower than the page (not page-wide, `isPageWide`). */

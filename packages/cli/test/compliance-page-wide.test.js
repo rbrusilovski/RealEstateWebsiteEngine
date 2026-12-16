@@ -108,7 +108,7 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   const el = (id) => byId(p, id);
   assert.equal(adScope(el('pay')), el('sec'), 'the section, not the row div inside it');
   assert.equal(adScope(el('box-p')), el('inner'), 'no grouping block: the nearest container');
-  assert.equal(adScope(el('li-p')), el('li'));
+  assert.equal(adScope(el('li-p')), el('list'), 'a list item stands for its list (review round 1, boss addition)');
   assert.equal(adScope(el('lone')), el('content'), 'no grouping block or nearer container: the content div');
   assert.equal(nearestGroupingBlock(el('pay')), el('sec'));
   assert.equal(nearestGroupingBlock(el('lone')), null);
@@ -116,6 +116,11 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   const wrapped = pageFromHtml('<body><div class="page"><p id="a">A payment of $1,850.</p><p>APR</p></div></body>');
   assert.equal(scopeBlock(byId(wrapped, 'a')), byId(wrapped, 'a'), 'the whole-body wrapper is never the scope');
   assert.equal(blocksBelowPage(byId(wrapped, 'a')).length, 1);
+  const wideList = pageFromHtml('<body><ul><li id="wl">A payment of $1,850.</li><li>APR</li></ul></body>');
+  assert.equal(scopeBlock(byId(wideList, 'wl')), byId(wideList, 'wl'), 'a list that holds the whole body is page-wide: the item stays its own scope');
+  const dl = pageFromHtml('<body><main><p>Terms</p><dl id="dl"><div><dt id="dt">Payment</dt><dd id="dd">$1,850</dd></div></dl></main></body>');
+  assert.equal(scopeBlock(byId(dl, 'dd')), byId(dl, 'dl'), 'through a div inside a dl');
+  assert.equal(scopeBlock(byId(dl, 'dt')), byId(dl, 'dl'));
   const direct = pageFromHtml('<body><div class="page">A payment of $1,850.<p>APR</p></div></body>');
   assert.equal(adScope(textRuns(direct)[0].block), null, 'text directly in a page-wide wrapper is its own scope');
 });

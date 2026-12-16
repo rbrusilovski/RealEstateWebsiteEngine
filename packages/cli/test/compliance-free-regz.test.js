@@ -12,21 +12,23 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import { freeClaims, lintFreeClaims, FREE_CLAIMS_PLUGIN_ID, FREE_CLAIMS_RULE } from '../src/checks/compliance/free-claims.js';
 import {
-  regZ, lintRegZ, templatePattern, textRuns, adScope, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_DISCLOSURES,
+  regZ, lintRegZ, templatePattern, textRuns, adScope, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_DISCLOSURES,
 } from '../src/checks/compliance/reg-z.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const TX = fixture('clients/harbor-solo-tx'); // a REALTOR® member
 const FL = fixture('clients/palmetto-team-fl'); // not a member
-const OURS = new Set([FREE_CLAIMS_RULE, REGZ_RULE]);
+const OURS = new Set([FREE_CLAIMS_RULE, REGZ_RULE, REGZ_TERM_RULE]);
 const ids = (findings) => [...new Set(findings.map((f) => f.rule))].sort();
 const load = (f) => parseYaml(fs.readFileSync(path.join(REPO_ROOT, 'data/compliance', f), 'utf8'));
 const NAR = load('nar-code.yaml');
 const REGZ = load('reg-z-triggers.yaml');
 const FREE = NAR.rules.find((r) => r.id === FREE_CLAIMS_RULE);
 const TRIGGER = REGZ.rules.find((r) => r.id === REGZ_RULE);
+const TERM = REGZ.rules.find((r) => r.id === REGZ_TERM_RULE);
 const free = (text) => lintFreeClaims(text, FREE.params).map((m) => m.phrase);
 
 const FULL_TERMS = 'Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments of $2,388. 6.875% APR. The rate is fixed and will not increase.';
@@ -60,8 +62,12 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
   assert.equal(FREE.sources[0].evidence_label, 'P');
   for (const p of ['free', 'no cost to you', 'seller pays']) assert.ok(FREE.params.phrases.includes(p), p);
   for (const g of ['toll-free', 'feel free', 'carefree', 'free of', 'freeway']) assert.ok(FREE.params.guards.includes(g), g);
-  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 2]); // version 2 since Step 6.4 (knowledge paths)
+  // version 2 since Step 6.4 (knowledge paths); 3 since review round 1 C1 (REGZ-TERM-MENTION)
+  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 3]);
   assert.deepEqual([TRIGGER.check, TRIGGER.severity, TRIGGER.confidence, TRIGGER.non_suppressible], [REGZ_PLUGIN_ID, 'blocker', 'primary', true]);
+  assert.deepEqual([TERM.check, TERM.severity, TERM.confidence, TERM.non_suppressible, TERM.params], [REGZ_PLUGIN_ID, 'confirm', 'primary', true, undefined],
+    'a term stated alone is acknowledgeable; it reads the templates of REGZ-TRIGGER');
+  assert.deepEqual([TERM.sources[0].url, TERM.sources[0].evidence_label, TERM.knowledge], [TRIGGER.sources[0].url, 'P', ['knowledge/compliance/overview.md']]);
   assert.equal(TRIGGER.sources[0].url, 'https://www.consumerfinance.gov/rules-policy/regulations/1026/24/');
   assert.equal(TRIGGER.sources[0].evidence_label, 'P');
   assert.deepEqual(Object.keys(TRIGGER.params.triggers), ['down_payment', 'term', 'payment', 'finance_charge']);
@@ -69,12 +75,13 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
   assert.deepEqual(REGZ_DISCLOSURES.map((d) => d.id), ['down_payment', 'repayment_terms', 'apr', 'rate_change']);
 });
 
-test('both plugins are registered for check only, need no input, and own their one rule', () => {
+test('both plugins are registered for check only, need no input, and own their rules', () => {
   const ids = defaultPlugins.map((p) => p.id);
   assert.ok(ids.includes(FREE_CLAIMS_PLUGIN_ID) && ids.includes(REGZ_PLUGIN_ID));
-  for (const [p, rule] of [[freeClaims, FREE_CLAIMS_RULE], [regZ, REGZ_RULE]]) {
-    assert.deepEqual([p.inputs, p.commands, p.rules], [[], ['check'], [rule]]);
-    assert.equal(typeof p.paramsSchemas[rule], 'function');
+  for (const [p, rules] of [[freeClaims, [FREE_CLAIMS_RULE]], [regZ, [REGZ_RULE, REGZ_TERM_RULE]]]) {
+    assert.deepEqual([p.inputs, p.commands, p.rules], [[], ['check'], rules]);
+    assert.deepEqual(Object.keys(p.paramsSchemas), [rules[0]], 'only the first rule has params');
+    assert.equal(typeof p.paramsSchemas[rules[0]], 'function');
   }
 });
 
@@ -202,4 +209,107 @@ test('html/minimal and the base good fixtures give no NAR-12-1 or REGZ-TRIGGER f
     const g = await main(['check', fixture(`html/compliance/${name}/dist`), '--site', fixture(`clients/${site}`), '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
     assert.deepEqual(JSON.parse(g.stdout).findings.filter((f) => OURS.has(f.rule)), [], name);
   }
+});
+
+// ---- review round 1 C1: a term of repayment stated alone (market commentary) is acknowledgeable ---------
+
+const MARKET = 'The 30-year fixed averaged 6.5% this month, down from 6.8% in October.';
+const ACK = { rule: REGZ_TERM_RULE, by: 'Fixture Broker', role: 'broker', date: '2026-12-15', note: 'Market commentary, not an ad for credit.' };
+
+/**
+ * Add a `post` page (/posts/market-update/) to a copy of tx-good whose main holds `paragraph` in place of the
+ * intro line, optionally acknowledge in a copy of harbor-solo-tx's site.yaml, and run `check --only
+ * compliance.reg-z` and the full `check` in process.
+ */
+async function checkPost(paragraph, acks = null) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 're-regz-post-'));
+  const site = copyFixture(TX);
+  try {
+    fs.cpSync(fixture('html/compliance/tx-good/dist'), dir, { recursive: true });
+    const home = fs.readFileSync(path.join(dir, 'index.html'), 'utf8');
+    const post = home.replace('content="home"', 'content="post"')
+      .replace('<p>Maren Okafor helps Port Alder families buy and sell homes near the marsh.</p>', `<p>${paragraph}</p>`);
+    fs.mkdirSync(path.join(dir, 'posts/market-update'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'posts/market-update/index.html'), post);
+    if (acks) editYaml(path.join(site, 'content/site/site.yaml'), (d) => d.setIn(['compliance'], { acknowledged: acks }));
+    const run = async (extra) => {
+      const r = await main(['check', dir, '--site', site, ...extra, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+      const report = JSON.parse(r.stdout);
+      return { exit: r.exitCode, report, findings: report.findings.filter((f) => OURS.has(f.rule)) };
+    };
+    return { only: await run(['--only', REGZ_PLUGIN_ID]), full: await run([]) };
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+    removeCopy(site);
+  }
+}
+
+test('termOnly: a scope whose only triggers are terms of repayment; any payment, down payment or finance charge is not', () => {
+  const kinds = (t) => lintRegZ(t, TRIGGER.params).triggers;
+  assert.equal(termOnly(kinds(MARKET)), true);
+  assert.equal(termOnly(kinds('A 30-year mortgage is common in Port Alder.')), true);
+  assert.equal(termOnly(kinds('A 30-year loan with 5% down.')), false);
+  assert.equal(termOnly(kinds('A 30-year loan: payments of $1,850.')), false);
+  assert.equal(termOnly(kinds('A 30-year loan, finance charge of $96,000.')), false);
+  assert.equal(termOnly([]), false);
+});
+
+test('C1: market commentary on a post page gives REGZ-TERM-MENTION (confirm, exit 1); an acknowledgment clears it (exit 0)', async () => {
+  const before = await checkPost(MARKET);
+  for (const r of [before.only, before.full]) {
+    assert.equal(r.exit, 1);
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.severity, f.status, f.location.page]), [[REGZ_TERM_RULE, 'confirm', 'open', '/posts/market-update/']]);
+  }
+  const [f] = before.only.findings;
+  assert.deepEqual(f.evidence.triggers, [{ kind: 'term', phrase: '30-year fixed' }]);
+  assert.deepEqual([f.evidence.missing, f.evidence.page_kind], [['down_payment', 'repayment_terms', 'apr', 'rate_change'], 'post']);
+  assert.match(f.message, /^The page \/posts\/market-update\/ states "30-year fixed", a term of repayment, .*the broker of record can acknowledge it\.$/);
+  const after = await checkPost(MARKET, [ACK]);
+  for (const r of [after.only, after.full]) {
+    assert.equal(r.exit, 0);
+    assert.deepEqual(r.findings.map((x) => [x.rule, x.status]), [[REGZ_TERM_RULE, 'acknowledged']]);
+    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'ACK-UNUSED'), []);
+  }
+  const mortgage = await checkPost('A 30-year mortgage is common in Port Alder.');
+  assert.deepEqual([mortgage.only.exit, mortgage.only.findings.map((x) => [x.rule, x.severity])], [1, [[REGZ_TERM_RULE, 'confirm']]]);
+});
+
+test('C1: a payment or down-payment example stays a REGZ-TRIGGER blocker, also next to a term; an acknowledgment does not clear it', async () => {
+  const pay = await checkPost('A 30-year fixed for a payment of $1,850 a month.', [ACK, { ...ACK, rule: REGZ_RULE }]);
+  assert.equal(pay.only.exit, 1);
+  assert.deepEqual(pay.only.findings.map((f) => [f.rule, f.severity, f.status]), [[REGZ_RULE, 'blocker', 'open']]);
+  assert.deepEqual(pay.only.findings[0].evidence.triggers.map((t) => t.kind), ['term', 'payment']);
+  const down = await checkPost('Buy with 3.5% down on a 30-year loan.');
+  assert.deepEqual(down.only.findings.map((f) => [f.rule, f.severity]), [[REGZ_RULE, 'blocker']]);
+  const fixtureRun = await main(['check', fixture('html/compliance/regz-payment-no-terms/dist'), '--site', TX, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+  const findings = JSON.parse(fixtureRun.stdout).findings.filter((x) => OURS.has(x.rule));
+  assert.equal(fixtureRun.exitCode, 1);
+  assert.deepEqual(findings.map((x) => [x.rule, x.severity, x.evidence.triggers.map((t) => t.phrase)]), [[REGZ_RULE, 'blocker', ['payment of $1,850']]]);
+});
+
+// ---- list items share their list as one ad scope -------------------------------------------------------
+
+// Each line alone lacks the others; the list as a whole states every disclosure.
+const BULLETS = ['Payment of $1,850 a month', 'With 20% down', '30-year term', '6.9% APR, may increase'];
+const bulleted = (items) => `<section><h2>Own 14 Heron Way</h2><ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></section>`;
+const bulletedBare = (items) => `<ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+
+test('a compliant ad listed as bullet points passes; the same list without its APR line is a REGZ-TRIGGER blocker', async () => {
+  for (const html of [bulleted(BULLETS), bulletedBare(BULLETS), `<ol>${BULLETS.map((b) => `<li><p>${b}</p></li>`).join('')}</ol>`]) {
+    const ok = await checkHome(html);
+    assert.deepEqual([ok.exit, ok.findings], [0, []], html);
+  }
+  for (const html of [bulleted(BULLETS.slice(0, 3)), bulletedBare(BULLETS.slice(0, 3))]) {
+    const bad = await checkHome(html);
+    assert.equal(bad.exit, 1, html);
+    assert.deepEqual(bad.findings.map((f) => [f.rule, f.severity, f.evidence.scope, f.evidence.missing]), [[REGZ_RULE, 'blocker', 'ul', ['apr', 'rate_change']]], html);
+  }
+  const dl = await checkHome('<dl><dt>Payment</dt><dd>Payment of $1,850 a month</dd><dt>Down</dt><dd>With 20% down</dd><dt>Term</dt><dd>30-year term</dd><dd>6.9% APR, may increase</dd></dl>');
+  assert.deepEqual([dl.exit, dl.findings], [0, []], 'a definition list is one scope too');
+  const twoLists = await checkHome(`${bulletedBare(BULLETS.slice(0, 3))}<ul><li>6.9% APR, may increase</li></ul>`);
+  assert.deepEqual(twoLists.findings.map((f) => [f.rule, f.evidence.missing]), [[REGZ_RULE, ['apr', 'rate_change']]], 'another list is another scope');
+  // "$1,850 a month" and "20% down" match no template (prices, rents and market moves must not trigger), so
+  // this wording shows only its term: an acknowledgeable REGZ-TERM-MENTION, not a blocker.
+  const plain = await checkHome(bulletedBare(['$1,850 a month', '20% down', '30-year term', '6.9% APR, may increase']));
+  assert.deepEqual([plain.exit, plain.findings.map((f) => [f.rule, f.evidence.missing])], [1, [[REGZ_TERM_RULE, ['down_payment', 'repayment_terms']]]]);
 });

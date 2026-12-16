@@ -213,7 +213,7 @@ test('default paths cross-check producers and plugin-declared rules', () => {
       { id: 'compliance.realtor', rules: ['NAR-12-5', 'NAR-12-9', 'REALTOR-ADJACENT', 'REALTOR-BLOCK-R', 'REALTOR-CASE', 'REALTOR-DESCRIPTOR', 'REALTOR-FOOTNOTE', 'REALTOR-NON-MEMBER'] },
       // Step 4.3: the "free" claims and Regulation Z rules.
       { id: 'compliance.free-claims', rules: ['NAR-12-1'] },
-      { id: 'compliance.reg-z', rules: ['REGZ-TRIGGER'] },
+      { id: 'compliance.reg-z', rules: ['REGZ-TERM-MENTION', 'REGZ-TRIGGER'] }, // REGZ-TERM-MENTION: review round 1 C1
       // Step 4.4: the EHO statement and the SMS consent markup rules.
       { id: 'compliance.eho', rules: ['EHO-STATEMENT'] },
       { id: 'compliance.consent', rules: ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED'] },

@@ -5,12 +5,16 @@
 // block that states a trigger term must have, in the same block (docs/contracts/compliance-markup.md
 // § Adjacency and block scope: the nearest grouping block around it that is narrower than the page), the down payment,
 // the terms of repayment (a term and a payment amount), the APR and whether it may increase. A trigger with a
-// missing disclosure is a blocker. `lintRegZ(text, params)` is the pure matcher.
+// missing disclosure is a blocker (`REGZ-TRIGGER`), unless the scope's only trigger is a term of repayment
+// ("30-year fixed" in market commentary): that is `REGZ-TERM-MENTION`, a confirm finding the broker of record can
+// acknowledge (review round 1, C1). `lintRegZ(text, params)` is the pure matcher.
 import { BLOCK_ELEMENTS, isHidden, locationOf, pageKind, rulePagesInclude, scopeBlock, visibleText, elements } from './markup.js';
 import { excerptAround, fold, spans } from './fair-housing.js';
 
 export const REGZ_PLUGIN_ID = 'compliance.reg-z';
 export const REGZ_RULE = 'REGZ-TRIGGER';
+/** A term of repayment stated with no down payment, payment amount or finance charge in its scope (confirm). */
+export const REGZ_TERM_RULE = 'REGZ-TERM-MENTION';
 /** Trigger kinds of §1026.24(d)(1), in report order. */
 export const REGZ_TRIGGER_KINDS = Object.freeze(['down_payment', 'term', 'payment', 'finance_charge']);
 /** Required disclosures of §1026.24(d)(2), in report order. */
@@ -122,7 +126,8 @@ export function textRuns(page) {
 
 /**
  * The ad scope of a run's block (contract § Adjacency and block scope): the nearest grouping block (`section`,
- * `article`, `aside`, `figure`, `li`, `table` ...) narrower than the page; with none, the nearest container block
+ * `article`, `aside`, `figure`, `table` ...; a list item stands for its `ul`, `ol` or `dl`) narrower than the
+ * page; with none, the nearest container block
  * (`div` ...) narrower than the page; with none, the run's own block; null when the run sits directly in a
  * page-wide block. Page-wideness is structural (`isPageWide`), so a root wrapper never becomes the scope.
  */
@@ -132,15 +137,21 @@ export function adScope(block) {
 
 const listOf = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
 
+/** Whether a scope's triggers are only terms of repayment (no down payment, payment amount or finance charge). */
+export const termOnly = (triggers) => triggers.length > 0 && triggers.every((t) => t.kind === 'term');
+
 function lintPages(ctx) {
-  const rule = ctx.rules.get(REGZ_RULE);
+  // Both rules read the phrase templates of REGZ-TRIGGER.
+  const { params } = ctx.rules.get(REGZ_RULE);
+  const ruleOn = Object.fromEntries([REGZ_RULE, REGZ_TERM_RULE].map((id) => [id, ctx.applies(id) ? ctx.rules.get(id) : null]));
   for (const page of ctx.dist.pages) {
     const kind = pageKind(page);
-    if (!rulePagesInclude(rule, kind)) continue;
+    const on = (id) => !!ruleOn[id] && rulePagesInclude(ruleOn[id], kind);
+    if (!on(REGZ_RULE) && !on(REGZ_TERM_RULE)) continue;
     // Trigger runs grouped by their ad scope (a run directly in a page-wide block is its own scope).
     const scopes = new Map();
     for (const run of textRuns(page)) {
-      const found = lintRegZ(run.text, rule.params).triggers;
+      const found = lintRegZ(run.text, params).triggers;
       if (found.length === 0) continue;
       const scope = adScope(run.block);
       const k = scope ?? run;
@@ -150,16 +161,24 @@ function lintPages(ctx) {
     const seen = new Map();
     for (const { scope, run, triggers } of scopes.values()) {
       const text = scope ? visibleText(scope).replace(/\n/g, ' ') : run.text;
-      const { missing } = lintRegZ(text, rule.params);
+      const scoped = lintRegZ(text, params);
+      const { missing } = scoped;
       if (missing.length === 0) continue;
+      // A term of repayment with no payment, down-payment or finance-charge trigger anywhere in the scope may be
+      // market commentary: REGZ-TERM-MENTION (confirm). Any other trigger keeps the REGZ-TRIGGER blocker.
+      const ruleId = termOnly(scoped.triggers) ? REGZ_TERM_RULE : REGZ_RULE;
+      if (!on(ruleId)) continue;
       const first = triggers[0];
       const labels = missing.map((id) => REGZ_DISCLOSURES.find((d) => d.id === id).label);
       const phrases = [...new Set(triggers.map((t) => t.phrase))];
       const base = fold(first.phrase);
-      const n = (seen.get(base) ?? 0) + 1;
-      seen.set(base, n);
-      ctx.report(REGZ_RULE, {
-        message: `The page ${page.urlPath} states ${phrases.map((p) => `"${p}"`).join(', ')}, a Regulation Z trigger term, without ${listOf(labels)} in the same block (12 CFR §1026.24(d)).`,
+      const n = (seen.get(`${ruleId}|${base}`) ?? 0) + 1;
+      seen.set(`${ruleId}|${base}`, n);
+      const quoted = phrases.map((p) => `"${p}"`).join(', ');
+      ctx.report(ruleId, {
+        message: ruleId === REGZ_RULE
+          ? `The page ${page.urlPath} states ${quoted}, a Regulation Z trigger term, without ${listOf(labels)} in the same block (12 CFR §1026.24(d)).`
+          : `The page ${page.urlPath} states ${quoted}, a term of repayment, with no payment, down payment or finance charge in the same block and without ${listOf(labels)}: in an ad for credit it is a Regulation Z trigger term (12 CFR §1026.24(d)); if it is market commentary, the broker of record can acknowledge it.`,
         location: { root: 'dist', file: page.file, page: page.urlPath, ...locationOf(scope ?? run.block), excerpt: excerptAround(first.line, first.phrase) },
         key: `${base}|${n}`,
         evidence: {
@@ -180,9 +199,9 @@ export const regZ = {
   // No required input: `check` reads the built pages with or without --site.
   inputs: [],
   commands: ['check'],
-  rules: [REGZ_RULE],
+  rules: [REGZ_RULE, REGZ_TERM_RULE],
   paramsSchemas: { [REGZ_RULE]: paramsSchema },
   run(ctx) {
-    if (ctx.dist && ctx.applies(REGZ_RULE)) lintPages(ctx);
+    if (ctx.dist && (ctx.applies(REGZ_RULE) || ctx.applies(REGZ_TERM_RULE))) lintPages(ctx);
   },
 };

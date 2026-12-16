@@ -258,7 +258,9 @@ rule (D-012).
 
 `data/compliance/reg-z-triggers.yaml` (kind `rules`, `meta.id: reg-z-triggers`, Phase 2 Step 4.3; source:
 CFPB, 12 CFR §1026.24 [P]) holds `REGZ-TRIGGER` (blocker, `applies_to.pages: [all]`, check
-`compliance.reg-z`). Its params are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
+`compliance.reg-z`) and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
+whose only trigger is a term of repayment, which may be market commentary; the broker of record can acknowledge
+it). The params of `REGZ-TRIGGER`, which both rules use, are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
 percentage, `$#` a dollar amount):
 
 | Param | Meaning |

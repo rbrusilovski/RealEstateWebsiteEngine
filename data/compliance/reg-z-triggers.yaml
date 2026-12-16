@@ -1,7 +1,9 @@
 # Truth in Lending (Regulation Z) closed-end credit advertising, 12 CFR §1026.24(d) (Phase 2 Step 4.3). Values
 # come only from docs/research/niche.md §4.9 (segment extras: mortgage ads). The plugin compliance.reg-z reads
 # the visible text of built pages: a stated trigger term needs every required disclosure in the same block
-# (docs/contracts/compliance-markup.md § Adjacency and block scope).
+# (docs/contracts/compliance-markup.md § Adjacency and block scope). A payment, down-payment or finance-charge
+# example without them is REGZ-TRIGGER (blocker); a term of repayment stated alone ("30-year fixed" in market
+# commentary) is REGZ-TERM-MENTION (confirm), which the broker of record can acknowledge (review round 1, C1).
 #
 # Phrase templates: whole words, case-insensitive; a space or hyphen matches any run of them. `#` stands for a
 # number ("30", "1,850", "6.5"), `#%` for a percentage ("5%", "6.875 %") and `$#` for a dollar amount
@@ -11,7 +13,7 @@ meta:
   title: Regulation Z mortgage advertising trigger terms
   kind: rules
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -117,8 +119,30 @@ rules:
         retrieved: 2026-12-15
         locator: "§1026.24(d)"
     last_verified: 2026-12-15
-    verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
+    verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). This rule reports an ad scope that states a down payment, a payment amount or a finance charge; a scope whose only trigger is a term of repayment is REGZ-TERM-MENTION. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
     non_suppressible: true
     fix: "Next to the payment or rate example, in the same block, state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
+    knowledge:
+      - knowledge/compliance/overview.md
+  - id: REGZ-TERM-MENTION
+    title: A mortgage term stated alone is an ad's trigger term or market commentary
+    description: "Text that states a period of repayment or number of payments (\"30-year fixed\", \"360 monthly payments\") with no down payment, payment amount or finance charge in the same block: in an ad for closed-end credit it is a trigger term that needs the down payment, the terms of repayment and the \"annual percentage rate\" and whether it may increase (12 CFR §1026.24(d)); in market commentary (\"the 30-year fixed averaged 6.5% this month\") it is not an ad for credit. The broker of record decides which and acknowledges commentary."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the phrase templates of REGZ-TRIGGER.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(d) Advertisement of terms that require additional disclosures"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(d)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.9: \"stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure\" and \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The block stays on REGZ-TRIGGER for payment, down-payment and finance-charge examples; a term stated alone is held for the broker because market commentary is not an ad for credit (engine reading, review round 1 C1). Re-read §1026.24(d)(1) on the CFPB page."
+    non_suppressible: true
+    fix: "If the text advertises a loan, add in the same block the down payment, the terms of repayment (number of payments and payment amount) and the annual percentage rate, saying whether it may increase. If it is market commentary and not an ad for credit, have the broker of record acknowledge it in site.yaml compliance.acknowledged."
     knowledge:
       - knowledge/compliance/overview.md

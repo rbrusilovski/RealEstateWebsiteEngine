@@ -19,6 +19,7 @@ confidence: primary
 verify_note: "Re-read niche report §4.10 (how a site generator should handle state variation), §4.9 (Regulation Z §1026.24(d)) and §8 (consolidated checklist), and the CFPB page above; confirm the Reg Z trigger terms and required disclosures still match."
 rule_ids:
   - REGZ-TRIGGER
+  - REGZ-TERM-MENTION
 ---
 # How the engine handles compliance
 
@@ -82,5 +83,12 @@ advertising rules (license disclosures, team names, required notices) before lau
 down payment, the number of payments or period of repayment, the amount of a payment, or the amount of a
 finance charge) must also state the down payment, the terms of repayment and the "annual percentage
 rate", using that term and noting whether it may increase (12 CFR §1026.24(d), [P]). The engine blocks a
-mortgage payment or rate example unless all the required terms are supplied. State NMLS-ID advertising
-rules vary and are not encoded.
+mortgage payment or rate example unless all the required terms are supplied.
+
+`REGZ-TERM-MENTION`: a term of repayment stated alone ("30-year fixed", "360 monthly payments"), with no
+down payment, payment amount or finance charge in the same block, may be market commentary ("the 30-year
+fixed averaged 6.5% this month") rather than an ad for credit. The engine holds it for the broker of
+record (severity confirm): add the disclosures if the text advertises a loan, or acknowledge it in
+`site.yaml` if it is commentary.
+
+State NMLS-ID advertising rules vary and are not encoded.
