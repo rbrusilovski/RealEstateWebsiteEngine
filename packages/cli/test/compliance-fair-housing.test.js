@@ -168,6 +168,17 @@ test('matching is whole-word, case- and accent-insensitive; spaces and hyphens a
   assert.equal(phrasePattern('crime-free').source.includes('[\\s\\-'), true);
 });
 
+test('phrasePattern: a phrase with no word parts (only separators or white space) matches nothing, not the empty string (R5-C13)', () => {
+  for (const phrase of ['-', '–', '- -', ' — ', '', '   ']) {
+    const re = phrasePattern(phrase);
+    assert.equal(re.flags, 'gu', JSON.stringify(phrase));
+    assert.deepEqual([...'Maren Okafor - Broker'.matchAll(re)], [], JSON.stringify(phrase));
+    assert.equal(''.search(re), -1, JSON.stringify(phrase));
+    assert.equal('a - b'.replace(re, '|'), 'a - b', JSON.stringify(phrase));
+  }
+  assert.deepEqual([...'no - section 8'.matchAll(phrasePattern('Section-8'))].map((m) => m[0]), ['section 8']);
+});
+
 test('lintFairHousing takes a term-list body, a categories array or a DataSet, and can limit categories', () => {
   const s = 'Great schools; no kids.';
   const viaBody = lintFairHousing(s, DOC);
