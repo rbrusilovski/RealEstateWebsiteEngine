@@ -553,4 +553,4 @@ wide reading: the page's visible text, memoised) and `scopeVerdict({ strict, len
 
 Until then, Phase 2's compliance fixtures under `test/fixtures/html/compliance/` carry the marks the template will
 emit by hand, scope marks included (folders whose name contains `unmarked` leave them out); the template must emit
-the same marks (plan FOLLOW-UPS, Phase 4).
+the same marks (plan FOLLOW-UPS, Phases 4 to 6).

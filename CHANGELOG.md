@@ -288,6 +288,24 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
 - Docs and acceptance in sync (Stage 7, Step 7.10): the markup, check-plugin and data-file contracts and the
   knowledge notes describe the marks-based scope as built; `phase-2.sh` gains `B16:scope-regression` (review rounds
   2–4 regression, not a roadmap criterion), which runs the scope regression table.
+- Review round 5 fixes, R5-C7, C11: Reg Z judges every `data-re-ad` mark from its own text, with its blocks joined
+  and nested marks left to them, so a payment or rate split over a dt/dd, a table cell or stat tiles inside a mark
+  is `REGZ-TRIGGER` / `REGZ-RATE-NO-APR`; outside the marks, a trigger or rate that no single block holds is a
+  finding, never a silent pass; 13 round-5 rows join the scope probe table.
+- Review round 5 fixes, R5-C8, C12: a rate-exclusion word ("No lender fees", "Reduced price") no longer hides a rate
+  across a spaced hyphen or hyphen run, a `<br>`, or an inline element boundary; `textRuns` gives `<br>` as a line
+  break and records inline element edges (`bounds`).
+- Review round 5 fixes, R5-C9: FL-IDENTITY judges a contact point against every enclosing contact scope, from its
+  innermost identity line up to and including the innermost `data-re-contact-area`.
+- Review round 5 fixes, R5-C13: a person whose full name has no word parts (such as "-") matches nothing, and
+  `check` (CLI and MCP) no longer hangs on it.
+- Review round 5 fixes, R5-C14: a marked `title` or `license-type` part whose `licensee` part names none of the
+  site's people stays in the text the `-UNMARKED` twin reads (fail closed).
+- Review round 5 fixes, R5-C1, C10, C2, C3: rule text of `CA-ALTERED-IMAGE`, `ALTERED-IMAGE`, `FL-IDENTITY` and the
+  Reg Z rules describes the Stage 7 scopes (state-ca 7, federal 6, state-fl 6, reg-z-triggers 8), with a repo test
+  keeping "same block" wording out; `docs/architecture.md` states the scope-mark fallback (D-017, D-018); the
+  template-marks follow-up is split across Phases 4, 5 and 6 and requires listing groups to hold only cards and
+  their heading or ribbon.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
