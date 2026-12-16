@@ -369,34 +369,117 @@ function isPageLandmark(el) {
 }
 
 /** Whether a node shows anything: visible non-blank text or `alt` text, outside hidden and never-text elements. */
+const shows = new WeakMap();
 function hasVisibleContent(node) {
   if (node.nodeName === '#text') return /\S/.test(node.value);
   if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return false;
-  if (altOf(node).trim()) return true;
-  return (node.childNodes ?? []).some(hasVisibleContent);
+  let v = shows.get(node);
+  if (v === undefined) {
+    v = !!altOf(node).trim() || (node.childNodes ?? []).some(hasVisibleContent);
+    shows.set(node, v);
+  }
+  return v;
 }
 
-/** Page-wide elements of one parsed document, computed once per tree. */
+/** A `header`, `footer` or `nav` element, or an element with the ARIA role `banner`, `contentinfo` or `navigation`. */
+const isLandmarkTag = (el) => LANDMARK_TAGS.has(el.tagName) || LANDMARK_ROLES.has(roleOf(el));
+
+/** Share of `<body>`'s visible text at or under which a sibling of the root wrapper is small (page with no main). */
+const SMALL_SHARE = 0.1;
+/** Roles of a dialog laid over the page; `id`, `class` or `aria-label` words of a cookie or announcement bar. */
+const DIALOG_ROLES = new Set(['dialog', 'alertdialog']);
+const BAR_WORDS = /cookie|announcement/;
+
+/** Visible characters (white space aside, `alt` text included) of a node, memoised per node. */
+const sizes = new WeakMap();
+function textSize(node) {
+  if (node.nodeName === '#text') return node.value.replace(/\s+/g, '').length;
+  if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return 0;
+  let n = sizes.get(node);
+  if (n === undefined) {
+    n = altOf(node).replace(/\s+/g, '').length;
+    for (const c of node.childNodes ?? []) n += textSize(c);
+    sizes.set(node, n);
+  }
+  return n;
+}
+
+/** A skip link: an `<a>` to an in-page anchor (`href="#..."`), or an element showing nothing but skip links. */
+function isSkipLink(node) {
+  if (!node.tagName) return false;
+  if (node.tagName === 'a') return /^#./.test((attr(node, 'href') ?? '').trim());
+  if (isLandmarkTag(node)) return false;
+  const shown = (node.childNodes ?? []).filter(hasVisibleContent);
+  return shown.length > 0 && shown.every(isSkipLink);
+}
+
+/**
+ * A small sibling of the root wrapper on a page with no main: a skip link, a `dialog` or `role="dialog"` /
+ * `alertdialog` element, a cookie or announcement bar (by its `id`, `class` or `aria-label`), or any node
+ * whose visible text is at most `SMALL_SHARE` of the body's. A page landmark is never small.
+ */
+function isSmallSibling(node, total) {
+  if (node.tagName) {
+    if (isLandmarkTag(node) || isMainEl(node)) return false;
+    if (node.tagName === 'dialog' || DIALOG_ROLES.has(roleOf(node)) || isSkipLink(node)) return true;
+    if (BAR_WORDS.test(lower(`${attr(node, 'id') ?? ''} ${attr(node, 'class') ?? ''} ${attr(node, 'aria-label') ?? ''}`))) return true;
+  }
+  return textSize(node) <= total * SMALL_SHARE;
+}
+
+/**
+ * The lone wrapper inside `n`: its one child that shows anything, when that child is an element and a wrapper
+ * (neither a grouping block, `GROUPING_BLOCKS`, nor a landmark); else null. `tolerant` (the descent from
+ * `<body>` on a page with no main) instead skips small siblings (`isSmallSibling`) and takes the one other
+ * child, when it holds more than half of the body's visible text (`total`).
+ */
+function loneWrapper(n, tolerant = null) {
+  const shown = (n.childNodes ?? []).filter(hasVisibleContent);
+  let pick = shown.length === 1 ? shown[0] : null;
+  if (!pick && tolerant && shown.length > 1) {
+    const { total } = tolerant;
+    const big = shown.filter((c) => !isSmallSibling(c, total));
+    if (big.length === 1 && textSize(big[0]) * 2 > total) [pick] = big;
+  }
+  if (!pick?.tagName || GROUPING_BLOCKS.has(pick.tagName) || isLandmarkTag(pick)) return null;
+  return pick;
+}
+
+/** Page-wide elements of one parsed document, computed once per tree; each element of the tree is resolved. */
 const pageWideByRoot = new WeakMap();
+const resolved = new WeakSet();
+const wideEls = new WeakSet();
 function pageWideSet(root) {
   let set = pageWideByRoot.get(root);
   if (set) return set;
   set = new Set();
+  const all = [...elements(root)];
+  const body = all.find((el) => el.tagName === 'body') ?? null;
+  const hasMain = all.some(isMainEl);
+  // The root wrapper chain: the lone wrappers from <body> down to (not into) a main, `<div id="app">`,
+  // `<div class="page">` ...; with no main on the page, small siblings beside a wrapper do not count.
+  const chain = new Set();
+  if (body) {
+    const tolerant = hasMain ? null : { total: textSize(body) };
+    for (let n = loneWrapper(body, tolerant); n && !isMainEl(n); n = loneWrapper(n, tolerant)) chain.add(n);
+    set.add(body);
+  }
   const above = (el, self) => { for (let n = self ? el : el.parentNode; n && n.tagName; n = n.parentNode) set.add(n); };
-  let body = null;
-  for (const el of elements(root)) {
-    if (el.tagName === 'body' && !body) body = el;
+  for (const el of all) {
     if (isMainEl(el)) above(el, true);
     else if (isPageLandmark(el)) above(el, false);
   }
-  // A wrapper that holds the whole body content (`<div id="app">`, `<div class="page">` ...), however deep.
-  for (let n = body; n;) {
-    const shown = (n.childNodes ?? []).filter(hasVisibleContent);
-    if (shown.length !== 1 || !shown[0].tagName) break;
-    [n] = shown;
-    set.add(n);
+  for (const n of chain) set.add(n);
+  // A lone wrapper holds the whole visible content of a page-wide element (`<main><div class="container">
+  // <div class="row">` ...): it is page-wide too, down every such chain.
+  const queue = [...set];
+  for (let k = 0; k < queue.length; k += 1) {
+    const n = loneWrapper(queue[k]);
+    if (n && !set.has(n)) { set.add(n); queue.push(n); }
   }
   pageWideByRoot.set(root, set);
+  for (const el of all) resolved.add(el);
+  for (const el of set) wideEls.add(el);
   return set;
 }
 
@@ -404,12 +487,18 @@ function pageWideSet(root) {
  * Whether an element is page-wide, too wide to make two things in it adjacent (contract § Adjacency and block
  * scope): `html`, `body`, `main` or an element with `role="main"`; any element containing one of those or a page
  * landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`, outside every
- * `article`, `aside`, `main`, `nav`, `section` and other landmark); and any element that holds the whole visible
- * content of `<body>`. Decided by structure, not by tag name alone, so a framework's root wrapper is page-wide.
+ * `article`, `aside`, `main`, `nav`, `section` and other landmark); and any lone wrapper: an element, neither a
+ * grouping block nor a landmark, that holds the whole visible content of `<body>` or of a page-wide element
+ * (`<div id="app">`, `<main><div class="container"><div class="row">` ...), down every chain of them. On a page
+ * with no `main` or `role="main"`, the wrappers below `<body>` may have small visible siblings (a skip link to an
+ * in-page anchor, a cookie or announcement bar, a `dialog` / `role="dialog"` / `alertdialog`, or a node with at
+ * most a tenth of the body's visible text) and must hold more than half of the body's visible text.
+ * O(1) per call once the page is resolved.
  */
 export function isPageWide(el) {
   if (!el?.tagName) return false;
   if (PAGE_WIDE_BLOCKS.has(el.tagName) || roleOf(el) === 'main') return true;
+  if (resolved.has(el)) return wideEls.has(el);
   let root = el;
   while (root.parentNode) root = root.parentNode;
   return pageWideSet(root).has(el);

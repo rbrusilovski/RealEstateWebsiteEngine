@@ -334,12 +334,22 @@ makes the whole page one block. An element is page-wide when it is:
   `banner`, `contentinfo` or `navigation`) that sits inside no `article`, `aside`, `main`, `nav`, `section`,
   `header`, `footer` or `role="main"` element. The landmark itself is not page-wide (a page footer stays one
   block), and a `nav` inside the page header or footer is part of that landmark, not a landmark of its own;
-- an element that holds the whole visible content of `<body>`: every other node beside it, and beside each of
-  its ancestors up to `<body>`, shows nothing (blank text, hidden elements, `script`, `style` ...).
+- a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
+  (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
+  neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
+  element it adds, so a chain of them is page-wide: `<div id="app"><div class="page">` below `<body>`, and
+  `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
+  `article` in `main` stays narrower than the page.
 
-A page with no `main` and no `role="main"` has no main boundary: the content around the main text is narrower
-than the page unless it holds a landmark or the whole body content. Templates mark the main content with
-`<main>` (Phase 4).
+On a page with no `main` and no `role="main"`, the lone wrappers below `<body>` (the **root wrapper chain**)
+may have small visible siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href="#..."`,
+or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
+cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
+visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
+text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). Such
+a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
+holds a landmark or is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
+is resolved once per page; `isPageWide` then answers in constant time.
 
 `nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common
 ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page (not
