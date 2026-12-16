@@ -1,0 +1,48 @@
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://rowan-hale.test
+segment: solo_agent
+display_name: Rowan Hale, Wren Hollow Realty LLC
+identity:
+  brokerage:
+    licensed_name: Wren Hollow Realty LLC
+    license_number: "999100"
+    phone: (541) 555-0150
+    address:
+      street: 7 Orchard Lane
+      city: Wren Hollow
+      state: OR
+      postal_code: "97999"
+  license_states: [OR]
+  primary_people: [rowan-hale]
+is_realtor_member: false
+mls:
+  names: [Valley Orchard MLS (fictional)]
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: Rowan Hale, Wren Hollow Realty LLC
+  address:
+    street: 7 Orchard Lane
+    city: Wren Hollow
+    state: OR
+    postal_code: "97999"
+  phone: (541) 555-0151
+contact:
+  phone: (541) 555-0151
+  email: rowan@rowan-hale.test
+markets:
+  - name: Wren Hollow
+    kind: city
+    state: OR
+  - name: Orchard Flats
+    kind: neighborhood
+    state: OR
+analytics:
+  provider: none
+compliance:
+  acknowledged: []

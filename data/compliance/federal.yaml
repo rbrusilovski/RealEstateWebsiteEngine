@@ -1,0 +1,214 @@
+# Federal compliance rules (Phase 2). Values come only from docs/research/niche.md (§4.1 fair housing, §4.5
+# calls, texts and email consent; later steps add the NAR settlement rules). Step 4.1 started the file with the
+# paid-ad targeting rule, which no check can evaluate on a built site (checklist-only). Step 4.4 adds the
+# Equal Housing Opportunity statement (compliance.eho, a warn: recommended, not federally mandated on
+# websites), whether a state mandates it (unverified) and the CAN-SPAM and TCPA rules that Phase 6's
+# newsletter and lead handler implement (checklist-only). The SMS consent markup rules live in consent.yaml.
+# Step 5.1 adds the NAR settlement rule that IDX displays show no other broker's compensation offer
+# (compliance.idx); the other IDX display rules live in mls/_strict-default.yaml.
+# Step 5.3 adds ALTERED-IMAGE (compliance.altered-images, a warn outside California; CA-ALTERED-IMAGE in
+# states/CA.yaml is the California blocker).
+meta:
+  id: federal
+  title: Federal compliance rules
+  kind: rules
+  domain: compliance
+  version: 5
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "HUD, Advertising and marketing (Fair Housing Act)"
+      url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Federal Register, 2026-04-06, HUD withdrawal of FHEO guidance documents"
+      url: https://www.govinfo.gov/content/pkg/FR-2026-04-06/html/2026-06624.htm
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+      url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+      url: https://www.law.cornell.edu/cfr/text/47/64.1200
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "FTC, CAN-SPAM Act: A Compliance Guide for Business"
+      url: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "NNRMLS Rules and Regulations (effective 2025-08-20), §6.B, §6.C, §12.G"
+      url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.1 (Fair Housing Act advertising, Equal Housing Opportunity statement), §4.5 (TCPA, CAN-SPAM) and §4.7 (NAR settlement) and the pages above; confirm every rule below."
+rules:
+  - id: FHA-AD-TARGETING
+    title: Paid housing ads are not targeted by protected traits
+    description: "Paid housing ads must not target or exclude audiences by protected traits or proxies for them (ZIP-code exclusions, lookalike audiences built from skewed lists), and ad helpers use the platform's housing special ad category where offered. HUD withdrew its 2024 digital-advertising guidance effective 2025-09-17, but the Fair Housing Act still applies to targeted ads."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Federal Register, 2026-04-06, HUD withdrawal of FHEO guidance documents (incl. the 2024 digital-platform advertising guidance)"
+        url: https://www.govinfo.gov/content/pkg/FR-2026-04-06/html/2026-06624.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: HUD's 2024 digital-platform advertising guidance (targeting by protected traits or proxies such as ZIP code, lookalikes, algorithmic delivery) was withdrawn effective 2025-09-17; \"the Act remains enforceable\"; engine requirement: ad guidance says housing ads must not target by protected traits or proxies and paid-ad helpers use the housing special ad category. Checklist-only: no check sees ad targeting. Re-read the Federal Register notice and the HUD page."
+    non_suppressible: true
+    fix: "When you run paid ads for the site, choose the platform's housing special ad category and do not target or exclude audiences by protected traits, ZIP codes or lookalike lists; confirm the setup with your broker of record."
+    knowledge:
+      - knowledge/compliance/ad-targeting.md
+  - id: EHO-STATEMENT
+    title: Equal Housing Opportunity statement on every page
+    description: "Every page shows the Equal Housing Opportunity statement (text, or the logo with that alt text), by default in the footer. No federal regulation mandates it on a broker's website (HUD removed its Part 109 advertising guidelines in 1996 as nonbinding guidance), so a missing statement is a warning: it is near-universal on brokerage sites and recommended."
+    category: compliance
+    check: compliance.eho
+    applies_to:
+      pages: [all]
+    params:
+      # Visible text (logo alt text included) that counts as the statement; whole words, case ignored.
+      statements:
+        - Equal Housing Opportunity
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+        url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: HUD's advertising guidelines in 24 CFR Part 109 were removed in 1996 as \"nonbinding guidance\", so no federal regulation mandates the logo on a broker's website; the statement is near-universal and recommended; engine requirement: \"SHOULD include an Equal Housing Opportunity statement (text) and MAY include the logo in the footer by default; MUST allow the state module to require it\" (checklist: \"EHO statement in footer (default on)\"). A warning, not a blocker. Re-read the Federal Register notice."
+    non_suppressible: true
+    fix: "Add the statement \"Equal Housing Opportunity.\" (or the Equal Housing Opportunity logo with that alt text) to the page, usually in the site footer, and mark it with data-re-eho."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: EHO-WEBSITE-MANDATE
+    title: Whether the client's state requires the EHO statement on websites
+    description: "Whether any of the five priority states requires the Equal Housing Opportunity logo or statement on websites specifically; the research found none in the rules reviewed, so the broker of record confirms it (unverified). If a state requires it, the statement stops being optional for that client."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "Federal Register, 61 FR, 1996-04-01, removal of 24 CFR Part 109 (fair housing advertising guidelines)"
+        url: https://www.govinfo.gov/content/pkg/FR-1996-04-01/html/96-7786.htm
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1 open questions: \"Whether any of the five priority states requires the EHO logo/statement on websites specifically (none found in rules reviewed) [UNVERIFIED]\"; §10 open question 2. Kept unverified and checklist-only (plan A4). Ask the broker of record or the state regulator."
+    non_suppressible: true
+    fix: "Ask your broker of record whether your state requires the Equal Housing Opportunity statement or logo on the website; keep it in the footer either way."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: CAN-SPAM-POSTAL-ADDRESS
+    title: Newsletter e-mail carries a valid postal address
+    description: "Commercial e-mail sent for the client (a newsletter or listing alert) carries a valid physical postal address, accurate headers, a non-deceptive subject, identifies itself as an ad, and offers a working opt-out honoured within 10 business days (CAN-SPAM). Phase 6's newsletter templates carry the postal address; until then the broker of record confirms it."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "FTC, CAN-SPAM Act: A Compliance Guide for Business"
+        url: https://www.ftc.gov/business-guidance/resources/can-spam-act-compliance-guide-business
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: CAN-SPAM requires accurate headers, non-deceptive subjects, identifying ads, a valid physical postal address, a working opt-out (at least 30 days after sending), honouring opt-outs within 10 business days; up to $53,088 per violating email; engine requirement: \"SHOULD include CAN-SPAM-ready footer data (postal address) for any newsletter template\". Checklist-only: no Phase 2 check sees e-mail. Re-read the FTC guide."
+    non_suppressible: true
+    fix: "Put the brokerage's valid postal address and a working unsubscribe link in every newsletter or listing-alert e-mail, and honour opt-outs within 10 business days; confirm with your broker of record."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
+  - id: TCPA-WRITTEN-CONSENT
+    title: Marketing calls and texts need prior express written consent
+    description: "Telemarketing calls and texts sent with an autodialer or a prerecorded voice need the person's prior express written consent: a signed (electronic signatures count) written agreement that clearly authorizes the seller to call or text a specified number, with a clear and conspicuous disclosure that they are not required to agree as a condition of purchase; calls only between 8 a.m. and 9 p.m. local time; revocation by any reasonable means honoured within 10 business days. Phase 6's lead handler records the consent evidence; until then the broker of record confirms it."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: primary
+    sources:
+      - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+        url: https://www.law.cornell.edu/cfr/text/47/64.1200
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§64.1200(f)(9), (c)(1), (a)(11)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.5: TCPA prior express written consent (47 CFR §64.1200(f)(9)): a written agreement bearing the person's signature that clearly authorizes the seller to deliver such calls to a specified number, with a clear and conspicuous disclosure that they are not required to sign as a condition of purchase; telephone solicitations only 8 a.m. to 9 p.m. (§64.1200(c)(1)); revocation honoured within 10 business days (§64.1200(a)(11)); engine requirement: \"MUST record consent evidence server-side\". Checklist-only until Phase 6's lead handler; the form markup is checked by the CONSENT-* rules (consent.yaml). Re-read §64.1200."
+    non_suppressible: true
+    fix: "Text or autodial a lead only with their recorded written consent for that number (the unchecked SMS box), call between 8 a.m. and 9 p.m. their time, and stop within 10 business days when they revoke; confirm with your broker of record."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
+  - id: IDX-NO-COMPENSATION
+    title: IDX displays show no offer of compensation
+    description: "No IDX block shows another broker's offer of compensation to buyer brokers (NAR settlement, effective 2024-08-17): IDX and VOW displays may not show other brokers' compensation offers. A listing broker may advertise potential compensation sharing only for its own exclusive listings, outside IDX."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Visible labels of a compensation offer inside an IDX block (whole words, case ignored).
+      labels:
+        - buyer agent compensation
+        - buyer's agent compensation
+        - buyer broker compensation
+        - buyer's broker compensation
+        - buyer agency compensation
+        - buyer's agency compensation
+        - cooperating broker compensation
+        - co-op compensation
+        - cooperative compensation
+        - compensation offered
+        - compensation offer
+        - offer of compensation
+        - selling office compensation
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), §6.B, §6.C, §12.G"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§12.G (IDX display of compensation), §6.B-§6.C"
+      - title: "eSEOspace, NAR settlement website changes (summary of NAR FAQs)"
+        url: https://eseospace.com/blog/nar-settlement-website-changes/
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.7: \"IDX/VOW displays may not show other brokers' compensation offers; a listing broker may advertise potential compensation sharing for its own exclusive listings\" (MLS rule text [P] NNRMLS §6.B, §6.C, §12.G; NAR FAQ summary [S], the NAR FAQ PDF could not be fetched); engine requirement: \"MUST exclude compensation fields from any IDX display\"; §3.1: \"No display of offers of compensation from listing brokers to buyer brokers\"; §10 item 4 (FAQ numbers secondary only). Re-read the NNRMLS rules PDF and NAR's settlement FAQs."
+    non_suppressible: true
+    fix: "Remove buyer-broker compensation fields from every IDX display (configure the IDX vendor to hide them); never show another broker's compensation offer on the site."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+      - knowledge/compliance/nar-settlement.md
+  - id: ALTERED-IMAGE
+    title: Digitally altered listing images are labelled and linked to the original
+    description: "A digitally altered or virtually staged listing image carries an adjacent label saying so and a link to the unaltered original, so the image does not mislead (NAR Code of Ethics, Standard of Practice 12-10, misleading images). California makes this a legal requirement (CA-ALTERED-IMAGE)."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      exclude_states: [CA]
+      pages: [all]
+    params:
+      # Same values as CA-ALTERED-IMAGE (niche §4.8 engine requirement: the same label and link in all states).
+      label_phrases: [virtually staged, digitally altered]
+      original_link_words: [original, unaltered]
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-10 (misleading images)"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-10"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8: \"NAR SoP 12-10 also bars misleading images nationally\"; engine requirement: \"MUST apply this in all states (best practice) and enforce it as blocking in CA\". Outside California the label and link are best practice, so the rule warns; a site licensed in California gets CA-ALTERED-IMAGE instead (exclude_states: [CA]). Re-read SoP 12-10."
+    non_suppressible: true
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link)."
+    knowledge:
+      - knowledge/compliance/altered-images.md

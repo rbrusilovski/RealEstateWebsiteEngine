@@ -37,6 +37,10 @@
       ],
       "additionalProperties": false
     },
+    "disclaimer": {
+      "type": "string",
+      "const": "Compliance checklist for review by your broker of record. Not legal advice."
+    },
     "generated_at": {
       "type": "string",
       "format": "date-time",
@@ -559,6 +563,10 @@
               ],
               "additionalProperties": false
             }
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
           }
         },
         "required": [

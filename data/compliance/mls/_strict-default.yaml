@@ -1,0 +1,214 @@
+# Strict default MLS profile (Phase 2 Step 5.1; niche report §3.1-3.2). A site whose `mls.profile` is absent,
+# or names a profile that is not loaded, follows these values ("Unknown MLSs MUST default to the strictest
+# values", niche §3.2). The IDX display rules and the two MLS checklist rules are defined here, once (decision
+# D-011: rule ids are global): every other profile under data/compliance/mls/ carries only its `mls` header,
+# and compliance.idx reads the rules from here and the values from the site's profile, falling back to the
+# values below for any value a profile leaves null.
+#
+# Values: niche §3.1 gives the NNRMLS 2025 rules as the concrete, current example [P] of typical IDX display
+# rules; this profile takes the strictest of them and leaves MLS-specific wording (icon file, copyright notice,
+# disclaimer text) null, because the report quotes none of it. Where a value is null the check still asks for
+# the element (a disclaimer with a reliability statement, an MLS icon, a copyright notice): see each rule.
+meta:
+  id: strict-default
+  title: Strict default MLS profile (strictest IDX display values, used when the client's MLS has no profile)
+  kind: mls-profile
+  domain: compliance
+  version: 2
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12 and §6"
+      url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Niche report §3.1 \"Typical IDX display rules\" (NNRMLS 2025 rules as the example [P]; individual MLSs differ) and §3.2 (per-MLS profile fields; unknown MLSs default to the strictest values; compensation_display default false; last-updated display defaults on). Re-read the NNRMLS rules PDF and confirm each value is still the strictest; replace this default with the client's own MLS profile once their MLS's IDX display rules are received."
+mls:
+  listing_firm_attribution:
+    required: true
+    size_rule: Identify the listing firm in a reasonably prominent location, in type not smaller than the median type used for listing data.
+  mls_icon_url: null
+  copyright_notice: null
+  disclaimer_text: null
+  refresh_hours: 12
+  last_updated_display: true
+  sold_display_allowed: false
+  sold_display_years: null
+  confidential_fields: [showing_instructions, security_info, listing_agreement_type]
+  compensation_display: false
+  avm_opt_out_supported: true
+  comments_opt_out_supported: true
+  example: false
+  label: Strict default (strictest typical IDX display values; used when the client's MLS has no profile of its own)
+rules:
+  - id: IDX-DISCLAIMER
+    title: IDX content shows the MLS disclaimer
+    description: "Every IDX block (vendor embed, facade or featured summary) shows the MLS disclaimer: the profile's exact disclaimer text when the profile gives one, otherwise a disclaimer with the \"deemed reliable but not guaranteed\" statement."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Used only when the site's MLS profile gives no disclaimer_text: the disclaimer (a data-re-idx="disclaimer"
+      # part, else the block's visible text) must contain one of these, whole words, case ignored.
+      reliability_phrases:
+        - deemed reliable but not guaranteed
+        - deemed reliable but is not guaranteed
+        - deemed reliable but are not guaranteed
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1 \"Typical IDX display rules\": \"Disclaimers: 'deemed reliable but not guaranteed'; IDX for consumers' personal, non-commercial use; source disclosure; scraping notice\" (NNRMLS 2025 [P]); §3.2: \"MUST show the IDX disclaimer block and MLS icon whenever any IDX content renders\"; §3.3: exact disclaimer wording must be read from each MLS's own rules. Re-read the NNRMLS rules PDF and the client's MLS rules."
+    non_suppressible: true
+    fix: "Show your MLS's IDX disclaimer inside every IDX block (mark it with data-re-idx=\"disclaimer\"). Use the exact text your MLS requires; without an MLS profile, the disclaimer must at least say the information is deemed reliable but not guaranteed."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: IDX-MLS-ICON
+    title: IDX content shows the MLS icon
+    description: "Every IDX block shows the MLS icon (the profile's icon file when it names one)."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Unmarked images that count as the icon when the profile names no icon file: the image's alt text or file
+      # name contains one of these words (whole words, case ignored).
+      icon_words: [MLS]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: \"MLS icon and explanation on the first page showing listing content; icon on thumbnails\"; detailed pages show \"the MLS icon\" (NNRMLS 2025 [P]); §3.2: \"MUST show the IDX disclaimer block and MLS icon whenever any IDX content renders\". Re-read the NNRMLS rules PDF and the client's MLS rules (which icon file)."
+    non_suppressible: true
+    fix: "Show your MLS's icon inside every IDX block and mark the image with data-re-idx=\"mls-icon\"; when your MLS profile names an icon file, use exactly that file."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: IDX-LISTING-FIRM
+    title: IDX listings name the listing firm
+    description: "Every IDX block, and every listing card marked inside it, identifies the listing firm (when the profile requires attribution). Type size relative to the listing data is a Phase 3 measure."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Unmarked attribution: the card's (or block's) visible text contains one of these, whole words, case ignored.
+      phrases:
+        - listing courtesy of
+        - listing provided by
+        - listed by
+        - courtesy of
+        - listing office
+        - listing brokerage
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: \"Identify the listing firm in a reasonably prominent location, in type not smaller than the median type used for listing data; detailed pages show listing participant's company name, email or phone\" (NNRMLS 2025 [P]). The size part needs computed styles (Phase 3). Re-read the NNRMLS rules PDF and the client's MLS rules."
+    non_suppressible: true
+    fix: "Name the listing firm on every IDX listing (for example \"Listing courtesy of <firm>\") and mark it with data-re-idx=\"listing-firm\", in type no smaller than the listing data."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: IDX-COPYRIGHT
+    title: IDX content shows the MLS copyright notice
+    description: "Every IDX block shows the MLS copyright notice: the profile's exact notice when the profile gives one, otherwise a notice with a copyright mark."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Used only when the profile gives no copyright_notice: the notice (a data-re-idx="copyright" part, else the
+      # block's visible text) must contain one of these (case ignored).
+      markers: ["©", copyright, "(c)"]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: detailed pages show \"the exact MLS copyright notice\" (NNRMLS 2025 [P]); the report quotes no notice text, so the profile's copyright_notice stays null until the client's MLS rules give it. Re-read the NNRMLS rules PDF and the client's MLS rules."
+    non_suppressible: true
+    fix: "Show your MLS's copyright notice inside every IDX block (mark it with data-re-idx=\"copyright\"), word for word as your MLS gives it."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: IDX-NO-CONFIDENTIAL
+    title: IDX content shows no confidential MLS fields
+    description: "No IDX block shows a field the profile lists as confidential (showing instructions, security information, listing agreement type)."
+    category: compliance
+    check: compliance.idx
+    applies_to:
+      pages: [all]
+    params:
+      # Visible labels of each confidential field (whole words, case ignored); a field with no entry is found by
+      # its name with underscores as spaces.
+      field_labels:
+        showing_instructions: [showing instructions, showing instruction]
+        security_info: [security info, security information, lockbox, lock box, alarm code, gate code]
+        listing_agreement_type: [listing agreement type, agreement type]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: \"Confidential fields (showing instructions, security info) and listing agreement type may not be shown\" (NNRMLS 2025 [P]). Re-read the NNRMLS rules PDF and the client's MLS rules for its own confidential fields."
+    non_suppressible: true
+    fix: "Remove showing instructions, security details (lockbox, alarm or gate codes) and the listing agreement type from IDX displays; configure the IDX vendor not to show those fields."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: MLS-LAST-UPDATED
+    title: Whether the client's MLS requires a "last updated" timestamp
+    description: "Whether the client's MLS requires IDX displays to show a \"last updated\" timestamp, and in what form. Many MLSs require one, but the requirement was not found in the example MLS's rules; the strict default keeps it on."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: \"A 'last updated' timestamp requirement was not found in this MLS's rules; many MLSs require one [UNVERIFIED for any specific MLS]. Keep it as a configurable rule that defaults ON\"; §10 item 6: per-MLS last-updated timestamp varies and must be read from each client's MLS. Kept unverified/info (roadmap Phase 2, plan A4). Read the client's MLS rules."
+    non_suppressible: true
+    fix: "Ask your broker or MLS whether IDX pages must show when the listing data was last updated; show the timestamp (data-re-idx=\"last-updated\") either way."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: MLS-NAR-2026-CHANGES
+    title: How the client's MLS adopted NAR's January 2026 MLS policy changes
+    description: "NAR's November 2025 MLS policy changes, effective January 2026, remove national limits on IDX display rights and leave more to each MLS; how the client's MLS adopted them is not known."
+    category: compliance
+    check: engine.checklist
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "Inman, 2025-12-17, NAR in 2025: staff shakeups, risk reduction and policy moves"
+        url: https://www.inman.com/2025/12/17/nar-in-2025-staff-shakeups-risk-reduction-and-policy-moves/
+        evidence_label: S
+        retrieved: 2026-12-15
+      - title: "Pinnacle Real Estate Academy, NAR's MLS policy overhaul (changes coming January 2026)"
+        url: https://pinnaclerealestateacademy.com/nars-historic-mls-policy-overhaul-18-major-changes-coming-january-2026
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1 \"2025 changes to NAR MLS policy\" (secondary sources only; exact list [UNVERIFIED] on nar.realtor) and §3.3 / §10 item 5: how the January 2026 changes are adopted locally is unverified. Kept unverified/info (roadmap Phase 2, plan A4). Read nar.realtor and the client's MLS rules."
+    non_suppressible: true
+    fix: "Ask your broker or MLS which IDX display rules changed locally in January 2026 and update the site's MLS profile."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md

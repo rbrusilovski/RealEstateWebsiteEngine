@@ -1,0 +1,641 @@
+# Fair-housing copy linter term list (Phase 2 Step 4.1). Values come only from docs/research/niche.md §4.1
+# (and §8, "Fair housing"). This list is NOT exhaustive and NOT an approved word list: courts use an
+# "ordinary reader" test, there is no authoritative list of banned words and meanings shift over time
+# (niche §4.1). A flag is a `confirm` finding for the operator or broker to read, never an automatic
+# rejection (plan A5). A human must review this list (plan/HUMAN_CHECKS.md H1) before `reviewed_by` names
+# anyone.
+#
+# Matching (compliance.fair-housing, docs/contracts/check-plugins.md): each term and guard matches whole
+# words, case and accents ignored; a space or hyphen inside a term matches any run of spaces or hyphens
+# ("crime-free" also finds "crime free"). There is no automatic plural: every form that should match is
+# listed. A term found inside one of its category's guards ("family room") is not flagged. Protected-class
+# names on their own ("race", "religion", "familial status", "handicap") are deliberately not terms, because
+# the Equal Housing Opportunity statement and nondiscrimination notices list them.
+meta:
+  id: fair-housing-terms
+  title: Fair-housing advertising term list (not exhaustive)
+  kind: term-list
+  domain: compliance
+  version: 2
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "HUD, Advertising and marketing (Fair Housing Act)"
+      url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+      url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "NAR, Avoid fair housing violations in advertising"
+      url: https://www.nar.realtor/links/avoid-fair-housing-violations-in-advertising
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Florida Realtors, Fair Housing Act: words matter in advertisements"
+      url: https://floridarealtors.org/news-media/news-articles/2020/05/fair-housing-act-words-matter-advertisements
+      evidence_label: S
+      retrieved: 2026-12-15
+    - title: "NAR, Background on June 2025 changes to the Code of Ethics (Article 10)"
+      url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/2025-code-of-ethics-standards-of-practice/background-on-june-2025-changes
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "GMAR, Code of Ethics: duties to the public (Standard of Practice 10-1)"
+      url: https://gmar.com/arbitration-ethics/code-ethics/duties-to-public
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.1 (findings and engine requirements) and the HUD and NAR pages above. The terms are examples of the categories those sources name, not a list any source approves; a human reviews them (plan/HUMAN_CHECKS.md H1) and records reviewed_by."
+not_exhaustive: true
+reviewed_by: "TODO: Ricky, or the broker of record he names, reviews these terms against niche report §4.1 and records name and date (plan/HUMAN_CHECKS.md H1)"
+categories:
+  - id: familial-status
+    label: Familial status and age
+    reason: "Describing who may or should live in a home by family status or age (children, adults, seniors) indicates a preference based on familial status, which the Fair Housing Act forbids in any housing ad (housing for older persons has narrow exemptions your broker must confirm)."
+    alternatives:
+      - describe the rooms and the yard (for example "fenced back yard", "three bedrooms")
+      - name nearby amenities without saying who uses them (for example "two blocks from the park")
+      - describe the floor plan (for example "open layout", "bedrooms on separate floors")
+    terms:
+      - adults only
+      - adult only
+      - adult community
+      - no children
+      - no kids
+      - no teens
+      - no teenagers
+      - child-free
+      - kid-free
+      - families only
+      - family-friendly
+      - family neighborhood
+      - perfect for families
+      - ideal for families
+      - great for families
+      - young families
+      - seniors only
+      - senior community
+      - mature adults
+      - mature couple
+    guards:
+      - family room
+      - single-family
+      - multi-family
+      - family-owned
+      - mature trees
+  - id: occupants
+    label: Describing preferred occupants
+    reason: "Describing the ideal buyer or tenant (students, singles, couples, empty nesters, retirees) describes people rather than the property and can indicate a preference that fair-housing rules forbid; NAR's rule of thumb is to describe the property, not the people."
+    alternatives:
+      - describe the property's size and layout (for example "low-maintenance two-bedroom")
+      - describe your services, not the clients you want
+      - list features (for example "single-level living", "close to transit")
+    terms:
+      - student
+      - students
+      - student housing
+      - perfect for students
+      - ideal for students
+      - singles
+      - perfect for singles
+      - couples
+      - perfect for couples
+      - young couple
+      - retired couple
+      - empty nesters
+      - empty-nester
+      - empty nest
+      - retirees
+      - perfect for retirees
+      - ideal for retirees
+      - young professionals
+      - bachelor
+      - bachelor pad
+      - newlyweds
+    guards:
+      - student loan
+      - student loans
+      - bachelor's degree
+      - bachelor of
+      - single-story
+      - single-level
+      - a couple of
+  - id: religion
+    label: Religion and religious landmarks
+    reason: "Naming a religion or using a church, synagogue, mosque or temple as a selling point can indicate a religious preference; NAR advises avoiding religious landmarks in property and neighborhood descriptions."
+    alternatives:
+      - describe distances to transit, parks and shopping instead of places of worship
+      - describe the home and its setting (for example "quiet street", "corner lot")
+    terms:
+      - church
+      - churches
+      - synagogue
+      - synagogues
+      - mosque
+      - mosques
+      - temple
+      - temples
+      - chapel
+      - cathedral
+      - christians
+      - christian community
+      - christian neighborhood
+      - christian home
+      - christian family
+      - catholic
+      - catholics
+      - jewish
+      - jews
+      - muslim
+      - muslims
+      - islamic
+      - hindu
+      - buddhist
+      - sikh
+      - mormon
+    guards:
+      - church street
+      - church st
+      - church road
+      - church rd
+      - church lane
+      - church avenue
+      - church ave
+      - temple street
+      - temple, tx
+      - temple, texas
+      - chapel hill
+  - id: race-national-origin
+    label: Race, color, national origin and ethnic landmarks
+    reason: "Words about race, color, ethnicity or national origin, or ethnic landmarks used as selling points, can indicate a preference or steer buyers; NAR advises avoiding code words for neighborhood demographics and ethnic landmarks. Promoting the languages you speak is fine."
+    alternatives:
+      - describe the housing stock, shops, parks and commute
+      - say which languages you speak (for example "I speak Spanish and English")
+    terms:
+      - hispanic
+      - latino
+      - latina
+      - latinos
+      - asian
+      - asians
+      - caucasian
+      - african american
+      - white neighborhood
+      - white community
+      - white families
+      - black neighborhood
+      - black community
+      - black families
+      - ethnic neighborhood
+      - ethnic community
+      - immigrant
+      - immigrants
+      - foreigners
+      - english only
+      - english speakers only
+      - chinatown
+      - little italy
+      - little saigon
+      - barrio
+      - ghetto
+      - racially
+      - segregated
+    guards:
+      - spanish-style
+      - spanish colonial
+      - speaks spanish
+      - se habla espanol
+  - id: disability
+    label: Disability
+    reason: "Terms that exclude or describe people with disabilities (\"no wheelchairs\", \"able-bodied\") indicate a preference based on disability. Describing a home's accessibility features is fine."
+    alternatives:
+      - describe accessibility features (for example "step-free entry", "wide doorways", "elevator")
+      - describe the stairs or layout as facts (for example "second-floor unit, no elevator")
+    terms:
+      - no wheelchairs
+      - able-bodied
+      - handicapped
+      - disabled
+      - crippled
+      - wheelchair-bound
+      - mentally ill
+      - mental illness
+      - deaf
+      - physically fit
+      - must be able to climb stairs
+    guards:
+      - handicapped accessible
+      - handicapped-accessible
+      - handicapped parking
+      - disabled parking
+      - disabled access
+      - walk-in closet
+      - walk-in shower
+      - walking distance
+  - id: sex-orientation-gender
+    label: Sex, sexual orientation and gender identity
+    reason: "Limiting or describing occupants by sex, sexual orientation or gender identity indicates a preference; sex is a Fair Housing Act class, and NAR's Code (Article 10) and many states protect sexual orientation and gender identity."
+    alternatives:
+      - describe the property, not who should live there
+      - describe the number of bedrooms and baths
+    terms:
+      - female only
+      - females only
+      - male only
+      - males only
+      - women only
+      - men only
+      - no men
+      - no women
+      - ladies only
+      - gentlemen only
+      - single woman
+      - single women
+      - single man
+      - single men
+      - gay
+      - lesbian
+      - gay-friendly
+      - straight couple
+      - straight only
+    guards:
+      - gay street
+      - gay st
+      - his and hers
+      - mother-in-law suite
+      - in-law suite
+  - id: exclusivity
+    label: Exclusivity words applied to neighborhoods
+    reason: "\"Exclusive\", \"private\" or \"restricted\" applied to a neighborhood can signal that some people are not welcome; NAR cites \"exclusive neighborhood\" as a phrase whose meaning has shifted."
+    alternatives:
+      - describe what the area has (for example "tree-lined streets", "gated entry", "large lots")
+      - describe the listing agreement plainly when you mean it (for example "exclusive listing")
+    terms:
+      - exclusive
+      - restricted
+      - private community
+      - private neighborhood
+      - private enclave
+    guards:
+      - exclusive listing
+      - exclusive listings
+      - exclusive right to sell
+      - exclusive right-to-sell
+      - exclusive agency
+      - exclusive buyer agency
+      - exclusive buyer representation
+      - exclusive representation
+      - office exclusive
+  - id: safety-code-words
+    label: Safety code words
+    reason: "Words such as \"safe\", \"crime-free\", \"good area\" or \"up-and-coming\" are often read as code for who lives in a neighborhood and can steer buyers; describe facts about the property and amenities instead."
+    alternatives:
+      - describe features (for example "well-lit street", "security system", "gated entry")
+      - point buyers to official crime data sources and let them judge for themselves
+      - describe amenities and commute times
+    terms:
+      - safe
+      - safe neighborhood
+      - safe area
+      - crime-free
+      - low crime
+      - good area
+      - good neighborhood
+      - bad area
+      - bad neighborhood
+      - up-and-coming
+      - transitional neighborhood
+    guards:
+      - safe room
+      - storm safe
+      - fire safe
+      - gun safe
+      - safe deposit
+      - safe harbor
+  - id: source-of-income
+    label: Source-of-income exclusions
+    reason: "Phrases that exclude tenants or buyers by how they pay (\"No Section 8\", \"no vouchers\") can violate state and local source-of-income protections."
+    alternatives:
+      - state the screening criteria that apply to everyone (for example "income of three times the rent")
+      - say what forms of payment are accepted without excluding vouchers
+    terms:
+      - no section 8
+      - section 8 not accepted
+      - no vouchers
+      - no housing vouchers
+      - no government assistance
+      - no public assistance
+      - no welfare
+    guards:
+      - section 8 welcome
+      - vouchers accepted
+  - id: demographics-ratings
+    label: Demographic composition and school or neighborhood ratings
+    reason: "Describing who lives in a neighborhood (race, religion, ethnicity, household type, age mix) or rating schools and neighborhoods as good, bad or best is steering risk (NAR Standard of Practice 10-1); the engine never writes demographic content or school ratings."
+    alternatives:
+      - list school names with links to the official district or state data and a note that buyers should research schools themselves
+      - describe housing stock, parks, events and commute
+    terms:
+      - demographics
+      - demographic
+      - diverse neighborhood
+      - diverse community
+      - homogeneous
+      - racial makeup
+      - ethnic makeup
+      - age mix
+      - who lives here
+      - good schools
+      - great schools
+      - best schools
+      - excellent schools
+      - top-rated schools
+      - bad schools
+      - good school district
+      - great school district
+      - best school district
+      - top school district
+      - best neighborhood
+      - best neighborhoods
+      - worst neighborhood
+      - nice neighborhood
+    guards:
+      - near the park
+      - school district boundaries
+      - school district website
+rules:
+  - id: FH-FAMILIAL-STATUS
+    title: "Fair housing: Familial status and age"
+    description: "Copy must not indicate a preference, limitation or discrimination based on familial status or age (children, adults only, seniors) (Fair Housing Act, HUD advertising page)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: familial-status
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: the Act forbids any ad indicating a preference based on \"familial status\"; engine requirements: flag \"families/children/adults-only\". Re-read the HUD advertising page and the NAR deck."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-OCCUPANTS
+    title: "Fair housing: Preferred occupants"
+    description: "Copy must describe the property, not the ideal buyer or tenant (\"ideal for empty nesters\", \"perfect for students\") (NAR fair-housing advertising guidance)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: occupants
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Avoid fair housing violations in advertising"
+        url: https://www.nar.realtor/links/avoid-fair-housing-violations-in-advertising
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: NAR rules of thumb, \"don't describe the ideal buyer (ideal for empty nesters, perfect for students)\"; engine requirements: flag students, singles, couples, empty nesters, retirees. Re-read the NAR deck and the NAR advertising page."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-RELIGION
+    title: "Fair housing: Religion and religious landmarks"
+    description: "Copy must not indicate a religious preference or use religious landmarks as selling points (Fair Housing Act; NAR guidance)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: religion
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Avoid fair housing violations in advertising"
+        url: https://www.nar.realtor/links/avoid-fair-housing-violations-in-advertising
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: religion is a Fair Housing Act class; NAR advises \"avoid racial, ethnic or religious landmarks\". Re-read the HUD advertising page and the NAR pages."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-RACE-NATIONAL-ORIGIN
+    title: "Fair housing: Race, color, national origin and ethnic landmarks"
+    description: "Copy must not indicate a preference based on race, color or national origin, use demographic code words or ethnic landmarks as selling points (Fair Housing Act; NAR guidance)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: race-national-origin
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Avoid fair housing violations in advertising"
+        url: https://www.nar.realtor/links/avoid-fair-housing-violations-in-advertising
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: race, color and national origin are Fair Housing Act classes; NAR advises avoiding code words for neighborhood demographics and ethnic landmarks; language fluency is fine to promote. Re-read the HUD advertising page and the NAR pages."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-DISABILITY
+    title: "Fair housing: Disability"
+    description: "Copy must not exclude or describe people by disability (\"no wheelchairs\", \"able-bodied\") (Fair Housing Act, HUD advertising page)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: disability
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: disability is a Fair Housing Act class; engine requirements: flag disability terms like \"no wheelchairs\", \"able-bodied\". Re-read the HUD advertising page."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-SEX-ORIENTATION-GENDER
+    title: "Fair housing: Sex, sexual orientation and gender identity"
+    description: "Copy must not limit or describe occupants by sex, sexual orientation or gender identity (Fair Housing Act for sex; NAR Code Article 10 and state law for sexual orientation and gender identity)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: sex-orientation-gender
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Background on June 2025 changes to the Code of Ethics (Article 10)"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/2025-code-of-ethics-standards-of-practice/background-on-june-2025-changes
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: sex is a Fair Housing Act class; NAR Code Article 10 (June 2025) covers sexual orientation and gender identity; HUD withdrew its 2021 EO 13988 memo, but many states and NAR still protect those classes, so the engine keeps them. Re-read the HUD page and NAR Article 10."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-EXCLUSIVITY
+    title: "Fair housing: Exclusivity words applied to neighborhoods"
+    description: "Copy must not call a neighborhood \"exclusive\", \"private\" or \"restricted\" in a way that signals some people are unwelcome (NAR fair-housing advertising guidance)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: exclusivity
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: NAR cites \"exclusive neighborhood\" as a phrase whose meaning shifts; engine requirements: flag \"exclusive\"/\"private\"/\"restricted\" applied to neighborhoods. Re-read the NAR deck."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-SAFETY-CODE-WORDS
+    title: "Fair housing: Safety code words"
+    description: "Copy must not use neighborhood code words such as \"safe\", \"crime-free\", \"good area\" or \"up-and-coming\" (NAR fair-housing advertising guidance)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: safety-code-words
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Avoid fair housing violations in advertising"
+        url: https://www.nar.realtor/links/avoid-fair-housing-violations-in-advertising
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: NAR advises avoiding code words for neighborhood demographics; engine requirements list \"safe\"/\"crime-free\"/\"good area\"/\"up-and-coming\". Re-read the NAR pages."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-SOURCE-OF-INCOME
+    title: "Fair housing: Source-of-income exclusions"
+    description: "Copy must not exclude people by source of income (\"No Section 8\"), which can violate state and local source-of-income protections (Florida Realtors; secondary source)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: source-of-income
+    severity: confirm
+    confidence: secondary
+    sources:
+      - title: "Florida Realtors, Fair Housing Act: words matter in advertisements"
+        url: https://floridarealtors.org/news-media/news-articles/2020/05/fair-housing-act-words-matter-advertisements
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: Florida Realtors adds that phrases like \"No Section 8\" can violate local source-of-income protections [S]; local coverage varies and is unverified (§4.1 open questions). Re-read the Florida Realtors article and ask the broker about local rules."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: FH-DEMOGRAPHICS-RATINGS
+    title: "Fair housing: Demographic composition and school or neighborhood ratings"
+    description: "Copy must not describe a neighborhood's demographic composition or rate schools or neighborhoods as good, bad or best (NAR Standard of Practice 10-1; HUD advertising page)."
+    category: compliance
+    check: compliance.fair-housing
+    applies_to:
+      pages: [home, contact, listing, listings-index, person, neighborhood, post, other]
+    params:
+      category: demographics-ratings
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "GMAR, Code of Ethics: duties to the public (Standard of Practice 10-1)"
+        url: https://gmar.com/arbitration-ethics/code-ethics/duties-to-public
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Fair housing marketing: compliance and beyond (training deck)"
+        url: https://d7.nar.realtor/sites/default/files/documents/fair-housing-marketing-compliance-and-beyond.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "HUD, Advertising and marketing (Fair Housing Act)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.1: SoP 10-1 (no volunteering the racial, religious or ethnic composition of a neighborhood) and the engine requirement \"MUST NOT generate demographic composition content ... and MUST NOT rate schools or neighborhoods\" (N27). Re-read SoP 10-1 and the NAR deck."
+    non_suppressible: true
+    fix: "Rewrite the phrase to describe the property, its features or your services (see the finding's alternatives), or acknowledge it in site.yaml compliance.acknowledged after your broker of record has read it in context."
+    knowledge:
+      - knowledge/compliance/fair-housing.md

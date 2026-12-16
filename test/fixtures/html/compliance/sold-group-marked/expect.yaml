@@ -1,0 +1,9 @@
+# sold-heading-unmarked with the marks the template emits: the "Recently sold" section is a data-re-listing-group
+# and the card a data-re-listing="412-heron-way" inside it (Phase 2 Stage 7 Step 7.5; D-017, D-021). A group's text
+# outside its cards is read into every card in it, so the card calls harbor-solo-tx's ACTIVE listing 412 Heron Way
+# sold: NAR-12-7 (status-not-closed), a blocker.
+# Step 5.4 warns, as in tx-good: 412-heron-way's status_date and homes-closed-2025 are stale at the pinned clock.
+site: harbor-solo-tx
+exit: 1
+rules: [NAR-12-7]
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]

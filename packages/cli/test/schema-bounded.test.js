@@ -149,3 +149,37 @@ test('J5-1 (f): a long valid list beside the bad one -> the hint names it only a
     assert.ok(f.message.includes('it may be another list'), f.message);
   } finally { removeCopy(valid); removeCopy(bad); }
 });
+
+// Phase 2 Step 2.6: every rule that can carry the overflow issue says what to do when validation stopped.
+const OVERFLOW_FIX = 'Correct the field named in the message; if validation stopped, find the list with very many invalid items.';
+const KNOWLEDGE_FIX = 'Add frontmatter with title, sources, last_checked, confidence and verify_note, or correct the field named in the message; if validation stopped, find the list with very many invalid items.';
+
+test('Step 2.6: the md report for the overflow case (140 000 invalid licenses beside 200 000 valid mls.names) shows the reworded INTAKE-SCHEMA Fix line', async () => {
+  const site = harborWithLicenses(140000);
+  try {
+    withManyMlsNames(site, 200000);
+    const r = await main(['intake', 'validate', 'intake.yaml'], { env: ENV, cwd: site });
+    assert.doesNotMatch(r.stderr, /internal error/);
+    assert.equal(r.exitCode, 1, r.stderr);
+    const lines = r.stdout.split('\n');
+    const at = lines.findIndex((l) => l.startsWith('- `INTAKE-SCHEMA` intake.yaml') && l.includes('Too many schema errors to list; validation stopped'));
+    assert.ok(at >= 0, r.stdout.slice(0, 2000));
+    assert.equal(lines.filter((l) => l.startsWith('- `INTAKE-SCHEMA`')).length, 1);
+    assert.ok(lines[at + 1].startsWith(`  Fix: ${OVERFLOW_FIX} · id \`INTAKE-SCHEMA#`), lines[at + 1]);
+  } finally { removeCopy(site); }
+});
+
+test('Step 2.6: CONTENT-, INTAKE-, BRIEF- and DATA-SCHEMA carry the overflow fix; KNOWLEDGE-FRONTMATTER is reworded (its overflow stays KNOWLEDGE-FRONTMATTER)', async () => {
+  const { loadCoreRules } = await import('../src/data/load-data.js');
+  const rules = loadCoreRules(REPO_ROOT);
+  for (const id of ['CONTENT-SCHEMA', 'INTAKE-SCHEMA', 'BRIEF-SCHEMA', 'DATA-SCHEMA']) assert.equal(rules.get(id).fix, OVERFLOW_FIX, id);
+  assert.equal(rules.get('KNOWLEDGE-FRONTMATTER').fix, KNOWLEDGE_FIX);
+  // The knowledge case: a frontmatter schema issue at the root (where the overflow issue sits) maps to
+  // KNOWLEDGE-FRONTMATTER, whose Markdown Fix line now covers a stopped validation too.
+  const { issueRuleId } = await import('../src/data/load-data.js');
+  assert.equal(issueRuleId({ code: 'custom', path: [], message: 'Too many schema errors to list; validation stopped' }, 'KNOWLEDGE-FRONTMATTER'), 'KNOWLEDGE-FRONTMATTER');
+  const r = await main(['data', 'validate', 'test/fixtures/knowledge/bad-no-frontmatter.md'], { env: ENV, cwd: REPO_ROOT });
+  assert.equal(r.exitCode, 1);
+  // The Markdown reporter escapes `_` in Fix text.
+  assert.ok(r.stdout.includes(`  Fix: ${KNOWLEDGE_FIX.replace(/_/g, '\\_')} · id \`KNOWLEDGE-FRONTMATTER#`), r.stdout);
+});

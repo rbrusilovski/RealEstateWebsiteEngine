@@ -1,0 +1,24 @@
+# Federal-only profile for every state the engine does not support (Phase 2; niche report §4.2 engine
+# requirements and §4.10). It holds no state rules: only federal and national rules apply, and the
+# operator is warned that the state's own advertising rules need manual review.
+meta:
+  id: state-unsupported
+  title: Unsupported state (federal-only profile)
+  kind: state-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "HUD, Advertising and marketing (Fair Housing Act applies to all advertising)"
+      url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+      evidence_label: P
+      retrieved: 2026-12-15
+      locator: "Federal-only defaults; the unsupported-state policy is niche report §4.2 (engine requirements) and §4.10"
+  verify_note: "Niche report §4.2 engine requirements (\"MUST treat unsupported states as 'manual review required' with a generic federal-only footer plus a prominent warning to the operator\") and §4.10 (\"build allowed only with an explicit operator acknowledgment and federal-only defaults; output a 'rules to confirm' list\"). Re-read the HUD page for the federal baseline."
+state:
+  code: _unsupported
+  name: Unsupported state (federal-only profile)
+  regulator: "The state's real estate licensing authority (no rules for it are encoded)"
+  supported: false
+  operator_warning: "Manual review required: the engine has no rules for this state, so only federal and national rules are checked and the site gets a generic federal-only compliance footer. Acknowledge this before the build continues, and have the broker of record confirm the state's own advertising rules (license disclosures, team names, required notices) before launch."

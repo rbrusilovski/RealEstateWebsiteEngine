@@ -6,11 +6,21 @@ import { EngineError } from '../util/errors.js';
 export const REPORT_VERSION = 1;
 export const REPORT_KINDS = Object.freeze(['check', 'data-validate', 'data-stale', 'intake-validate', 'brief-validate', 'content-validate']);
 export const CHECK_STATUSES = Object.freeze(['ran', 'skipped', 'crashed']);
+/**
+ * Phase 2 Step 6.1: the broker-review line carried by every compliance report (JSON `disclaimer`, the first
+ * line of the Markdown report) and by the broker checklist: a report that includes a compliance finding, a
+ * finding from a `compliance.*` producer or a compliance rule to confirm, or in which a `compliance.*` check
+ * plugin ran (review round 1, C3).
+ */
+export const BROKER_REVIEW_LINE = 'Compliance checklist for review by your broker of record. Not legal advice.';
 
 export const reportSchema = z.strictObject({
   report_version: z.literal(REPORT_VERSION),
   kind: z.enum(REPORT_KINDS),
   tool: z.strictObject({ name: z.literal('re-engine'), version: z.string() }),
+  // Phase 2 Step 6.1 (optional, report_version 1): present only on a compliance report (isComplianceReport:
+  // a compliance finding or producer, a compliance rule to confirm, or a compliance.* plugin that ran).
+  disclaimer: z.literal(BROKER_REVIEW_LINE).optional(),
   generated_at: z.iso.datetime(),
   inputs: z.strictObject({
     dist: z.string().nullable(),
@@ -52,6 +62,10 @@ export const reportSchema = z.strictObject({
     sources: z.array(z.strictObject({
       title: z.string(), url: z.string().optional(), ref: z.string().optional(), evidence_label: z.enum(['P', 'S', 'E']),
     })),
+    // Phase 2 Step 2.4 (optional, report_version 1): why the rule is listed: `checklist-only`,
+    // `checked from Phase N` (rules no plugin evaluates), else its confidence, `unverified` or `secondary`
+    // (Step 6.1).
+    reason: z.string().min(1).optional(),
   })),
   data_versions: z.record(z.string(), z.int()),
   errors: z.array(z.strictObject({ code: z.string(), message: z.string() })),
@@ -157,11 +171,31 @@ export function truncationEvidence(left, { perRule, total }) {
   return ev;
 }
 
+const COMPLIANCE_PREFIX = 'compliance.';
+
+/**
+ * Step 6.1: whether a report carries the broker-review line. Review round 1 (C3; roadmap "every compliance
+ * output", §1.8 "Compliance answers carry the same header"): also when a `compliance.*` check plugin ran
+ * (`checks[]`, status `ran` or `crashed`) or a finding comes from a `compliance.*` producer, so a clean
+ * team-name pass or an unsupported-state result (engine-category findings) carries it too.
+ * @param {any[]} findings
+ * @param {boolean|undefined} compliance the run lists a compliance rule to confirm
+ * @param {any[]} checks the report's `checks[]`
+ */
+export function isComplianceReport(findings, compliance, checks = []) {
+  if (compliance === true) return true;
+  for (const f of findings) if (f.category === 'compliance' || String(f.check ?? '').startsWith(COMPLIANCE_PREFIX)) return true;
+  return checks.some((c) => String(c?.id ?? '').startsWith(COMPLIANCE_PREFIX) && c.status !== 'skipped');
+}
+
 /**
  * @param {{ kind: string, now: Date, inputs?: object, options?: object, checks?: any[], findings?: any[], rulesToConfirm?: any[],
  *   dataVersions?: Record<string, number>, errors?: any[], rules?: { get(id: string): any },
- *   limits?: { perRule?: number, total?: number } }} p
+ *   limits?: { perRule?: number, total?: number }, compliance?: boolean }} p
  *   `rules` holds REPORT-TRUNCATED (the engine core rules); it is needed only when the report is cut.
+ *   `compliance` (Step 6.1): the run lists a compliance rule to confirm; with it, with any finding of
+ *   category `compliance` or from a `compliance.*` producer, or with a `compliance.*` check that ran or
+ *   crashed in `checks` (review round 1, C3), the report carries `disclaimer`.
  */
 export function buildReport(p) {
   const findings = finalizeFindings(p.findings ?? []);
@@ -169,6 +203,7 @@ export function buildReport(p) {
     report_version: REPORT_VERSION,
     kind: p.kind,
     tool: { name: 're-engine', version: ENGINE_VERSION },
+    ...(isComplianceReport(findings, p.compliance, p.checks ?? []) ? { disclaimer: BROKER_REVIEW_LINE } : {}),
     generated_at: p.now.toISOString(),
     inputs: { dist: null, site: null, files: [], ...p.inputs },
     options: { release: false, only: [], browser: false, days: null, ...p.options },

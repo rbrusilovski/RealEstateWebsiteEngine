@@ -1,0 +1,10 @@
+# tx-good plus a listing page (listings/412-heron-way/) whose virtually staged photo has its label but no link to
+# the unaltered original (Phase 2 Step 5.3, niche §4.8): outside California this is best practice (NAR SoP 12-10),
+# so the check warns and the run passes.
+# Step 5.4: harbor-solo-tx's active listing 412-heron-way (status_date 2026-11-20, 25 days at the pinned clock)
+# and its statistic homes-closed-2025 (source.as_of 2026-01-05) are stale, so the run gives the warns
+# TX-LISTING-STATUS-STALE and STAT-STALE (exit stays 0); the client data is not edited to hide them.
+site: harbor-solo-tx
+exit: 0
+rules: []
+warn: [ALTERED-IMAGE, STAT-STALE, TX-LISTING-STATUS-STALE]

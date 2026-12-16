@@ -1,0 +1,5 @@
+# A compliant California team page set for the cove-team-ca client: every page shows the responsible
+# broker and the team, and every page that names a licensee shows their eight-digit DRE number (Step 3.4).
+site: cove-team-ca
+exit: 0
+rules: []

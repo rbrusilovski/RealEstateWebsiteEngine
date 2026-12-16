@@ -1,0 +1,5 @@
+# A Florida team whose name uses "Realty", which Fla. Admin. Code 61J2-10.026 bans in team names. The pages
+# are otherwise a compliant FL page set (fixture upkeep: later steps keep it failing only on FL-TEAM-NAME).
+site: ./site
+exit: 1
+rules: [FL-TEAM-NAME]

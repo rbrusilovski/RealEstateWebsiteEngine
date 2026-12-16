@@ -67,3 +67,11 @@ test('unknown keys and bad enums rejected; injected z works', () => {
   assert.deepEqual(paths(intake({ listing_mode: 'api' })), ['listing_mode']);
   assert.equal(createIntakeSchema({ z }).safeParse(intake({ operator: { name: 'Op' }, notes: 'n', site_url: 'https://okafor-homes.test' })).success, true);
 });
+
+test('mls.profile: optional kebab-case profile id, same rule as site.yaml (Step 2.5)', () => {
+  assert.equal(S.parse(intake()).mls.profile, undefined);
+  assert.equal(S.parse(intake({ mls: { names: ['X MLS'], profile: 'test-mls' } })).mls.profile, 'test-mls');
+  for (const bad of ['_strict-default', 'TEST', 'a b', '']) {
+    assert.deepEqual(paths(intake({ mls: { names: ['X MLS'], profile: bad } })), ['mls.profile'], bad);
+  }
+});

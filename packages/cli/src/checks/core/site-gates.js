@@ -1,8 +1,11 @@
 // core.site-gates (plan 6.7): CONTENT-TODO and BRIEF-UNAPPROVED-CHECK always; FIXTURE-CONTENT,
-// BRIEF-NOT-HUMAN-APPROVED and RELEASE-DATA-STALE only with --release.
+// BRIEF-NOT-HUMAN-APPROVED and RELEASE-DATA-STALE only with --release (RELEASE-DATA-STALE scoped to the
+// site's compliance rules, Phase 2 Step 6.2).
 import { documentTodos } from '../../site/todo.js';
 import { siteDocuments } from '../../site/load-site.js';
 import { toPointer } from '../../util/pointer.js';
+import { engineStale } from '../../data/stale.js';
+import { appliesTo } from '../../rules/registry.js';
 
 /** Paths of every `fixture: true` flag in a document (top level, licenses, anywhere). */
 export function fixtureFlags(value, p = [], out = []) {
@@ -64,13 +67,17 @@ export const siteGates = {
       });
     }
 
-    const stale = ctx.engine.stale;
+    // Phase 2 Step 6.2: only compliance data that applies to the site (its license states and segment,
+    // `appliesTo` with the run's scope) gates the release; a stale CA-only rule does not block a TX site.
+    // An empty scope (site.yaml did not validate) keeps every rule, the conservative choice.
+    const stale = engineStale(ctx.data, { now: ctx.options.now, applies: (r) => appliesTo(r, ctx.scope) });
     if (stale.stale) {
-      const first = stale.items[0];
+      const o = stale.oldestItem;
+      const what = o.kind === 'rule' ? `rule ${o.id}` : `file ${o.id}`;
       ctx.report('RELEASE-DATA-STALE', {
-        message: `Engine data is older than ${stale.days} days: ${stale.items.length} item${stale.items.length > 1 ? 's' : ''}, oldest last verified ${stale.oldest}; run re-engine data stale`,
-        location: { root: 'engine', file: first.path, field: first.field },
-        evidence: { oldest: stale.oldest, items: stale.items.length, limit_days: stale.days },
+        message: `Compliance data that applies to this site is older than ${stale.days} days: ${stale.items.length} item${stale.items.length > 1 ? 's' : ''}, oldest last verified ${o.date}: ${what} (${o.path}); run re-engine data stale`,
+        location: { root: 'engine', file: o.path, field: o.field },
+        evidence: { oldest: o.date, oldest_kind: o.kind, oldest_id: o.id, items: stale.items.length, limit_days: stale.days },
       });
     }
   },

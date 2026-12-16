@@ -20,12 +20,28 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
     posts/<id>.md           frontmatter = post; body required
     market-reports/<id>.md  frontmatter = market report; body required
   media/                    images, referenced relative to the content file (Astro image() convention),
-                            e.g. ../../media/people/maren-okafor.png
+                            e.g. ../../media/people/maren-okafor.png; media/realtor-marks/ holds the
+                            official Block R file a REALTOR® member uploads (Phase 2 Step 4.2)
 ```
 
 - `intake.yaml` is the onboarding record; after scaffolding, `content/site/site.yaml` is authoritative for
   builds and `check`. Phase 2 identity checks (team name, state identity elements) run on site content as
-  well as on intake.
+  well as on intake: `content validate` and `check --site` check `identity.team.name` against each license
+  state's team-name rule (`compliance.team-name`, `docs/contracts/check-plugins.md`), and `check --site`
+  checks the built pages against the brokerage identity, team and people's licenses in site content
+  (`compliance.identity`, Step 3.4), including that each California licensee's license number in their
+  people file has eight digits; Step 3.5 adds the state's required links (`compliance.required-links`; New
+  York's homepage link goes to `identity.brokerage.website` when set) and license-type labels
+  (`compliance.license-labels`: the people files' `role_title` and `licenses[].type`, and `site_url`).
+  Step 4.1 adds the fair-housing copy linter (`compliance.fair-housing`): `content validate` flags terms of
+  `data/compliance/fair-housing-terms.yaml` in every content entry's string values and Markdown body
+  (`FH-*`, confirm, so the run exits 1 until the flag is acknowledged in `site.yaml`
+  `compliance.acknowledged`), and `check` flags them in the built pages.
+  Step 4.2 adds `compliance.realtor` (`check --site`): `is_realtor_member` decides whether the REALTOR® mark
+  rules apply (member) or any use of the term or the Block R logo is reported (non-member); a member's
+  official Block R file is uploaded to `media/realtor-marks/` in the client folder, and the built site's logo
+  must be byte-for-byte that file; a member's site shows the firm name on every page and, on one page, the
+  firm name with every `identity.license_states` state.
 - Entry id = file name without extension; it must be lower-case words joined by hyphens.
 - Every collection directory is optional except `site/`. A missing `content/site/site.yaml`, or a second
   file in `content/site/`, is `CONTENT-LAYOUT-SITE-MISSING` (blocker).
@@ -52,7 +68,7 @@ cross-field rules): `packages/schema/json/*.schema.json`. `schema_version` is `1
 
 | Collection | Fields | Cross-field rules (enforced by Zod and the CLI) |
 |---|---|---|
-| site | schema_version*, fixture, locale, site_url*, segment* (7 values), display_name*, identity* (brokerage, team, license_states, primary_people), is_realtor_member*, mls*, listing_mode*, texts_leads*, ccpa*, nap*, contact*, markets*, profiles (default []), brokerage_constraints, analytics*, compliance.acknowledged | team segment needs identity.team; idx_vendor needs MLS names and vendor; no duplicate license states; analytics `ad_pixels` may only be `false` and unknown analytics keys (such as a pixel id) are rejected (N46); web-vitals needs an endpoint |
+| site | schema_version*, fixture, locale, site_url*, segment* (7 values), display_name*, identity* (brokerage, team, license_states, primary_people), is_realtor_member*, mls* (names, idx_vendor, profile), listing_mode*, texts_leads*, ccpa*, nap*, contact*, markets*, profiles (default []), brokerage_constraints, analytics*, compliance.acknowledged | team segment needs identity.team; idx_vendor needs MLS names and vendor; no duplicate license states; analytics `ad_pixels` may only be `false` and unknown analytics keys (such as a pixel id) are rejected (N46); web-vitals needs an endpoint |
 | people | schema_version*, fixture, full_name*, display_name, role_title, is_licensed*, licenses, headshot* (or TODO), contact, languages, designations, interview, order | licensed person needs a license; headshot needs credit and real-photo provenance |
 | listings | schema_version*, fixture, address*, display_address, status*, status_date, client_role* (`listing`, `buyer`, `both`), prior_firm_name, agent* (person id), neighborhood (neighborhood id), seller_authorization*, photo_rights*, rights_note, source, price, facts*, images, mls_number | closed/sold need status_date; active/pending must be the agent's own listing, need seller_authorization true, a price and an image, and may not set prior_firm_name; photo_rights mls needs rights_note |
 | claims | schema_version*, fixture, kind*, label*, value*, unit, source* (name, as_of, url), method_note, person | statistics need a source with as_of (N08) |
@@ -70,6 +86,17 @@ place (owned or licensed rights; no stock, illustration or AI provenance).
 References checked by `content validate` and `check --site` (`CONTENT-REF`): listing `agent` and
 `neighborhood`, post and market-report `author`, claim and review `person`, site
 `identity.primary_people[]` and `identity.team.members[]`.
+
+## MLS profile (`mls.profile`, Phase 2)
+
+`site.yaml` `mls.profile` (optional) names the MLS profile the site's listings follow: the kebab-case
+`meta.id` of an `mls-profile` data file under `data/compliance/mls/` (`docs/contracts/data-files.md`).
+Absent means `strict-default`, the id of `data/compliance/mls/_strict-default.yaml` (exported as
+`DEFAULT_MLS_PROFILE` by `@website-engine/schema`). The schema checks the id's shape (`CONTENT-SCHEMA`);
+`content validate`, `intake validate` (for `intake.yaml` `mls.profile`) and `check --site` (for
+`site.yaml` and the site's `intake.yaml`) report a named id that is not the `meta.id` of a loaded
+`mls-profile` file as `MLS-PROFILE-UNKNOWN` (blocker, non-suppressible) at `/mls/profile`. The validate
+commands load engine data only when a profile is named, so invalid engine data then exits 2 as in `check`.
 
 Local paths (`src`, and `original_url` when it is not a URL) are checked in this order (C9): lexical
 containment in the site root (`CONTENT-PATH-ESCAPE`), existence (`CONTENT-IMAGE-MISSING`), then real-path

@@ -1,0 +1,37 @@
+# Example MLS profile (Phase 2 Step 5.1): the NNRMLS 2025 IDX display rules that niche report §3.1 uses as its
+# concrete example. It is an EXAMPLE ONLY: it shows how one MLS's rules map onto the profile fields, and a
+# client whose MLS is NNRMLS must still confirm every value against the MLS's current rules. Profiles carry
+# only their `mls` header (decision D-011): the IDX rules are defined once in `_strict-default.yaml`, and
+# compliance.idx falls back to the strict default's value for any value left null here (the report quotes no
+# NNRMLS icon file, copyright notice or disclaimer text).
+meta:
+  id: example-nnrmls
+  title: "Example MLS profile: NNRMLS 2025 IDX display rules (an example only, not a verified profile)"
+  kind: mls-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "NNRMLS Rules and Regulations (effective 2025-08-20), IDX §12 and §6"
+      url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Example only: one MLS's 2025 rules (NNRMLS, effective 2025-08-20) as summarised in niche report §3.1 \"Typical IDX display rules\"; it is not a verified profile for any client. Before a client uses it, re-read the NNRMLS rules PDF and fill in the icon file, copyright notice and disclaimer text the MLS requires."
+mls:
+  listing_firm_attribution:
+    required: true
+    size_rule: Reasonably prominent location, in type not smaller than the median type used for listing data.
+  mls_icon_url: null
+  copyright_notice: null
+  disclaimer_text: null
+  refresh_hours: 12
+  last_updated_display: false
+  sold_display_allowed: true
+  sold_display_years: 3
+  confidential_fields: [showing_instructions, security_info, listing_agreement_type]
+  compensation_display: false
+  avm_opt_out_supported: true
+  comments_opt_out_supported: true
+  example: true
+  label: "NNRMLS 2025 IDX display rules (example only: one MLS's 2025 rules, not a verified profile for any client)"

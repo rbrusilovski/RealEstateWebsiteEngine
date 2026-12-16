@@ -1,0 +1,149 @@
+# Florida state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (Florida, FREC). Step 3.4 adds the identity rules.
+# Version 5 (Step 7.3, D-017/D-019) adds FL-IDENTITY-UNMARKED, the confirm twin of FL-IDENTITY for a contact point
+# outside every contact area (no params; the plugin reads FL-IDENTITY's).
+meta:
+  id: state-fl
+  title: Florida state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 5
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+      url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising"
+      url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read Fla. Admin. Code 61J2-10.025 and 61J2-10.026 (niche report §4.2, Florida bullet, and §9, Florida column); confirm the regulator and every rule below."
+state:
+  code: FL
+  name: Florida
+  regulator: Florida Real Estate Commission (FREC)
+  supported: true
+rules:
+  - id: FL-TEAM-NAME
+    title: Florida team name
+    description: "A Florida team name may use \"team\" or \"group\" and must not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty or similar terms (Fla. Admin. Code 61J2-10.026)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [FL]
+    params:
+      allowed: [team, group]
+      banned: [agency, associates, brokerage, brokers, company, corporation, corp., inc., llc, lp, llp, partnership, properties, property, real estate, realty]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: \"Team names may use 'team' or 'group' ... and may not include Agency, Associates, Brokerage, Brokers, Company, Corporation, Corp., Inc., LLC, LP, LLP, Partnership, Properties, Property, Real Estate, Realty, or similar\" (also §9, Team-name rules row, Florida column). Re-read 61J2-10.026; the rule's list ends in \"or similar\", so the broker confirms names the list does not cover."
+    non_suppressible: true
+    fix: "Rename the team without any of the listed business-entity or brokerage terms, using \"team\" or \"group\" (for example \"Delgado Team\"); confirm the name with your broker of record."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: FL-IDENTITY
+    title: Florida brokerage name next to each contact point
+    description: "On internet advertising the licensed name of the Florida brokerage firm is adjacent to or immediately above or below each point of contact information (Fla. Admin. Code 61J2-10.025(1), (3)(a))."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [FL]
+      pages: [all]
+    params:
+      placement: contact-points
+      elements: [brokerage]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "61J2-10.025(1), (3)(a)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked as the same block (docs/contracts/compliance-markup.md); computed distance is Phase 3's. Re-read 61J2-10.025."
+    non_suppressible: true
+    fix: "Put the brokerage's licensed name in the same block as every phone number, e-mail link and contact form (directly above, below or beside it)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: FL-IDENTITY-UNMARKED
+    title: "Florida contact point outside a contact area: brokerage name placement to confirm"
+    description: "A phone number, e-mail link or contact form outside every data-re-contact-area and identity line does not have the licensed name of the Florida brokerage firm in its own block, and the name appears elsewhere on the page. Whether it is adjacent to or immediately above or below that contact point (Fla. Admin. Code 61J2-10.025(1), (3)(a)) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [FL]
+      pages: [all]
+    # No params: the plugin reads the params of FL-IDENTITY.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.025, Advertising"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-025
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "61J2-10.025(1), (3)(a)"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of FL-IDENTITY (D-017, D-018, D-019): compliance.identity reports it, reading FL-IDENTITY's params, for an unmarked contact point whose block lacks a required element that the page shows elsewhere; an element missing from the whole page stays FL-IDENTITY, and a contact point in a contact area or identity line is judged by FL-IDENTITY alone. Re-read 61J2-10.025, as for FL-IDENTITY."
+    non_suppressible: true
+    fix: "Wrap each contact point and the brokerage's licensed name in one data-re-contact-area (or an identity line), as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: FL-TEAM-NAME-SIZE
+    title: Florida team name not larger than the brokerage name
+    description: "A Florida team name is not in larger print than the brokerage name (Fla. Admin. Code 61J2-10.026)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [FL]
+      pages: [all]
+    params:
+      max_ratio_to_brokerage: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "Fla. Admin. Code 61J2-10.026, Team or group advertising (print size)"
+        url: https://www.law.cornell.edu/regulations/florida/Fla-Admin-Code-Ann-R-61J2-10-026
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, Florida bullet: team names \"must not be in larger print than the brokerage name\" (also §9, Team-name rules row, Florida column, and §4.2 engine requirements: \"FL team name ≤ brokerage name\"). Re-read 61J2-10.026."
+    non_suppressible: true
+    fix: "Render the team name no larger than the brokerage name wherever both appear (the template's compliance type tokens do this)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: FL-PROTECTED-CLASSES
+    title: Florida protected classes beyond the federal list
+    description: "Florida and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no Florida list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [FL]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "Florida Realtors, Fair Housing Act: words matter in advertisements (local source-of-income rules)"
+        url: https://floridarealtors.org/news-media/news-articles/2020/05/fair-housing-act-words-matter-advertisements
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, Florida column: \"+ FL; local source-of-income rules [S]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes Florida and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
+    knowledge:
+      - knowledge/compliance/fair-housing.md

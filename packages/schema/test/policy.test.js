@@ -77,6 +77,16 @@ test('meta policy', () => {
   assert.deepEqual(checkMetaPolicy({ ...engMeta, last_verified: '2030-01-01' }, { now: '2026-12-15' }).map((i) => i.rule), ['DATA-SEVERITY-POLICY']);
 });
 
+test('meta policy, compliance domain: header facts need url sources with retrieved (Step 2.1)', () => {
+  const refOnly = { title: 'Niche report', ref: 'docs/research/niche.md#4.1', evidence_label: 'P' };
+  assert.deepEqual(checkMetaPolicy({ ...compMeta, sources: [P, refOnly] }, { now: '2026-12-15' }).map((i) => [i.rule, i.path]), [['DATA-SOURCES-MISSING', ['sources', '1']]]);
+  assert.deepEqual(checkMetaPolicy({ ...compMeta, sources: [{ ...refOnly, url: 'https://law.test/s1' }] }, { now: '2026-12-15' }).map((i) => i.rule), ['DATA-SOURCES-MISSING']);
+  assert.deepEqual(checkMetaPolicy({ ...compMeta, sources: [{ ...P, ref: 'docs/research/niche.md#4.1' }] }, { now: '2026-12-15' }), [], 'a ref may be added to a url source');
+  assert.deepEqual(checkMetaPolicy({ ...engMeta, sources: [refOnly] }, { now: '2026-12-15' }), [], 'other domains keep ref sources');
+  const two = checkMetaPolicy({ ...compMeta, sources: [refOnly, refOnly] }, { now: '2026-12-15' });
+  assert.equal(two.length, 1, 'one finding per meta (C10)');
+});
+
 test('issue path mapping (C10)', () => {
   assert.equal(ruleIdForIssuePath(['rules', 0, 'sources']), 'DATA-SOURCES-MISSING');
   assert.equal(ruleIdForIssuePath(['rules', 0, 'sources', 0, 'url']), 'DATA-SOURCES-MISSING');

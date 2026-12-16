@@ -1,0 +1,74 @@
+# Fictional fixture client (R11): The Rivera Group, Marisol Coast Realty, in fictional Marisol Cove, CA.
+schema_version: 1
+fixture: true
+segment: team
+display_name: The Rivera Group, Marisol Coast Realty
+brokerage:
+  licensed_name: Marisol Coast Realty Inc.
+  license_number: "01999100"
+  phone: (805) 555-0110
+  address:
+    street: 240 Esplanade Row
+    city: Marisol Cove
+    state: CA
+    postal_code: "93999"
+team:
+  name: Rivera Group
+  registered: true
+people:
+  - id: lucia-rivera
+    full_name: Lucia Rivera
+    is_licensed: true
+    role_title: Salesperson, team lead
+    licenses:
+      - state: CA
+        type: salesperson
+        number: "01999101"
+        fixture: true
+    contact:
+      phone: (805) 555-0111
+      email: lucia@rivera-group.test
+  - id: theo-banerjee
+    full_name: Theo Banerjee
+    is_licensed: true
+    role_title: Salesperson
+    licenses:
+      - state: CA
+        type: salesperson
+        number: "01999102"
+        fixture: true
+    contact:
+      phone: (805) 555-0112
+      email: theo@rivera-group.test
+license_states: [CA]
+is_realtor_member: true
+mls:
+  names: [Marisol Coast MLS (fictional)]
+  display_rules_received: false
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+markets:
+  - name: Marisol Cove
+    kind: city
+    state: CA
+  - name: Tidepool Terrace
+    kind: neighborhood
+    state: CA
+contact:
+  phone: (805) 555-0111
+  email: lucia@rivera-group.test
+site_url: https://rivera-group.test
+raw_material:
+  interview: collected
+  headshots: collected
+  reviews: requested
+  closed_deals: requested
+  statistics: not_applicable
+  neighborhoods: requested
+  photos: requested
+operator:
+  name: Fixture Operator
+notes: Fictional test client. Every name, number and address is invented.

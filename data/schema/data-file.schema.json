@@ -19,7 +19,10 @@
         "kind": {
           "type": "string",
           "enum": [
-            "rules"
+            "rules",
+            "state-profile",
+            "mls-profile",
+            "term-list"
           ]
         },
         "domain": {
@@ -239,6 +242,71 @@
                   ]
                 }
               },
+              "exclude_states": {
+                "minItems": 1,
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "AL",
+                    "AK",
+                    "AZ",
+                    "AR",
+                    "CA",
+                    "CO",
+                    "CT",
+                    "DE",
+                    "FL",
+                    "GA",
+                    "HI",
+                    "ID",
+                    "IL",
+                    "IN",
+                    "IA",
+                    "KS",
+                    "KY",
+                    "LA",
+                    "ME",
+                    "MD",
+                    "MA",
+                    "MI",
+                    "MN",
+                    "MS",
+                    "MO",
+                    "MT",
+                    "NE",
+                    "NV",
+                    "NH",
+                    "NJ",
+                    "NM",
+                    "NY",
+                    "NC",
+                    "ND",
+                    "OH",
+                    "OK",
+                    "OR",
+                    "PA",
+                    "RI",
+                    "SC",
+                    "SD",
+                    "TN",
+                    "TX",
+                    "UT",
+                    "VT",
+                    "VA",
+                    "WA",
+                    "WV",
+                    "WI",
+                    "WY",
+                    "DC",
+                    "PR",
+                    "GU",
+                    "VI",
+                    "AS",
+                    "MP"
+                  ]
+                }
+              },
               "pages": {
                 "type": "array",
                 "items": {
@@ -248,9 +316,12 @@
                     "home",
                     "contact",
                     "listing",
+                    "listings-index",
                     "person",
                     "neighborhood",
-                    "post"
+                    "post",
+                    "legal",
+                    "other"
                   ]
                 }
               }
@@ -338,6 +409,25 @@
           "non_suppressible": {
             "default": false,
             "type": "boolean"
+          },
+          "deferred": {
+            "type": "object",
+            "properties": {
+              "phase": {
+                "type": "integer",
+                "minimum": 3,
+                "maximum": 7
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 10
+              }
+            },
+            "required": [
+              "phase",
+              "reason"
+            ],
+            "additionalProperties": false
           },
           "fix": {
             "type": "string",

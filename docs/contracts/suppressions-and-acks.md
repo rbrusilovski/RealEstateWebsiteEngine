@@ -55,7 +55,7 @@ Which rules can be suppressed: only rules with `non_suppressible: false`. Every 
 non-suppressible (policy), and so is every Phase 1 engine and gate rule except `HTML-ONE-H1` and
 `HTML-PARSE-ERROR`.
 
-## Acknowledgments (`site.yaml` → `compliance.acknowledged[]`)
+## Acknowledgments (`site.yaml` → `compliance.acknowledged[]`, `intake.yaml` → `acknowledgments[]`)
 
 ```yaml
 compliance:
@@ -69,9 +69,21 @@ compliance:
 ```
 
 `intake.acknowledgments` is reserved for onboarding decisions (an unsupported state or segment the
-operator accepts) and is consumed by `intake validate` from Phase 2; Phase 1 validates its shape and
-otherwise ignores it. `site.yaml` `compliance.acknowledged` is for `check` findings.
+operator accepts, `docs/contracts/intake-and-brief.md`) and is consumed by `intake validate` from Phase 2
+(Step 3.3); it takes the same entries as `site.yaml` `compliance.acknowledged`.
 
 Matching open `confirm` findings become `acknowledged` and no longer fail the run. An acknowledgment that
-matches nothing, or names a rule whose severity is not `confirm`, gives `ACK-UNUSED` (info) and changes
-nothing. Acknowledgments and suppressions apply only in `check`, not in the validate commands.
+matches nothing, or names a rule that is unknown or whose severity is not `confirm`, gives `ACK-UNUSED`
+(info, at the acknowledgment's line) and changes nothing. Acknowledgments are applied after the findings
+have their final ids, so a `target` may name a suffixed duplicate (`RULE#h-2`).
+
+Where each list applies (Phase 2 Step 3.3):
+
+| Command | Acknowledgments applied | `ACK-UNUSED` |
+|---|---|---|
+| `check --site` | `site.yaml` `compliance.acknowledged` only (site.yaml is authoritative after scaffolding; Phase 4's `new` copies intake acknowledgments into it) | yes |
+| `intake validate` | `intake.yaml` `acknowledgments` | yes (root `input`, `/acknowledgments/<n>`) |
+| `content validate` | `site.yaml` `compliance.acknowledged` | no: only `check` sees every finding, so an acknowledgment aimed at a `check` finding is not unused here |
+| `brief validate`, `check` without `--site` | none | no |
+
+Suppressions apply only in `check --site`, never in the validate commands.

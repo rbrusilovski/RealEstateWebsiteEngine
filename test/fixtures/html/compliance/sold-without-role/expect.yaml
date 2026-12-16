@@ -1,0 +1,11 @@
+# tx-good with its sold page changed: 88 Pelican Court (closed, client_role buyer in harbor-solo-tx) is shown as
+# "Sold by Maren Okafor" with no role in the sale (Phase 2 Step 5.2, niche §2.4: no "Sold by [agent]" without a
+# role). The listing is a closed transaction the client took part in, so NAR-12-7 is not broken; the status label
+# ("Sold") is shown.
+# Step 5.4: harbor-solo-tx's active listing 412-heron-way (status_date 2026-11-20, 25 days at the pinned clock)
+# and its statistic homes-closed-2025 (source.as_of 2026-01-05) are stale, so the run gives the warns
+# TX-LISTING-STATUS-STALE and STAT-STALE (exit stays 0); the client data is not edited to hide them.
+site: harbor-solo-tx
+exit: 1
+rules: [LISTING-SOLD-ROLE]
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]

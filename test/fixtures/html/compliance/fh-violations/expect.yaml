@@ -1,0 +1,17 @@
+# The Texas good page set plus a neighborhood page whose copy breaks every category of the fair-housing term
+# list once (Phase 2 Step 4.1). The linter flags (confirm, plan A5), so the run exits 1 with exactly the ten
+# FH-* rules; the guard phrases on the same page ("family room", "walk-in closet", "near the park") are not
+# flagged.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - FH-DEMOGRAPHICS-RATINGS
+  - FH-DISABILITY
+  - FH-EXCLUSIVITY
+  - FH-FAMILIAL-STATUS
+  - FH-OCCUPANTS
+  - FH-RACE-NATIONAL-ORIGIN
+  - FH-RELIGION
+  - FH-SAFETY-CODE-WORDS
+  - FH-SEX-ORIENTATION-GENDER
+  - FH-SOURCE-OF-INCOME

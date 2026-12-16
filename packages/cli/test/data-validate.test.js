@@ -6,6 +6,7 @@ import path from 'node:path';
 import { main } from '../src/main.js';
 import { loadData, loadCoreRules, loadEngineData, deepFreeze } from '../src/data/load-data.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
+import { runCli } from '../../../test/helpers/run-cli.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const run = (args, env = {}) => main(args, { env: { ...ENV, ...env }, cwd: REPO_ROOT });
@@ -18,6 +19,10 @@ function tempEngine() {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.copyFileSync(path.join(REPO_ROOT, rel), path.join(dir, rel));
   }
+  // Step 3.2: registered compliance plugins declare rules that live in data/compliance/ (as makeEngineRoot).
+  fs.cpSync(path.join(REPO_ROOT, 'data', 'compliance'), path.join(dir, 'data', 'compliance'), { recursive: true });
+  // Step 6.4: the compliance rules' `knowledge` paths must resolve inside the engine root.
+  fs.cpSync(path.join(REPO_ROOT, 'knowledge', 'compliance'), path.join(dir, 'knowledge', 'compliance'), { recursive: true });
   return dir;
 }
 
@@ -34,6 +39,12 @@ const BAD = {
   'bad-unknown-kind.yaml': ['DATA-SCHEMA'],
   'bad-compliance-category-outside-domain.yaml': ['DATA-SEVERITY-POLICY'], // J1-26
   'bad-future-retrieved.yaml': ['DATA-SEVERITY-POLICY'], // J2-7
+  // Phase 2 Step 2.1: state-profile, mls-profile and term-list kinds and the compliance meta provenance rule.
+  'bad-state-profile-unsupported-no-warning.yaml': ['DATA-SCHEMA'],
+  'bad-mls-profile-missing-field.yaml': ['DATA-SCHEMA'],
+  'bad-mls-profile-engine-confidence.yaml': ['DATA-CONFIDENCE-INVALID'],
+  'bad-term-list-exhaustive.yaml': ['DATA-SCHEMA'],
+  'bad-term-list-meta-ref-source.yaml': ['DATA-SOURCES-MISSING'],
 };
 
 for (const [file, expected] of Object.entries(BAD)) {
@@ -48,6 +59,34 @@ for (const [file, expected] of Object.entries(BAD)) {
     assert.ok(rep.findings[0].location.line >= 1);
   });
 }
+
+test('every good-*/bad-* data fixture through the CLI binary: good exit 0, bad exit 1 with its rule id', () => {
+  const dir = fixture('data');
+  const files = fs.readdirSync(dir).filter((f) => /^(good|bad)-.*\.yaml$/.test(f)).sort();
+  const good = files.filter((f) => f.startsWith('good-'));
+  const bad = files.filter((f) => f.startsWith('bad-'));
+  assert.deepEqual(bad, Object.keys(BAD).sort(), 'every bad data fixture has an expected rule id in BAD');
+  for (const k of ['good-state-profile.yaml', 'good-state-profile-unsupported.yaml', 'good-mls-profile.yaml', 'good-term-list.yaml']) assert.ok(good.includes(k), k);
+  for (const f of good) {
+    const r = runCli(['data', 'validate', `test/fixtures/data/${f}`, '--format', 'json']);
+    assert.equal(r.code, 0, `${f}: ${r.stdout}${r.stderr}`);
+    assert.deepEqual(r.json().findings, [], f);
+  }
+  for (const f of bad) {
+    const r = runCli(['data', 'validate', `test/fixtures/data/${f}`, '--format', 'json']);
+    assert.equal(r.code, 1, `${f}: ${r.stderr}`);
+    assert.deepEqual([...new Set(r.json().findings.map((x) => x.rule))].sort(), BAD[f], f);
+  }
+});
+
+test('new kinds load into the DataSet with their headers as body keys (Step 2.1)', () => {
+  const ds = loadData(['state-profile.yaml', 'state-profile-unsupported.yaml', 'mls-profile.yaml', 'term-list.yaml'].map((n) => fixture(`data/good-${n}`)), { engineRoot: REPO_ROOT, meta: loadCoreRules(REPO_ROOT), now: '2026-12-15' });
+  assert.deepEqual(ds.issues, []);
+  assert.deepEqual(ds.byKind('state-profile').map((f) => f.body.state.code).sort(), ['TX', '_unsupported']);
+  assert.equal(ds.byKind('mls-profile')[0].body.mls.refresh_hours, 12);
+  assert.equal(ds.byKind('term-list')[0].body.not_exhaustive, true);
+  assert.ok(ds.rules.has('FX-STATE-RULE'), 'rules in a state profile join the registry');
+});
 
 test('good compliance file and the engine core rules validate clean', async () => {
   for (const p of ['test/fixtures/data/good-compliance-rules.yaml', 'data/engine/core-rules.yaml']) {
@@ -105,7 +144,7 @@ test('--out-dir writes report.md and report.json', async () => {
     const r = await run(['data', 'validate', 'data/engine/core-rules.yaml', '--out-dir', path.join(out, 'nested')]);
     assert.equal(r.exitCode, 0);
     assert.equal(fs.readFileSync(path.join(out, 'nested', 'report.md'), 'utf8'), r.stdout);
-    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 4);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(out, 'nested', 'report.json'), 'utf8')).data_versions['core-rules'], 8); // Phase 2 Steps 2.5, 2.6 and 3.3 bumped core-rules to version 7, Step 6.2 (RELEASE-DATA-STALE wording) to 8
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
 
@@ -159,6 +198,33 @@ test('default paths cross-check producers and plugin-declared rules', () => {
     engineRoot: root, meta, crossCheck: { plugins: [
       { id: 'core.html-basics', rules: ['HTML-PARSE', 'HTML-PARSE-ERROR', 'HTML-LANG', 'HTML-ONE-H1'] },
       { id: 'core.site-gates', rules: ['CONTENT-TODO', 'NOPE-MISSING'] },
+      // Step 3.2: the repo's compliance data needs its producer too.
+      { id: 'compliance.team-name', rules: ['CA-TEAM-NAME', 'FL-TEAM-NAME', 'NY-TEAM-NAME', 'TX-TEAM-NAME', 'WA-TEAM-NAME'] },
+      // Step 3.3: the engine rules it produces live in core-rules.yaml.
+      { id: 'compliance.state-support', rules: ['INTAKE-STATE-UNSUPPORTED', 'INTAKE-SEGMENT-UNSUPPORTED', 'STATE-MANUAL-REVIEW'] },
+      // Step 3.4: the identity rules of the state profiles.
+      { id: 'compliance.identity', rules: ['CA-IDENTITY', 'CA-LICENSE-NUMBER', 'CA-TEAM-LICENSE', 'FL-IDENTITY', 'NY-IDENTITY', 'TX-IDENTITY', 'WA-IDENTITY'] },
+      // Step 3.5: the required-link and license-label rules of the TX and NY profiles.
+      { id: 'compliance.required-links', rules: ['NY-BROKER-SITE-LINK', 'NY-HOUSING-NOTICE', 'TX-CPN-LINK', 'TX-IABS-LINK'] },
+      { id: 'compliance.license-labels', rules: ['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE'] },
+      // Step 4.1: the fair-housing term list's FH-* rules.
+      { id: 'compliance.fair-housing', rules: ['FH-DEMOGRAPHICS-RATINGS', 'FH-DISABILITY', 'FH-EXCLUSIVITY', 'FH-FAMILIAL-STATUS', 'FH-OCCUPANTS', 'FH-RACE-NATIONAL-ORIGIN', 'FH-RELIGION', 'FH-SAFETY-CODE-WORDS', 'FH-SEX-ORIENTATION-GENDER', 'FH-SOURCE-OF-INCOME'] },
+      // Step 4.2: the REALTOR® marks and NAR Article 12 rules.
+      { id: 'compliance.realtor', rules: ['NAR-12-5', 'NAR-12-9', 'REALTOR-ADJACENT', 'REALTOR-BLOCK-R', 'REALTOR-CASE', 'REALTOR-DESCRIPTOR', 'REALTOR-FOOTNOTE', 'REALTOR-NON-MEMBER'] },
+      // Step 4.3: the "free" claims and Regulation Z rules.
+      { id: 'compliance.free-claims', rules: ['NAR-12-1'] },
+      { id: 'compliance.reg-z', rules: ['REGZ-RATE-NO-APR', 'REGZ-TERM-MENTION', 'REGZ-TRIGGER'] }, // REGZ-TERM-MENTION: review round 1 C1; REGZ-RATE-NO-APR: round-2 research (D-014)
+      // Step 4.4: the EHO statement and the SMS consent markup rules.
+      { id: 'compliance.eho', rules: ['EHO-STATEMENT'] },
+      { id: 'compliance.consent', rules: ['CONSENT-SMS-DISCLOSURE', 'CONSENT-SMS-SEPARATE', 'CONSENT-SMS-UNCHECKED'] },
+      // Step 5.1: the IDX display rules (mls/_strict-default.yaml and federal.yaml).
+      { id: 'compliance.idx', rules: ['IDX-COPYRIGHT', 'IDX-DISCLAIMER', 'IDX-LISTING-FIRM', 'IDX-MLS-ICON', 'IDX-NO-COMPENSATION', 'IDX-NO-CONFIDENTIAL'] },
+      // Step 5.2: the sold-claim, status-label and MLS photo rules (nar-code.yaml).
+      { id: 'compliance.listings', rules: ['LISTING-MLS-PHOTO-RIGHTS', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL', 'NAR-12-7'] },
+      // Step 5.3: the altered-image rules (states/CA.yaml and federal.yaml).
+      { id: 'compliance.altered-images', rules: ['ALTERED-IMAGE', 'CA-ALTERED-IMAGE'] },
+      // Step 5.4: the staleness rules (states/TX.yaml and nar-code.yaml; D-012).
+      { id: 'compliance.staleness', rules: ['LISTING-STATUS-STALE', 'STAT-STALE', 'TX-LISTING-STATUS-STALE'] },
     ] },
   });
   assert.deepEqual(ds.issues.map((f) => f.rule), ['DATA-UNKNOWN-REF']);
@@ -182,7 +248,10 @@ test('knowledge rule_ids must exist in the loaded rules', async () => {
 test('DataSet: byId, byKind, rules registry, deep-frozen files', () => {
   const ds = loadEngineData(REPO_ROOT);
   assert.equal(ds.byId('core-rules').meta.kind, 'rules');
-  assert.equal(ds.byKind('rules').length, 1);
+  // Step 4.1: data/compliance/federal.yaml is the second `rules` file; the term list is its own kind.
+  // Step 4.2: nar-code.yaml and realtor-marks.yaml are `rules` files too; Step 4.4: consent.yaml.
+  assert.deepEqual(ds.byKind('rules').map((f) => f.meta.id).sort(), ['consent', 'core-rules', 'federal', 'nar-code', 'realtor-marks', 'reg-z-triggers']);
+  assert.deepEqual(ds.byKind('term-list').map((f) => f.meta.id), ['fair-housing-terms']);
   assert.ok(ds.rules.has('HTML-LANG'));
   assert.equal(ds.byId('nope'), undefined);
   assert.throws(() => { ds.files[0].meta.id = 'x'; }, TypeError);
@@ -321,7 +390,6 @@ test('J2-5: a symlinked rule file in engine data -> data validate exit 1, check 
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
   try {
     fs.copyFileSync(fixture('data/good-compliance-rules.yaml'), path.join(other, 'rules.yaml'));
-    fs.mkdirSync(path.join(root, 'data', 'compliance'));
     fs.symlinkSync(path.join(other, 'rules.yaml'), path.join(root, 'data', 'compliance', 'tx.yaml'));
     const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
     assert.equal(v.exitCode, 1, v.stderr);
@@ -341,11 +409,12 @@ test('J2-5: a symlinked directory under the data root -> DATA-SCHEMA, its files 
   const other = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-target-'));
   try {
     fs.copyFileSync(fixture('data/bad-missing-sources.yaml'), path.join(other, 'bad.yaml'));
-    fs.symlinkSync(other, path.join(root, 'data', 'compliance'));
+    // Step 3.2: the link sits inside data/compliance/, which now holds the repo's real compliance data.
+    fs.symlinkSync(other, path.join(root, 'data', 'compliance', 'linked'));
     const v = await run(['data', 'validate', '--format', 'json'], { RE_ENGINE_ROOT: root });
     assert.equal(v.exitCode, 1, v.stderr);
     const f = JSON.parse(v.stdout).findings;
-    assert.deepEqual(f.map((x) => [x.rule, x.location.file]), [['DATA-SCHEMA', 'data/compliance']]);
+    assert.deepEqual(f.map((x) => [x.rule, x.location.file]), [['DATA-SCHEMA', 'data/compliance/linked']]);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
     fs.rmSync(other, { recursive: true, force: true });

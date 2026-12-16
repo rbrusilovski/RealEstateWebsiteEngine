@@ -1,0 +1,5 @@
+# A compliant Washington solo page set for the cascade-solo-wa client: every page shows the firm's licensed
+# name and the broker's licensed name (WAC 308-124B-210, DOL guidelines; Step 3.4).
+site: cascade-solo-wa
+exit: 0
+rules: []

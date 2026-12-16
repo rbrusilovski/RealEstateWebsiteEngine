@@ -1,10 +1,17 @@
-// `re-engine data stale [paths...] [--days N]` (plan 6.1).
-import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
-import { prepareDataRun, loadForRun, parseDays } from './data-shared.js';
-import { staleItems, DEFAULT_STALE_DAYS } from '../data/stale.js';
-import { buildReport } from '../model/report.js';
-import { makeFinding } from '../model/finding.js';
-import { emitReport } from '../reporters/emit.js';
+// `re-engine data stale [paths...] [--days N]` (plan 6.1); the work is `api.dataStale`.
+import path from 'node:path';
+import { REPORT_OPTIONS, REPORT_OPTION_HELP, apiOptions, writeReport } from './common.js';
+import { dataDisplay } from './data-validate.js';
+import { checkFormat } from '../reporters/emit.js';
+import { UsageError } from '../util/errors.js';
+import { dataStale, DEFAULT_STALE_DAYS } from '../api.js';
+
+/** Parse --days. */
+export function parseDays(v) {
+  if (v === undefined) return undefined;
+  if (!/^\d+$/.test(v)) throw new UsageError(`--days must be a whole number of days (got "${v}")`);
+  return Number(v);
+}
 
 export const dataStaleCommand = {
   name: 'data stale',
@@ -13,35 +20,13 @@ export const dataStaleCommand = {
   options: { ...REPORT_OPTIONS, days: { type: 'string' } },
   optionHelp: [['--days N', `Age limit in days (default ${DEFAULT_STALE_DAYS}).`], ...REPORT_OPTION_HELP],
   positionals: { min: 0, max: null, names: ['paths'] },
-  async run({ positionals, values, io, env, cwd }) {
+  async run(ctx) {
+    const { positionals, values, io, cwd } = ctx;
     const days = parseDays(values.days) ?? DEFAULT_STALE_DAYS;
-    const run = prepareDataRun({ positionals, values, env, cwd });
-    const ds = loadForRun(run, { cwd });
-
-    // Knowledge notes with a valid date, as loaded (and size-capped) by loadData (CODE-19).
-    const { knowledge } = ds;
-    const roots = new Map([...ds.files.map((f) => [f.path, f.root]), ...knowledge.map((k) => [k.path, k.root])]);
-    const rule = run.meta.get('DATA-STALE');
-    const findings = ds.issues.slice();
-    for (const it of staleItems(ds, knowledge, { now: run.now, days })) {
-      const what = it.kind === 'rule' ? `rule ${it.id}` : it.kind === 'file' ? `data file ${it.id}` : 'knowledge note';
-      findings.push(makeFinding(rule, {
-        message: `${what} was last verified on ${it.date}, ${it.age} days ago (limit ${days})`,
-        location: { root: roots.get(it.path) ?? 'engine', file: it.path, field: it.field },
-        evidence: { date: it.date, age_days: it.age, limit_days: days },
-        key: it.id ?? it.path,
-      }));
-    }
-    const report = buildReport({
-      kind: 'data-stale',
-      now: run.now,
-      inputs: { files: run.paths },
-      options: { days },
-      findings,
-      dataVersions: ds.versions,
-      rules: run.meta,
+    checkFormat(values.format);
+    const res = await dataStale({
+      ...apiOptions(ctx), paths: positionals.map((p) => path.resolve(cwd, p)), labels: positionals, days,
     });
-    io.stdout(emitReport(report, { format: values.format, outDir: values['out-dir'], cwd, display: { target: run.display } }));
-    return report.result.exit_code;
+    return writeReport(res, { values, io, cwd, display: { target: dataDisplay(positionals) } });
   },
 };

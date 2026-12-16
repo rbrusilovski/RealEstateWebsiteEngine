@@ -1,0 +1,411 @@
+# NAR Code of Ethics, Article 12 (Phase 2). Values come only from docs/research/niche.md §4.3 (Article 12 and
+# its Standards of Practice). The Code binds REALTOR® members, so the plugin compliance.realtor checks these
+# rules only when site.yaml says `is_realtor_member: true`. Step 4.2 adds 12-5, 12-9 and 12-11; Step 4.3 adds
+# 12-1, which the copy linter compliance.free-claims checks on every site (niche §4.7: the NAR settlement makes
+# "free to buyers" copy a problem for every brokerage); Step 5.2 adds 12-7 with the listing rules
+# LISTING-SOLD-ROLE, LISTING-STATUS-LABEL and LISTING-MLS-PHOTO-RIGHTS, which compliance.listings checks on every
+# site with --site (niche §2.4 and §3.1-3.2 state them as engine requirements for every client, not only members).
+# Step 5.4 adds LISTING-STATUS-STALE (outside Texas; states/TX.yaml holds TX-LISTING-STATUS-STALE) and STAT-STALE,
+# which compliance.staleness checks on every site's content (SoP 12-8: keep websites current; niche §2.4, §3.2).
+# Version 6 (Step 7.3, D-017/D-019) adds NAR-12-7-UNMARKED, LISTING-SOLD-ROLE-UNMARKED and LISTING-STATUS-LABEL-UNMARKED,
+# the confirm twins of the three listing blockers for listing mentions outside the listing marks whose verdict
+# depends on scope (no params; the plugin reads the base rules' params).
+meta:
+  id: nar-code
+  title: NAR Code of Ethics, Article 12
+  kind: rules
+  domain: compliance
+  version: 6
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "NAR, Code of Ethics Article 12 and its Standards of Practice"
+      url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "22 TAC §535.155, Texas Real Estate Commission advertising rules"
+      url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "NNRMLS Rules and Regulations (effective 2025-08-20)"
+      url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read niche report §4.3 (Article 12 findings and engine requirements), §4.7 (NAR settlement), §2.4 and §3.1-3.2 (sold claims, listing status, photo rights and staleness) and NAR's Article 12 page; confirm every rule below."
+rules:
+  - id: NAR-12-1
+    title: Services are not called free
+    description: "Copy must not call a buyer's or seller's real estate services free (\"free\", \"no cost to you\", \"seller pays\") unless the brokerage receives no compensation from any source (NAR Code of Ethics, Standard of Practice 12-1; after the NAR settlement, buyer-broker compensation is negotiated with the buyer)."
+    category: compliance
+    check: compliance.free-claims
+    applies_to:
+      pages: [all]
+    params:
+      # Whole words, case- and accent-insensitive; a space or hyphen in a phrase matches any run of them.
+      phrases:
+        - free
+        - for free
+        - free of charge
+        - no cost
+        - no-cost
+        - at no cost
+        - no cost to you
+        - no charge
+        - costs you nothing
+        - seller pays
+        - the seller pays
+        - seller-paid
+        - paid by the seller
+      # A match inside one of these is not a claim about services.
+      guards:
+        - toll-free
+        - feel free
+        - carefree
+        - free of
+        - freeway
+        - hands-free
+        - smoke-free
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-1"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-1"
+      - title: "eSEOspace, NAR settlement website changes (summary of NAR FAQs)"
+        url: https://eseospace.com/blog/nar-settlement-website-changes/
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-1: don't call services 'free' unless receiving no compensation from any source\"; engine requirement: \"MUST flag 'free' in relation to buyer or seller services (12-1)\". §4.7 [S]: \"linter flags 'free,' 'no cost to you,' 'seller pays' in service descriptions\" and \"MUST NOT generate 'our services are free to buyers'\". A copy linter: it flags, it never rejects (plan A5), so the severity is confirm. The engine cannot know whether the firm is paid from any source, so every claim is flagged for the client to confirm. Re-read SoP 12-1 and the NAR settlement FAQs."
+    non_suppressible: true
+    fix: "Describe what the service includes instead of what it costs (\"a consultation with no obligation\"), or confirm with your broker that the firm receives no compensation from any source for it; buyer-broker compensation is set out in the written buyer agreement."
+    knowledge:
+      - knowledge/compliance/nar-settlement.md
+  - id: NAR-12-5
+    title: Firm name shown clearly
+    description: "A REALTOR®'s advertising shows the name of the REALTOR®'s firm clearly (NAR Code of Ethics, Standard of Practice 12-5)."
+    category: compliance
+    check: compliance.realtor
+    applies_to:
+      pages: [all]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-5"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-5"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-5: firm name shown clearly in ads (or via a link to required disclosures)\"; §9 checklist: \"brokerage licensed name on every page ... (NAR 12-5/12-9)\". The check asks for the firm name on every page of a member's site (fail closed; the link-to-disclosures route is for displays with little room). Re-read SoP 12-5 on NAR's Article 12 page."
+    non_suppressible: true
+    fix: "Show the firm's licensed name on every page, for example in the footer identity line (data-re-identity=\"brokerage\")."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
+  - id: NAR-12-9
+    title: Firm name and states of licensure on the website
+    description: "A REALTOR® firm's website shows the firm name and the state(s) where it is licensed; an agent's website shows the firm name and the agent's state(s) of licensure (NAR Code of Ethics, Standard of Practice 12-9)."
+    category: compliance
+    check: compliance.realtor
+    applies_to:
+      pages: [all]
+    params:
+      # Phrases that introduce the states of licensure on a page that does not mark them
+      # (data-re-identity="license-states").
+      license_states_phrases: [licensed in, state of licensure, states of licensure]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-9"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-9"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-9: firm websites show the firm name and state(s) of licensure; agent websites show the firm name and the agent's state(s) of licensure\"; engine requirement: \"MUST show, for REALTOR® clients, the firm name and state(s) of licensure on every site (12-9)\". The states are site.yaml identity.license_states; the check asks for one page showing the firm name with every one of them. Re-read SoP 12-9."
+    non_suppressible: true
+    fix: "Add the states of licensure next to the firm name, for example \"Tidewater Lane Realty LLC. Licensed in Texas.\" in the footer, marked data-re-identity=\"license-states\" on pages that mark identity."
+    knowledge:
+      - knowledge/compliance/realtor-marks.md
+  - id: NAR-12-11
+    title: Privacy statement on sharing or selling consumer data
+    description: "A REALTOR® who collects consumer information online discloses whether that information will be shared with or sold to others (NAR Code of Ethics, Standard of Practice 12-11)."
+    category: compliance
+    check: compliance.legal-pages
+    deferred:
+      phase: 6
+      reason: "The privacy policy and lead forms are built and checked by the Phase 6 legal pages."
+    applies_to:
+      pages: [legal]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-11"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-11"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.3: \"12-11: disclose if consumer data collected online will be shared or sold\"; engine requirement: \"MUST include a privacy policy statement on whether lead data is shared or sold (12-11)\" (also §9 checklist, CalOPPA privacy policy row). Applies to REALTOR® members. Re-read SoP 12-11."
+    non_suppressible: true
+    fix: "State in the privacy policy whether consumer information collected on the site is shared with or sold to others (the Phase 6 privacy policy page does this)."
+    knowledge:
+      - knowledge/compliance/privacy.md
+  - id: NAR-12-7
+    title: Only participating brokers claim a property as sold
+    description: "Only a broker who took part in the transaction as listing or cooperating broker may claim to have \"sold\" a property (NAR Code of Ethics, Standard of Practice 12-7). The site may call a property sold only when the client's content records it as a closed transaction the client took part in, and a sale the agent closed at a prior firm says so."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    params:
+      # Words that make a listing's block a "sold" claim (whole words, case- and accent-insensitive).
+      sold_words: [sold]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-7"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-7"
+      - title: "Carolwood Estates website footer (sold-attribution caveat for sales closed before agents joined the firm)"
+        url: https://carolwoodre.com
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §2.4: \"Sold claims are regulated by NAR Code SoP 12-7: only brokers who participated as listing or cooperating broker may claim to have 'sold' a property\" [P], with Carolwood's footer as the careful pattern for sales closed before agents joined the firm; §3.1: agents with no feed may advertise \"closed transactions they participated in\"; §9 checklist: \"sold claims only with participating role\". The check reads a sold claim tied to a listing (data-re-listing, or the listing's street address near the word) and reports a claim for a listing the content does not hold, a listing whose status is not closed, or a sale closed at a prior firm (prior_firm_name) whose block does not name that firm. Checked on every site (niche states it as an engine requirement for all clients). Re-read SoP 12-7."
+    non_suppressible: true
+    fix: "Call a property sold only when it is a closed listing in content/listings/ that the client took part in; for a sale closed at a previous firm, name that firm next to it (\"closed while at Prior Firm Realty\"); otherwise remove the sold claim."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: NAR-12-7-UNMARKED
+    title: "Sold claim near a listing outside listing marks: to confirm"
+    description: "A sold word appears on a page that names an active or pending listing outside every data-re-listing card, or beside a marked card that sits in no data-re-listing-group, and only the wider page text holds it; or a closed listing sold at a prior firm is shown as sold and that firm is named elsewhere on the page but not in the listing's own block. Whether the page claims that listing as sold without the participation NAR Standard of Practice 12-7 requires depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of NAR-12-7.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-7"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-7"
+      - title: "Carolwood Estates website footer (sold-attribution caveat for sales closed before agents joined the firm)"
+        url: https://carolwoodre.com
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of NAR-12-7 (D-017, D-018, D-019): compliance.listings reports it, reading NAR-12-7's params, for an unmarked listing mention (and an ungrouped marked card) whose problem holds under the page reading but not under its own block's; a sold word in the listing's own block, or a prior firm named nowhere on the page, stays NAR-12-7, and a marked card in a data-re-listing-group is judged by NAR-12-7 alone. Re-read SoP 12-7, as for NAR-12-7."
+    non_suppressible: true
+    fix: "Put each listing card in data-re-listing inside a data-re-listing-group that holds any heading or ribbon over the cards, as the engine's template does, so the check reads which listings a sold word covers; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-SOLD-ROLE
+    title: Sold listings show the client's role
+    description: "Every sold property shown on the site states the client's role in that sale: listing side, buyer side or both (\"Sold by [agent]\" without a role is not enough)."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    params:
+      # Phrases that state each role (listing content client_role). A text naming both the listing and the
+      # buyer role states both. Whole words, case- and accent-insensitive.
+      role_phrases:
+        listing:
+          - listing agent
+          - listing side
+          - listing broker
+          - seller's agent
+          - sellers' agent
+          - seller side
+          - seller's side
+          - represented the seller
+          - represented the sellers
+          - seller representation
+        buyer:
+          - buyer's agent
+          - buyers' agent
+          - buyer agent
+          - buyer side
+          - buyer's side
+          - represented the buyer
+          - represented the buyers
+          - buyer representation
+        both:
+          - represented both
+          - both sides
+          - buyer and seller
+          - buyers and sellers
+          - seller and buyer
+          - both buyer and seller
+          - represented the buyer and the seller
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-7"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §2.4 engine requirement: \"MUST label each sold property with the client's role (listing side / buyer side / both / agent-of-record-at-prior-firm) and MUST NOT render 'Sold by [agent]' without a role\" (basis: SoP 12-7 [P]); §3.2: manual listings carry client_role. The role must match the listing's client_role in content (listing, buyer, both); a sale at a prior firm is NAR-12-7's. Checked on every site. Re-read SoP 12-7 and niche §2.4."
+    non_suppressible: true
+    fix: "Next to each sold property, state the client's role from the listing's client_role (\"Represented the buyer\", \"Listing agent\", \"Represented both buyer and seller\"), marked data-re-sold-role."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-SOLD-ROLE-UNMARKED
+    title: "Sold listing outside listing marks: client's role to confirm"
+    description: "A closed listing named outside every data-re-listing card is shown as sold by a sold word or status label elsewhere on the page with no role statement in its own block, or is shown as sold in its own block with the role statement only elsewhere on the page. Whether the sold property states the client's role (listing side, buyer side or both; NAR Standard of Practice 12-7) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of LISTING-SOLD-ROLE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-7"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-7"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of LISTING-SOLD-ROLE (D-017, D-018, D-019): compliance.listings reports it, reading LISTING-SOLD-ROLE's params, for an unmarked closed-listing mention when the conditional reading disagrees (strict: the listing shown as sold anywhere on the page and the role missing from its block; lenient: shown as sold in its block and the role missing from the page); both readings stay LISTING-SOLD-ROLE, and a marked card is judged by LISTING-SOLD-ROLE alone. Re-read SoP 12-7 and niche §2.4, as for LISTING-SOLD-ROLE."
+    non_suppressible: true
+    fix: "Put the sold listing in a data-re-listing card, inside a data-re-listing-group, with its status label and its role statement (data-re-sold-role) in the card, as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-STATUS-LABEL
+    title: Closed and pending listings show their status
+    description: "A closed or pending listing shown on the site carries its current status label (sold or closed; pending or under contract), so a sold or pending property is not advertised as available."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    params:
+      # Labels that show each status (whole words, case- and accent-insensitive).
+      status_labels:
+        closed: [sold, closed]
+        pending: [pending, under contract, contingent, sale pending]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155(d)(14), Texas Real Estate Commission advertising rules"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§535.155(d)(14)"
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.2: \"the checker MUST block publishing a closed listing with no status label\"; §3.1 [P]: in TX, \"advertising a property 10+ days after closing without its current status is misleading\" (22 TAC §535.155(d)(14)); §4.3: \"12-8: keep websites current\". Pending listings are held to the same label (fail closed). The 10-day staleness warning is Step 5.4's LISTING-STATUS-STALE (TX-LISTING-STATUS-STALE for a Texas site). Re-read §535.155(d)(14) and SoP 12-8."
+    non_suppressible: true
+    fix: "Show the listing's status next to it: \"Sold\" or \"Closed\" for a closed listing, \"Pending\" or \"Under contract\" for a pending one."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-STATUS-LABEL-UNMARKED
+    title: "Closed or pending listing outside listing marks: status label to confirm"
+    description: "A closed or pending listing is named outside every data-re-listing card without its status label (sold or closed; pending or under contract) in its own block, and a label appears elsewhere on the page. Whether the listing shows its current status (22 TAC §535.155(d)(14); NAR Standard of Practice 12-8) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.listings
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of LISTING-STATUS-LABEL.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "22 TAC §535.155(d)(14), Texas Real Estate Commission advertising rules"
+        url: https://www.law.cornell.edu/regulations/texas/22-Tex-Admin-Code-SS-535-155
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§535.155(d)(14)"
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of LISTING-STATUS-LABEL (D-017, D-018, D-019): compliance.listings reports it, reading LISTING-STATUS-LABEL's params, for an unmarked mention of a closed or pending listing whose block lacks the label when the page has one; no label anywhere on the page stays LISTING-STATUS-LABEL, and a marked card is judged by LISTING-STATUS-LABEL alone (its group's text included). Re-read §535.155(d)(14) and SoP 12-8, as for LISTING-STATUS-LABEL."
+    non_suppressible: true
+    fix: "Put the listing in a data-re-listing card, inside a data-re-listing-group, with its status label in the card or in the group's heading, as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-MLS-PHOTO-RIGHTS
+    title: MLS photos on the client's own listing pages
+    description: "A listing whose photos come from the MLS (photo_rights: mls) is listed for the broker to confirm that the client may use them: most MLS rules claim copyright in the listing compilation, and the terms differ per MLS."
+    category: compliance
+    check: compliance.listings
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "NNRMLS Rules and Regulations (effective 2025-08-20), one MLS's rules on listing content"
+        url: https://members.nnrmls.com/wp-content/uploads/2025/09/NNRMLS_Rules_and_Regs-Current.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-10 (content without attribution or permission)"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-10"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.1: \"Using MLS photos or remarks on a no-feed site is a copyright/MLS-licence question; most MLS rules claim the compilation copyright [UNVERIFIED per MLS]. Safest default: use the client's own photos and own copy\"; §3.2: \"MUST NOT copy MLS photos/remarks into manual listings unless the client asserts they have rights\" (the listing schema already requires rights_note with photo_rights mls). The per-MLS copyright claim is unverified, so the rule is info (plan A3): one finding per listing for the broker to confirm. Re-read the client's MLS rules on photo use."
+    non_suppressible: true
+    fix: "Have the broker confirm, under the client's MLS rules, that the listing's MLS photos may be used on this site (rights_note records the client's statement), or replace them with photos the client owns or has licensed."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: LISTING-STATUS-STALE
+    title: Listing status kept current
+    description: "An active or pending listing whose status has not been updated 10 or more days after its status date may be shown with a status that is no longer current; website information must be kept current (NAR Code of Ethics, Standard of Practice 12-8)."
+    category: compliance
+    check: compliance.staleness
+    applies_to:
+      exclude_states: [TX]
+    params:
+      # Calendar days (UTC) from status_date to the run's date at which the warning starts.
+      days: 10
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §3.2: the checker \"SHOULD warn 10 days after status_date changes\"; §2.4: \"NAR SoP 12-8: ... use reasonable efforts to keep it current and fix outdated content promptly\" and the staleness checker flags \"listing status any time a sold/expired date passes\". Applies to active and pending listings (closed and off-market are final statuses). A Texas site gets TX-LISTING-STATUS-STALE (states/TX.yaml, 22 TAC §535.155(d)(14)) instead (exclude_states: [TX]). Re-read SoP 12-8."
+    non_suppressible: true
+    fix: "Confirm the listing's current status with the client; if it changed (pending, closed, off the market), update status and status_date in the listing file, otherwise set status_date to the day you confirmed it."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md
+  - id: STAT-STALE
+    title: Statistics and market reports kept current
+    description: "A statistic claim (kind: statistic, source.as_of) or a market report (data_as_of) whose data is more than 90 days old is outdated content on the site; website information must be kept current (NAR Code of Ethics, Standard of Practice 12-8)."
+    category: compliance
+    check: compliance.staleness
+    params:
+      # Age in calendar days (UTC) the data may reach; older data warns (default 90 days for market data).
+      days: 90
+    severity: warn
+    confidence: primary
+    sources:
+      - title: "NAR, Code of Ethics Article 12, Standard of Practice 12-8"
+        url: https://www.nar.realtor/about-nar/governing-documents/code-of-ethics/the-code-of-ethics-article-12
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "SoP 12-8"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §2.4: \"MUST include a staleness checker: flag listings, stats or posts past a configurable age (default 90 days for market data ...)\" and \"NAR SoP 12-8: ... keep it current and fix outdated content promptly\" [P]; CA DRE RE 27 says the same of advertising that is no longer accurate. The 90-day age is the report's engine default, not a legal limit. Re-read SoP 12-8."
+    non_suppressible: true
+    fix: "Refresh the statistic or market report with current data and update its as-of date (source.as_of for a claim, data_as_of for a market report), or take it off the site."
+    knowledge:
+      - knowledge/compliance/mls-idx-display.md

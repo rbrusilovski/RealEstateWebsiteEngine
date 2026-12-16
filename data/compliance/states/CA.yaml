@@ -1,0 +1,290 @@
+# California state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (California, DRE). Step 3.4 adds the identity and license-number rules; later steps add the rest. Step 5.3 adds
+# AB 723 (niche §4.8): CA-ALTERED-IMAGE (checked by compliance.altered-images) and the checklist-only
+# CA-AB723-EFFECTIVE-DATE.
+# Version 6 (Step 7.3, D-017/D-019) adds CA-ALTERED-IMAGE-UNMARKED, the confirm twin of CA-ALTERED-IMAGE for an
+# image outside every data-re-altered container (no params; the plugin reads CA-ALTERED-IMAGE's).
+meta:
+  id: state-ca
+  title: California state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 6
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "DRE RE 559, Licensee advertising guidelines"
+      url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "DRE RE 27, Real estate advertising"
+      url: https://www.dre.ca.gov/files/pdf/re27.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read DRE RE 559 and RE 27 (niche report §4.2, California bullet, and §9, California column); confirm the regulator and every rule below."
+state:
+  code: CA
+  name: California
+  regulator: California Department of Real Estate (DRE)
+  supported: true
+rules:
+  - id: CA-TEAM-NAME
+    title: California team name
+    description: "A California team name must include the surname of a team member together with \"team\", \"group\" or \"associates\", and must not include \"broker\" or \"brokerage\" (B&P 10159.6-10159.7)."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [CA]
+    params:
+      surname_required: true
+      required_any: [team, group, associates]
+      banned: [broker, brokerage]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (team names)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+      - title: "DRE RE 27, Real estate advertising (team names)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"team name must include a member's surname with 'team,' 'group,' or 'associates' and cannot include 'broker'/'brokerage'\" (also §9, Team-name rules row, California column). Re-read DRE RE 559 and RE 27 for B&P 10159.6-10159.7."
+    non_suppressible: true
+    fix: "Rename the team so it includes a team member's surname and \"team\", \"group\" or \"associates\", without \"broker\" or \"brokerage\" (for example \"Rivera Group\"); confirm the name with your broker of record."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-IDENTITY
+    title: California licensee and responsible broker identity
+    description: "Every page of a California licensee's website (first point of contact material) shows the responsible broker's identity and the licensee's name or team name (B&P 10140.6(b), 10015.4; Reg. 2773)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      placement: every-page
+      elements: [brokerage, licensee-or-team]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (first point of contact)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10140.6(b), 10015.4; Reg. 2773"
+      - title: "DRE RE 27, Real estate advertising"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"websites owned/controlled by the licensee are 'first point of contact' materials (B&P 10140.6(b), Reg. 2773). Required: licensee's name, the responsible broker's identity\" (also §9, Brokerage name required and Placement rows, California column). The every-page placement is the engine's reading (any page can be a consumer's first point of contact; §4.2 engine requirements: a site-wide compliance footer). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "Show the responsible broker's licensed name and the licensee's name (or the team name) on every page, for example in the site-wide footer identity line; confirm the wording with your broker of record."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-LICENSE-NUMBER
+    title: California license number of each named licensee
+    description: "Wherever a California licensee is named, the page shows that licensee's eight-digit DRE license number (the broker's number is optional) (B&P 10140.6(b); Reg. 2773)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      digits: 8
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (license numbers)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10140.6(b); Reg. 2773"
+      - title: "DRE RE 27, Real estate advertising (license numbers)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"Required: ... the eight-digit license number of each licensee named (broker number optional)\" (also §9, Agent license number row, California column: \"Required: 8-digit number of each named licensee; broker number optional\"). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "Show the eight-digit DRE license number next to each licensee's name on the page (for example \"DRE #01234567\"), and record each person's eight-digit number in their people file."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-TEAM-LICENSE
+    title: California team advertising names a licensed member
+    description: "A California page that shows a team name also shows the name and license number of at least one team member (B&P 10159.6-10159.7)."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      digits: 8
+      min_members: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (team advertising)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+      - title: "DRE RE 27, Real estate advertising (team advertising)"
+        url: https://www.dre.ca.gov/files/pdf/re27.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"Team ads: team name conspicuous, plus name and license number of at least one member\" (also §9, Team-name rules row, California column: \"≥1 member name + license # (B&P 10159.6–10159.7)\"). Re-read DRE RE 559 and RE 27."
+    non_suppressible: true
+    fix: "On every page that shows the team name, also show at least one team member's name with their eight-digit DRE license number, and give at least one team member a California license in their people file."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-LICENSE-NUMBER-SIZE
+    title: California license number type size
+    description: "A California license number is shown in a font no smaller than the smallest type used in the material (B&P 10140.6(b); Reg. 2773)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed font sizes from the Phase 3 browser harness."
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      min_ratio_to_smallest_type: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (license number size)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"license number font no smaller than the smallest type in the material\" (also §4.2 engine requirements: \"CA license number ≥ smallest type\"). Re-read DRE RE 559."
+    non_suppressible: true
+    fix: "Render license numbers at least as large as the smallest text on the page (the template's compliance type tokens do this)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-BROKER-PROMINENCE
+    title: California responsible broker as prominent as the team name or DBA
+    description: "On a California team or salesperson-DBA site the responsible broker's identity is at least as prominent as the team name or DBA (B&P 10159.6-10159.7; Reg. 2773)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs computed sizes and prominence from the Phase 3 browser harness."
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      min_ratio_to_team_or_dba: 1
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "DRE RE 559, Licensee advertising guidelines (broker identity prominence)"
+        url: https://dre.ca.gov/files/pdf/forms/re559.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "B&P 10159.6-10159.7"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, California bullet: \"responsible broker identity as prominent as the team name\" and \"Salesperson-owned DBA: broker identity equally prominent\" (also §9, Team-name rules row, California column). Re-read DRE RE 559."
+    non_suppressible: true
+    fix: "Show the responsible broker's name at least as large and as prominent as the team name or DBA wherever the team name or DBA appears."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: CA-PROTECTED-CLASSES
+    title: California protected classes beyond the federal list
+    description: "California and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no California list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [CA]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, California column: \"+ CA protected classes [state list UNVERIFIED here]\"; §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes California and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
+  - id: CA-ALTERED-IMAGE
+    title: Digitally altered listing images are labelled and linked to the original (AB 723)
+    description: "A broker or salesperson who includes a digitally altered image in advertising for a property sale discloses the alteration reasonably conspicuously on or adjacent to the image, with access (a link, URL or QR code) to the unaltered image; on websites they control, the unaltered versions are included or linked (B&P §10140.8, added by AB 723). Basic edits (lighting, white balance, color correction, cropping, straightening, exposure) are not alterations."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      states: [CA]
+      pages: [all]
+    params:
+      # The label that must sit next to an altered image (niche §4.8: "Virtually staged / digitally altered");
+      # either phrase counts (whole words, case- and accent-insensitive).
+      label_phrases: [virtually staged, digitally altered]
+      # Words that mark an unmarked link as the link to the unaltered original (a link whose address is the
+      # content image's original_url counts too).
+      original_link_words: [original, unaltered]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "AB 723 (Ch. 497, Stats. 2025), adding Business and Professions Code §10140.8, bill page"
+        url: https://calmatters.digitaldemocracy.org/bills/ca_202520260ab723
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8 [P] (bill page, chaptered 2025-10-10 as Ch. 497, Stats. 2025, adding B&P §10140.8): disclose the alteration reasonably conspicuously on or adjacent to the image, with access to the unaltered image; engine requirement: \"when altered=true, MUST render an adjacent 'Virtually staged / digitally altered' label and a link to the original; MUST apply this in all states (best practice) and enforce it as blocking in CA\". Adjacent means in the image's nearest common block narrower than the page (markup contract). Prominence (\"reasonably conspicuously\") is not measured in Phase 2. Re-read the bill text of B&P §10140.8."
+    non_suppressible: true
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), for example in the image's <figcaption>."
+    knowledge:
+      - knowledge/compliance/altered-images.md
+  - id: CA-ALTERED-IMAGE-UNMARKED
+    title: "Altered image outside a data-re-altered container: label and original link to confirm (AB 723)"
+    description: "A digitally altered image that is not inside a container carrying data-re-altered lacks its \"Virtually staged\" or \"Digitally altered\" label or its link to the unaltered image in its own block, and they appear elsewhere on the page. Whether the disclosure is on or adjacent to the image (B&P §10140.8, added by AB 723) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      states: [CA]
+      pages: [all]
+    # No params: the plugin reads the params of CA-ALTERED-IMAGE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "AB 723 (Ch. 497, Stats. 2025), adding Business and Professions Code §10140.8, bill page"
+        url: https://calmatters.digitaldemocracy.org/bills/ca_202520260ab723
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of CA-ALTERED-IMAGE (D-017, D-018, D-019): compliance.altered-images reports it, reading CA-ALTERED-IMAGE's params, for an altered image outside every data-re-altered container whose block lacks the label or the original link when the page has it; missing from the whole page stays CA-ALTERED-IMAGE, and an image in a data-re-altered container is judged by CA-ALTERED-IMAGE alone. Re-read the bill text of B&P §10140.8, as for CA-ALTERED-IMAGE."
+    non_suppressible: true
+    fix: "Put the altered image, its label (data-re-altered-label) and its original link (data-re-original-link) in one container, such as a <figure>, carrying data-re-altered, as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/altered-images.md
+  - id: CA-AB723-EFFECTIVE-DATE
+    title: AB 723 effective date
+    description: "The date from which California's altered-image rule (AB 723, B&P §10140.8) applies is taken as 2026-01-01, California's default for new statutes, from secondary sources; the bill page read does not state it, so the broker of record confirms it (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [CA]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "BuildMyListing, AB 723 compliance guide (secondary)"
+        url: https://buildmylisting.com/ab-723-compliance-guide
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.8: \"Effective date: California's default of 2026-01-01 per secondary sources [S]; not stated on the page read\"; §10 open question 9: \"AB 723 effective date (2026-01-01 assumed from CA default and secondary sources)\". Kept unverified and checklist-only even though the source is [S] (roadmap Phase 2 list, plan A4). The check CA-ALTERED-IMAGE applies regardless of the date. Confirm the effective date on the chaptered bill or with the broker of record."
+    non_suppressible: true
+    fix: "Ask your broker of record to confirm the date AB 723 took effect; label altered images either way."
+    knowledge:
+      - knowledge/compliance/altered-images.md

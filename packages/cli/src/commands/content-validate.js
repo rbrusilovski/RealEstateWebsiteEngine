@@ -1,17 +1,8 @@
-// `re-engine content validate <site-dir>` (plan 6.1).
-import { REPORT_OPTIONS, REPORT_OPTION_HELP } from './common.js';
-import { prepareValidate, requirePath, reportTodoDrafts, finishValidate } from './validate-shared.js';
-import { findingSink, loadSite } from '../site/load-site.js';
-import { runValidatePlugins } from '../checks/runner.js';
-import { defaultPlugins } from '../checks/index.js';
-
-/** Validate the content of a site directory; returns { findings, site }. */
-export function validateContent(siteAbs, { rules }) {
-  const site = loadSite(siteAbs, { rules });
-  const { findings, add } = findingSink(rules, 'site');
-  for (const list of site.entries.values()) for (const e of list) if (e.raw !== undefined) reportTodoDrafts(add, e);
-  return { findings: site.issues.concat(findings), site };
-}
+// `re-engine content validate <site-dir>` (plan 6.1); the work is `api.contentValidate`.
+import path from 'node:path';
+import { REPORT_OPTIONS, REPORT_OPTION_HELP, apiOptions, writeReport } from './common.js';
+import { checkFormat } from '../reporters/emit.js';
+import { contentValidate } from '../api.js';
 
 export const contentValidateCommand = {
   name: 'content validate',
@@ -20,12 +11,10 @@ export const contentValidateCommand = {
   options: { ...REPORT_OPTIONS },
   optionHelp: [...REPORT_OPTION_HELP],
   positionals: { min: 1, max: 1, names: ['site-dir'] },
-  async run({ positionals, values, io, env, cwd, plugins = defaultPlugins, getBrowser }) {
-    const run = prepareValidate({ values, env });
-    const abs = requirePath(cwd, positionals[0], 'site directory', 'directory');
-    const { findings, site } = validateContent(abs, { rules: run.rules });
-    // C12: plugins registered for content-validate run with the loaded site model.
-    const extra = await runValidatePlugins({ engineRoot: run.root, now: run.now, command: 'content-validate', inputs: { site }, plugins, getBrowser });
-    return finishValidate({ kind: 'content-validate', now: run.now, rules: run.rules, files: [abs], findings, values, io, cwd, display: positionals[0], plugins: extra });
+  async run(ctx) {
+    const { positionals, values, io, cwd } = ctx;
+    checkFormat(values.format);
+    const res = await contentValidate({ ...apiOptions(ctx), siteDir: path.resolve(cwd, positionals[0]), label: positionals[0] });
+    return writeReport(res, { values, io, cwd, display: { target: positionals[0] } });
   },
 };

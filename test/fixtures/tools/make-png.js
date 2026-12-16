@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Writes the fixture PNGs: small solid-colour images, deterministic bytes (node:zlib only).
-// Usage: node test/fixtures/tools/make-png.js   (writes into test/fixtures/clients/harbor-solo-tx/media)
+// Usage: node test/fixtures/tools/make-png.js   (writes into test/fixtures/clients/<client>/media for every
+// client in CLIENT_IMAGES)
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -50,12 +51,37 @@ export const FIXTURE_IMAGES = Object.freeze({
   'neighborhoods/salt-cedar-flats-1.png': [110, 130, 90],
 });
 
+/** Every client fixture's images: client folder under test/fixtures/clients/ -> media path -> colour. */
+export const CLIENT_IMAGES = Object.freeze({
+  'harbor-solo-tx': FIXTURE_IMAGES,
+  'cove-team-ca': Object.freeze({
+    'people/lucia-rivera.png': [168, 120, 96],
+    'people/theo-banerjee.png': [120, 104, 150],
+  }),
+  'palmetto-team-fl': Object.freeze({
+    'people/inez-delgado.png': [150, 132, 88],
+    'people/marcus-thorne.png': [96, 128, 120],
+  }),
+  'hudson-team-ny': Object.freeze({
+    'people/nora-albright.png': [140, 110, 130],
+    'people/desmond-pike.png': [100, 120, 160],
+  }),
+  'cascade-solo-wa': Object.freeze({
+    'people/ingrid-solberg.png': [110, 140, 150],
+  }),
+  'willamette-solo-or': Object.freeze({
+    'people/rowan-hale.png': [130, 150, 100],
+  }),
+});
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const media = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'clients', 'harbor-solo-tx', 'media');
-  for (const [rel, rgb] of Object.entries(FIXTURE_IMAGES)) {
-    const out = path.join(media, rel);
-    fs.mkdirSync(path.dirname(out), { recursive: true });
-    fs.writeFileSync(out, makePng(64, 48, rgb));
-    process.stdout.write(`wrote ${path.relative(process.cwd(), out)}\n`);
+  const clients = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'clients');
+  for (const [client, images] of Object.entries(CLIENT_IMAGES)) {
+    for (const [rel, rgb] of Object.entries(images)) {
+      const out = path.join(clients, client, 'media', rel);
+      fs.mkdirSync(path.dirname(out), { recursive: true });
+      fs.writeFileSync(out, makePng(64, 48, rgb));
+      process.stdout.write(`wrote ${path.relative(process.cwd(), out)}\n`);
+    }
   }
 }

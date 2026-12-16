@@ -1,0 +1,8 @@
+# The Texas good page set for harbor-solo-tx (whose contact page holds a compliant lead form) with the SMS
+# consent checkbox pre-checked (Phase 2 Step 4.4). Carriers reject 10DLC campaigns whose opt-in box is
+# pre-checked (Twilio error 30925), so the run exits 1 with only CONSENT-SMS-UNCHECKED; the box is still its
+# own texts-only checkbox with its full disclosure.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - CONSENT-SMS-UNCHECKED

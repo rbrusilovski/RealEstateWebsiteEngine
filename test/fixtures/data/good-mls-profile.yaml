@@ -1,0 +1,33 @@
+# Valid: kind mls-profile with every niche §3.2 field (fictional MLS).
+meta:
+  id: fixture-mls
+  title: Fixture MLS profile (fictional test data, example only)
+  kind: mls-profile
+  domain: compliance
+  version: 1
+  last_verified: 2026-12-01
+  confidence: secondary
+  sources:
+    - title: Fixture MLS rules page
+      url: https://mls.example.test/rules
+      evidence_label: S
+      retrieved: 2026-12-01
+  verify_note: Fixture file; an example profile only, re-check the MLS rules if this ever becomes real data.
+  fixture: true
+mls:
+  listing_firm_attribution:
+    required: true
+    size_rule: Not smaller than the median type used for listing data (fixture).
+  mls_icon_url: https://mls.example.test/icon.png
+  copyright_notice: Copyright 2026 Fixture MLS. All rights reserved.
+  disclaimer_text: null
+  refresh_hours: 12
+  last_updated_display: true
+  sold_display_allowed: true
+  sold_display_years: 3
+  confidential_fields: [showing_instructions, security_info, listing_agreement_type]
+  compensation_display: false
+  avm_opt_out_supported: true
+  comments_opt_out_supported: true
+  example: true
+  label: Fixture MLS (example only; not any real MLS's rules)

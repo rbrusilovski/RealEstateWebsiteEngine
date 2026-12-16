@@ -1,0 +1,5 @@
+# A compliant New York team page set for the hudson-team-ny client: every page, the search page included,
+# shows the brokerage's licensed name with its address and phone (19 NYCRR §175.25, Step 3.4).
+site: hudson-team-ny
+exit: 0
+rules: []

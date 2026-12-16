@@ -1,0 +1,5 @@
+# A compliant Florida team page set for the palmetto-team-fl client: the brokerage's licensed name sits in
+# the same block as every phone link, e-mail link and contact form (Fla. Admin. Code 61J2-10.025, Step 3.4).
+site: palmetto-team-fl
+exit: 0
+rules: []

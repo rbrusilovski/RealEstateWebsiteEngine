@@ -1,0 +1,5 @@
+# ny-good with Desmond Pike labelled "Licensed Sales Agent" on the homepage, a license-type label New York
+# prohibits (Step 3.5): fails only on NY-LICENSE-TYPE.
+site: hudson-team-ny
+exit: 1
+rules: [NY-LICENSE-TYPE]

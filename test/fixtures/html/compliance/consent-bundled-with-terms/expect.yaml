@@ -1,0 +1,9 @@
+# The Texas good page set for harbor-solo-tx with the lead form's separate SMS box and privacy box replaced by
+# one unmarked checkbox that accepts the Terms of Use and the Privacy Policy and consents to texts (Phase 2
+# Step 4.4). Agreeing to terms or privacy is not SMS consent (Twilio error 30925), so the run exits 1 with only
+# CONSENT-SMS-SEPARATE; the box is unchecked and its label carries the full disclosure (business, not a
+# condition of purchase, Privacy Policy and SMS Terms links).
+site: harbor-solo-tx
+exit: 1
+rules:
+  - CONSENT-SMS-SEPARATE

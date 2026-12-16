@@ -1,0 +1,9 @@
+# The Texas good page set for harbor-solo-tx plus two rate statements on the homepage (round-2 research on Reg Z
+# rates, D-014). The first section states a rate ("Rates from 6.25%") with no trigger term and no "annual
+# percentage rate" in its block: REGZ-RATE-NO-APR (confirm, 12 CFR §1026.24(c)), which the broker of record could
+# acknowledge as market commentary. The second states the rate with its APR and that it will not increase in its
+# block, and gives no finding. The run exits 1 with only REGZ-RATE-NO-APR.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - REGZ-RATE-NO-APR

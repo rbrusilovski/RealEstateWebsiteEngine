@@ -70,6 +70,9 @@ export function toJsonSchemas({ z = defaultZ } = {}) {
   };
   const data = {
     'data-file': d.dataFile,
+    'state-profile': d.byKind['state-profile'],
+    'mls-profile': d.byKind['mls-profile'],
+    'term-list': d.byKind['term-list'],
     rule: d.rule,
     source: d.source,
     'knowledge-frontmatter': d.knowledgeFrontmatter,

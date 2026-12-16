@@ -5,7 +5,7 @@ import path from 'node:path';
 import { REPO_ROOT } from '../helpers/paths.js';
 
 const read = (p) => fs.readFileSync(path.join(REPO_ROOT, p), 'utf8');
-const pkgFiles = ['package.json', 'packages/schema/package.json', 'packages/cli/package.json'];
+const pkgFiles = ['package.json', 'packages/schema/package.json', 'packages/cli/package.json', 'packages/mcp/package.json'];
 const doc = read('DEPENDENCIES.md');
 const lock = JSON.parse(read('package-lock.json'));
 

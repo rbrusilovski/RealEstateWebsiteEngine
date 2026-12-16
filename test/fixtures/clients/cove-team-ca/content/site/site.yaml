@@ -1,0 +1,52 @@
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://rivera-group.test
+segment: team
+display_name: The Rivera Group, Marisol Coast Realty
+identity:
+  brokerage:
+    licensed_name: Marisol Coast Realty Inc.
+    license_number: "01999100"
+    phone: (805) 555-0110
+    address:
+      street: 240 Esplanade Row
+      city: Marisol Cove
+      state: CA
+      postal_code: "93999"
+  team:
+    name: Rivera Group
+    registered: true
+    members: [lucia-rivera, theo-banerjee]
+  license_states: [CA]
+  primary_people: [lucia-rivera, theo-banerjee]
+is_realtor_member: true
+mls:
+  names: [Marisol Coast MLS (fictional)]
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: The Rivera Group, Marisol Coast Realty
+  address:
+    street: 240 Esplanade Row
+    city: Marisol Cove
+    state: CA
+    postal_code: "93999"
+  phone: (805) 555-0111
+contact:
+  phone: (805) 555-0111
+  email: lucia@rivera-group.test
+markets:
+  - name: Marisol Cove
+    kind: city
+    state: CA
+  - name: Tidepool Terrace
+    kind: neighborhood
+    state: CA
+analytics:
+  provider: none
+compliance:
+  acknowledged: []

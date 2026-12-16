@@ -1,0 +1,8 @@
+# The Texas good page set for harbor-solo-tx plus a "Buying with Maren" section that calls the buyer's
+# services free (Phase 2 Step 4.3): "free consultation", "free to buyers", "the seller pays" and "no cost to
+# you" are NAR-12-1 claims (confirm), while "feel free", "toll-free", "carefree" and "freeway" are guards and
+# give no finding. The run exits 1 with only NAR-12-1.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - NAR-12-1

@@ -18,7 +18,7 @@
     "schemas:check": "node scripts/export-json-schemas.js --check",
     "validate:plugin": "claude plugin validate .",
     "re-engine": "node packages/cli/bin/re-engine.js",
-    "acceptance": "bash scripts/acceptance/phase-1.sh"
+    "acceptance": "bash scripts/acceptance/phase-1.sh && bash scripts/acceptance/phase-2.sh"
   },
   "devDependencies": {
     "ajv": "8.20.0",

@@ -1,0 +1,5 @@
+# tx-good without the homepage Information About Brokerage Services link (Step 3.5): fails only on
+# TX-IABS-LINK.
+site: harbor-solo-tx
+exit: 1
+rules: [TX-IABS-LINK]

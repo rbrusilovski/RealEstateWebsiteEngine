@@ -14,14 +14,21 @@ test('ADR-0001 lists options (a)-(d) and is accepted', () => {
   assert.match(adr, /^Status: Accepted/m);
 });
 
-test('ADR-0002..0004 exist with a status line', () => {
+test('ADR-0002..0005 exist with a status line', () => {
   const dir = path.join(REPO_ROOT, 'docs', 'decisions');
   const files = fs.readdirSync(dir);
-  for (const n of ['0002', '0003', '0004']) {
+  for (const n of ['0002', '0003', '0004', '0005']) {
     const f = files.find((x) => x.startsWith(`ADR-${n}-`) && x.endsWith('.md'));
     assert.ok(f, `ADR-${n} missing`);
     assert.match(fs.readFileSync(path.join(dir, f), 'utf8'), /^Status: /m);
   }
+});
+
+test('ADR-0005 (MCP server) lists options (a) and (b) and is accepted', () => {
+  const adr = read('docs', 'decisions', 'ADR-0005-mcp-server.md');
+  for (const opt of ['(a)', '(b)']) assert.ok(adr.includes(opt), `missing option ${opt}`);
+  assert.match(adr, /^Status: Accepted/m);
+  assert.match(adr, /^Supported protocol versions: `\d{4}-\d{2}-\d{2}`/m);
 });
 
 test('architecture.md has sections 1.1-1.6', () => {
@@ -31,7 +38,7 @@ test('architecture.md has sections 1.1-1.6', () => {
 
 test('every contracts doc exists', () => {
   for (const f of ['content-model.md', 'intake-and-brief.md', 'data-files.md', 'findings-and-reports.md',
-    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md']) {
+    'suppressions-and-acks.md', 'check-plugins.md', 'cli.md', 'mcp.md', 'compliance-markup.md']) {
     assert.ok(exists('docs', 'contracts', f), `docs/contracts/${f} missing`);
   }
 });
@@ -64,10 +71,19 @@ test('J1-4: contracts document producers, reserved fields and the authoritative 
     assert.ok(doc(f).includes('`intake.acknowledgments` is reserved for onboarding decisions'), `${f}: intake.acknowledgments statement missing`);
     assert.ok(doc(f).includes('consumed by `intake validate` from Phase 2'), `${f}: Phase 2 consumer missing`);
   }
-  assert.ok(doc('check-plugins.md').includes("A rule's severity never varies; Phase 2 extends `applies_to` with a state exclusion (or equivalent) when it adds the first state split"));
+  // Phase 2 Step 2.2: the A14 paragraph now states the exclude_states split and the out-of-scope policy.
+  assert.ok(doc('check-plugins.md').includes("A rule's severity never varies. A requirement whose severity differs by state is two rule ids"));
+  assert.ok(doc('check-plugins.md').includes('`ctx.report()` of a rule that does not apply to the run\'s scope'));
+  assert.ok(doc('check-plugins.md').includes('It is never dropped silently. Plugins call `ctx.applies(ruleId)` before reporting a scoped rule'));
   assert.ok(!doc('check-plugins.md').includes('defines two rule ids with `applies_to.states`'), 'old A14 claim still present');
-  assert.ok(doc('data-files.md').includes('`applies_to` is advisory in Phase 1'));
-  assert.ok(doc('data-files.md').includes('`applies_to.pages` is reserved until the Phase 2 compliance-markup contract defines page kinds'));
+  assert.ok(!doc('data-files.md').includes('`applies_to` is advisory in Phase 1'), 'Phase 1 advisory paragraph replaced in Step 2.2');
+  assert.ok(doc('data-files.md').includes('`exclude_states` lists states it does not apply to'));
+  assert.ok(doc('data-files.md').includes('rejects a finding for a rule outside the run\'s scope as a plugin bug (`CHECK-CRASHED`, exit 2'));
+  // Phase 2 Step 2.3: page kinds are defined in compliance-markup.md (the "reserved" sentence is replaced).
+  assert.ok(doc('data-files.md').includes('`applies_to.pages` lists page kinds'));
+  assert.ok(!doc('data-files.md').includes('`applies_to.pages` is reserved until'), 'old reserved sentence still present');
+  assert.ok(!doc('check-plugins.md').includes('reserved until the Phase 2 compliance-markup contract defines page kinds'), 'old reserved sentence still present');
+  assert.ok(doc('check-plugins.md').includes('`rulePagesInclude(rule, pageKind(page))`'));
   for (const f of ['content-model.md', 'intake-and-brief.md']) {
     assert.ok(doc(f).includes('after scaffolding, `content/site/site.yaml` is authoritative for builds and `check`'), `${f}: authoritative statement missing`);
     assert.ok(doc(f).includes('Phase 2 identity checks (team name, state identity elements) run on site content as well as on intake'), `${f}: identity check statement missing`);
@@ -100,7 +116,10 @@ test('J1-9: architecture phases, fixture dirs, README --format sentence and repo
 test('J2-2: only compliance-domain data can make a release stale', () => {
   const doc = read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ');
   assert.ok(doc.includes('Only compliance-domain data can make a release stale'));
-  assert.ok(doc.includes('Per-site `applies_to` scoping of the gate follows in Phase 2'));
+  // Phase 2 Step 6.2 did the per-site scoping that Phase 1 announced here.
+  assert.ok(doc.includes('Only rules that apply to the site count: `applies_to` is matched against the site\'s license states and segment'));
+  assert.ok(doc.includes('a stale CA-only rule or `states/CA.yaml` header does not block a TX site\'s release'));
+  assert.ok(!doc.includes('scoping of the gate follows in Phase 2'), 'old "follows in Phase 2" sentence still present');
   assert.ok(!doc.includes('`compliance` and `quality` can make a release stale'), 'old quality-gate sentence still present');
 });
 
@@ -145,4 +164,46 @@ test('J4-3: findings-and-reports.md and data-files.md state the too-many-schema-
   assert.ok(fr.includes(s));
   assert.ok(fr.includes('A large number of findings never crashes the CLI.'));
   assert.ok(read('docs', 'contracts', 'data-files.md').replace(/\s+/g, ' ').includes(s));
+});
+
+test('Step 2.3: compliance-markup.md defines every page kind, the marks and the applies_to.pages use; architecture links it', async () => {
+  const { PAGE_KINDS } = await import('../../packages/schema/src/index.js');
+  const doc = read('docs', 'contracts', 'compliance-markup.md');
+  const flat = doc.replace(/\s+/g, ' ');
+  for (const k of PAGE_KINDS.filter((x) => x !== 'all')) assert.ok(doc.includes(`| \`${k}\` |`), `page kind ${k} missing from the table`);
+  for (const m of ['data-re-contact', 'data-re-identity', 'data-re-required-link', 'data-re-idx', 'data-re-sold-role',
+    'data-re-altered', 'data-re-original-link', 'data-re-consent', 'data-re-eho', 'data-re-realtor-footnote', 'data-re-block-r',
+    '<meta name="re-page-kind"']) {
+    assert.ok(doc.includes(m), `${m} missing`);
+  }
+  assert.ok(flat.includes('the check runner never filters findings by page'));
+  assert.ok(flat.includes('`requirementsFor({ states, segment, pageKind })`'));
+  assert.ok(flat.includes('## Which phase renders each mark'));
+  assert.ok(read('docs', 'architecture.md').includes('`docs/contracts/compliance-markup.md`'));
+});
+
+test('Step 2.4: contracts document checklist-only and later-phase rules, the reserved producer ids and rules_to_confirm[].reason', () => {
+  const doc = (f) => read('docs', 'contracts', f).replace(/\s+/g, ' ');
+  for (const f of ['data-files.md', 'check-plugins.md']) {
+    for (const s of ['engine.checklist', 'deferred: { phase, reason }', '`browser.prominence`', '`compliance.legal-pages`', '`checked from Phase N`']) {
+      assert.ok(doc(f).includes(s), `${f}: ${s} missing`);
+    }
+  }
+  assert.match(read('docs', 'contracts', 'data-files.md'), /^## Producers$/m);
+  assert.ok(doc('data-files.md').includes('| `deferred` | optional `{ phase, reason }`'));
+  assert.ok(doc('data-files.md').includes('A checklist-only rule (`check: engine.checklist`) has severity `info`'));
+  assert.ok(doc('findings-and-reports.md').includes('`{ id, description, confidence, verify_note, sources[], reason? }`'));
+  assert.ok(doc('findings-and-reports.md').includes('`checklist-only` or `checked from Phase N`'));
+  assert.ok(!doc('check-plugins.md').includes('Phase 2 defines how rules whose producer arrives in a later phase'), 'old Phase 2 promise still present');
+});
+
+test('Step 2.5: content model and intake contracts document mls.profile and MLS-PROFILE-UNKNOWN', () => {
+  const doc = (f) => read('docs', 'contracts', f).replace(/\s+/g, ' ');
+  assert.match(read('docs', 'contracts', 'content-model.md'), /^## MLS profile \(`mls\.profile`, Phase 2\)$/m);
+  for (const f of ['content-model.md', 'intake-and-brief.md']) {
+    for (const s of ['`mls.profile`', '`strict-default`', '`MLS-PROFILE-UNKNOWN`', '`/mls/profile`']) assert.ok(doc(f).includes(s), `${f}: ${s} missing`);
+  }
+  assert.ok(doc('content-model.md').includes('mls* (names, idx_vendor, profile)'));
+  assert.ok(doc('intake-and-brief.md').includes('mls* (names, idx_vendor, display_rules_received, profile)'));
+  assert.ok(doc('data-files.md').includes('Sites and intakes select a profile by this `meta.id` in `mls.profile`'));
 });

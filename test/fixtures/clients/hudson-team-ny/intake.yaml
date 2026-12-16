@@ -1,0 +1,78 @@
+# Fictional fixture client (R11): Albright Team, Kestrel Falls Realty LLC, in fictional Kestrel Falls, NY.
+schema_version: 1
+fixture: true
+segment: team
+display_name: Albright Team, Kestrel Falls Realty LLC
+brokerage:
+  licensed_name: Kestrel Falls Realty LLC
+  license_number: "10991999100"
+  phone: (518) 555-0130
+  address:
+    street: 31 Mill Street
+    city: Kestrel Falls
+    state: NY
+    postal_code: "12999"
+  website: https://kestrel-falls-realty.test
+  supervising_broker:
+    name: Grace Whitlow
+    license_number: "10991999103"
+team:
+  name: Albright Team
+  registered: true
+people:
+  - id: nora-albright
+    full_name: Nora Albright
+    is_licensed: true
+    role_title: Associate Real Estate Broker, team lead
+    licenses:
+      - state: NY
+        type: associate_real_estate_broker
+        number: "10991999101"
+        fixture: true
+    contact:
+      phone: (518) 555-0131
+      email: nora@albright-team.test
+  - id: desmond-pike
+    full_name: Desmond Pike
+    is_licensed: true
+    role_title: Licensed Real Estate Salesperson
+    licenses:
+      - state: NY
+        type: real_estate_salesperson
+        number: "10991999102"
+        fixture: true
+    contact:
+      phone: (518) 555-0132
+      email: desmond@albright-team.test
+license_states: [NY]
+is_realtor_member: false
+mls:
+  names: [Upper Valley MLS (fictional)]
+  display_rules_received: false
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+markets:
+  - name: Kestrel Falls
+    kind: city
+    state: NY
+  - name: Millrace Hill
+    kind: neighborhood
+    state: NY
+contact:
+  phone: (518) 555-0131
+  email: nora@albright-team.test
+site_url: https://albright-team.test
+raw_material:
+  interview: collected
+  headshots: collected
+  reviews: requested
+  closed_deals: requested
+  statistics: not_applicable
+  neighborhoods: requested
+  photos: requested
+operator:
+  name: Fixture Operator
+notes: Fictional test client. Every name, number and address is invented.

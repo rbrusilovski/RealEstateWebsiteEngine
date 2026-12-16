@@ -1,0 +1,48 @@
+schema_version: 1
+fixture: true
+locale: en-US
+site_url: https://ingrid-solberg.test
+segment: solo_agent
+display_name: Ingrid Solberg, Fernmoor Realty LLC
+identity:
+  brokerage:
+    licensed_name: Fernmoor Realty LLC
+    license_number: "99919100"
+    phone: (360) 555-0140
+    address:
+      street: 118 Larch Avenue
+      city: Fernmoor
+      state: WA
+      postal_code: "98999"
+  license_states: [WA]
+  primary_people: [ingrid-solberg]
+is_realtor_member: true
+mls:
+  names: [Cascade Foothills MLS (fictional)]
+listing_mode: none
+texts_leads: false
+ccpa:
+  meets_thresholds: false
+  sells_or_shares_personal_info: false
+nap:
+  name: Ingrid Solberg, Fernmoor Realty LLC
+  address:
+    street: 118 Larch Avenue
+    city: Fernmoor
+    state: WA
+    postal_code: "98999"
+  phone: (360) 555-0141
+contact:
+  phone: (360) 555-0141
+  email: ingrid@ingrid-solberg.test
+markets:
+  - name: Fernmoor
+    kind: city
+    state: WA
+  - name: Cedar Bench
+    kind: neighborhood
+    state: WA
+analytics:
+  provider: none
+compliance:
+  acknowledged: []

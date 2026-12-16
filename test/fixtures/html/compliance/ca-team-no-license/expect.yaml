@@ -1,0 +1,6 @@
+# A California team homepage that shows the team name "Rivera Group" and the responsible broker but names
+# no team member with a license number (B&P 10159.6-10159.7, niche report §4.2). Otherwise a compliant CA
+# page (fixture upkeep: later steps keep it failing only on CA-TEAM-LICENSE).
+site: cove-team-ca
+exit: 1
+rules: [CA-TEAM-LICENSE]

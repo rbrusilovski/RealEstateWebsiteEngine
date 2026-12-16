@@ -1,0 +1,6 @@
+# ca-good plus a listing page (listings/14-tidepool-lane/) whose virtually staged photo has its label but no link
+# to the unaltered original (Phase 2 Step 5.3, niche §4.8, AB 723): a blocker for a California site.
+site: cove-team-ca
+exit: 1
+rules: [CA-ALTERED-IMAGE]
+warn: []

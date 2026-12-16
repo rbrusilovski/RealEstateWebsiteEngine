@@ -1,0 +1,297 @@
+# Truth in Lending (Regulation Z) closed-end credit advertising, 12 CFR §1026.24(c) and (d) (Phase 2 Step 4.3).
+# The (d) values come from docs/research/niche.md §4.9 (segment extras: mortgage ads); the (c) rule comes from the
+# round-2 issue research loop on rate statements (primary sources: CFPB §1026.24(c) and the official
+# interpretations; plan/DECISIONS-LOG.md D-014). The plugin compliance.reg-z reads the visible text of built
+# pages: a stated trigger term needs every required disclosure in the same ad, its data-re-ad mark
+# (docs/contracts/compliance-markup.md § Scope marks, § Adjacency and block scope; Stage 7 Step 7.4). A payment,
+# down-payment or finance-charge example without them is REGZ-TRIGGER (blocker); a term of repayment stated alone
+# ("30-year fixed" in market commentary) is REGZ-TERM-MENTION (confirm), which the broker of record can acknowledge
+# (review round 1, C1). A rate stated with no trigger term and no APR in its ad ("Rates from 6.25%") is
+# REGZ-RATE-NO-APR (confirm, §1026.24(c)), which the broker of record can acknowledge as market commentary. One
+# finding per mark, in that order. Outside every mark the plugin reads the run and the whole page (D-018).
+#
+# Phrase templates: whole words, case-insensitive; a space or hyphen matches any run of them. `#` stands for a
+# number ("30", "1,850", "6.5"), `#%` for a percentage ("5%", "6.875 %") and `$#` for a dollar amount
+# ("$1,850", "$ 10,000.00").
+#
+# Version 6 (Step 7.3, D-017/D-019) adds REGZ-TRIGGER-UNMARKED, the confirm twin of REGZ-TRIGGER for a trigger term
+# outside every data-re-ad mark whose disclosures are on the page but not in its own block (no params; the plugin
+# reads REGZ-TRIGGER's).
+# Version 7 (Step 7.4, review round 4 R2-4/R2-5/R3-1) reads rate_exclusions only across white space or hyphens and
+# adds "escalation", "increase" and "listing".
+meta:
+  id: reg-z-triggers
+  title: Regulation Z mortgage advertising trigger terms
+  kind: rules
+  domain: compliance
+  version: 7
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "CFPB, Regulation Z §1026.24 Advertising"
+      url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "CFPB, Official Interpretation of Regulation Z §1026.24"
+      url: https://www.consumerfinance.gov/rules-policy/regulations/1026/Interp-24
+      evidence_label: P
+      retrieved: 2026-12-15
+      locator: "comments 24(c)-1, 24(c)-2"
+    - title: "CFPB, Official Interpretation of Regulation Z §1026.2"
+      url: https://www.consumerfinance.gov/rules-policy/regulations/1026/interp-2/
+      evidence_label: P
+      retrieved: 2026-12-15
+      locator: "comments 2(a)(2)-1.ii.E, 2(a)(2)-2"
+  verify_note: "Re-read niche report §4.9 (mortgage ads, Reg Z §1026.24(d)), §1026.24(c) and (d) on the CFPB page and comments 24(c)-1, 2(a)(2)-1 and 2(a)(2)-2 in the official interpretations; confirm the rules below."
+rules:
+  - id: REGZ-TRIGGER
+    title: Mortgage trigger terms carry the required disclosures
+    description: "An ad for closed-end credit that states the amount or percentage of a down payment, the number of payments or period of repayment, the amount of a payment, or the amount of a finance charge must also state the down payment, the terms of repayment, and the \"annual percentage rate\" (using that term) and whether it may increase (12 CFR §1026.24(d))."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    params:
+      # The four trigger terms of §1026.24(d)(1). Each list is also the evidence that the ad states that term.
+      triggers:
+        down_payment:
+          - "#% down payment"
+          - "$# down payment"
+          - "down payment of #%"
+          - "down payment of $#"
+          - "down payment: #%"
+          - "down payment: $#"
+          - "with #% down"
+          - "with $# down"
+          - "only #% down"
+          - "only $# down"
+          - "just #% down"
+          - "just $# down"
+          - "as little as #% down"
+          - "as little as $# down"
+          - "put #% down"
+          - "put $# down"
+        term:
+          - "# year mortgage"
+          - "# year loan"
+          - "# year term"
+          - "# year fixed"
+          - "# year adjustable"
+          - "# month term"
+          - "term of # years"
+          - "term of # months"
+          - "# monthly payments"
+          - "# payments of"
+          - "repay over # years"
+          - "amortized over # years"
+        payment:
+          - "payment of $#"
+          - "payments of $#"
+          - "payment is $#"
+          - "payment: $#"
+          - "payment $#"
+          - "payment as low as $#"
+          - "payments as low as $#"
+          - "$# monthly payment"
+          - "$# monthly payments"
+          - "$# a month mortgage"
+          - "$# per month mortgage"
+          - "$#/mo mortgage"
+        finance_charge:
+          - "finance charge of $#"
+          - "finance charges of $#"
+          - "finance charge: $#"
+          - "finance charge is $#"
+          - "$# finance charge"
+      # The disclosures of §1026.24(d)(2) besides the down payment and the terms of repayment, which read the
+      # trigger lists above: the down payment is stated when a down_payment phrase is there, the terms of
+      # repayment when both a term phrase and a payment phrase are there.
+      disclosures:
+        apr:
+          - "#% apr"
+          - "#% (apr)"
+          - "#% annual percentage rate"
+          - "apr of #%"
+          - "apr is #%"
+          - "apr: #%"
+          - "annual percentage rate of #%"
+          - "annual percentage rate is #%"
+          - "annual percentage rate (apr) of #%"
+          - "annual percentage rate: #%"
+        rate_change:
+          - may increase
+          - can increase
+          - may rise
+          - may change
+          - can change
+          - will not increase
+          - does not increase
+          - cannot increase
+          - fixed rate
+          - fixed for the life of the loan
+          - adjustable
+          - variable
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(d) Advertisement of terms that require additional disclosures"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(d)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). This rule reports an ad scope that states a down payment, a payment amount or a finance charge; a scope whose only trigger is a term of repayment is REGZ-TERM-MENTION. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
+    non_suppressible: true
+    fix: "Next to the payment or rate example, in the same block, state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
+    knowledge:
+      - knowledge/compliance/overview.md
+  - id: REGZ-TRIGGER-UNMARKED
+    title: "Mortgage trigger terms outside an ad mark: disclosures to confirm"
+    description: "Text outside every data-re-ad mark states a down payment, a payment amount or a finance charge (12 CFR §1026.24(d)(1)) without the down payment, the terms of repayment or the \"annual percentage rate\" and whether it may increase (§1026.24(d)(2)) in its own block, and the rest of the page states them. Whether those disclosures belong to the same ad depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of REGZ-TRIGGER.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(d) Advertisement of terms that require additional disclosures"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(d)"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of REGZ-TRIGGER (D-017, D-018, D-019): compliance.reg-z reports it, reading REGZ-TRIGGER's params, when an unmarked block states a trigger term without a disclosure that the page's visible text elsewhere supplies; a disclosure missing from the whole page stays REGZ-TRIGGER, and a trigger inside a data-re-ad mark is judged by REGZ-TRIGGER alone. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page, as for REGZ-TRIGGER."
+    non_suppressible: true
+    fix: "Mark the financing ad or payment example with data-re-ad around the trigger term and its disclosures, as the engine's template does, so the check reads one ad (it is then REGZ-TRIGGER if a disclosure is missing from the mark); or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/overview.md
+  - id: REGZ-TERM-MENTION
+    title: A mortgage term stated alone is an ad's trigger term or market commentary
+    description: "Text that states a period of repayment or number of payments (\"30-year fixed\", \"360 monthly payments\") with no down payment, payment amount or finance charge in the same block: in an ad for closed-end credit it is a trigger term that needs the down payment, the terms of repayment and the \"annual percentage rate\" and whether it may increase (12 CFR §1026.24(d)); in market commentary (\"the 30-year fixed averaged 6.5% this month\") it is not an ad for credit. The broker of record decides which and acknowledges commentary."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the phrase templates of REGZ-TRIGGER.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(d) Advertisement of terms that require additional disclosures"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(d)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.9: \"stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure\" and \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The block stays on REGZ-TRIGGER for payment, down-payment and finance-charge examples; a term stated alone is held for the broker because market commentary is not an ad for credit (engine reading, review round 1 C1). Re-read §1026.24(d)(1) on the CFPB page."
+    non_suppressible: true
+    fix: "If the text advertises a loan, add in the same block the down payment, the terms of repayment (number of payments and payment amount) and the annual percentage rate, saying whether it may increase. If it is market commentary and not an ad for credit, have the broker of record acknowledge it in site.yaml compliance.acknowledged."
+    knowledge:
+      - knowledge/compliance/overview.md
+  - id: REGZ-RATE-NO-APR
+    title: A stated mortgage rate carries the annual percentage rate
+    description: "An ad for credit that states a rate of finance charge must state it as an \"annual percentage rate\", using that term (\"APR\" is allowed), and say if it may increase; a simple interest rate may appear only with, and no more conspicuously than, the APR (12 CFR §1026.24(c)). With more than one rate (adjustable, intro or discounted rate), a dwelling-secured ad also gives each rate and how long it applies (§1026.24(f)(2)). Everyone who advertises credit must comply, not only lenders (comment 2(a)(2)-2); market-research or educational material that does not solicit business is not an ad (comment 2(a)(2)-1.ii.E), so the broker of record decides which and acknowledges commentary. A rate stated with a down payment, term, payment or finance charge is REGZ-TRIGGER or REGZ-TERM-MENTION instead."
+    category: compliance
+    check: compliance.reg-z
+    applies_to:
+      pages: [all]
+    params:
+      # Phrases that state a rate of finance charge. Bare "#% rate" and "rate of #%" are left out: they match
+      # "3% rate of appreciation" and "tax rate of 1.1%". "#% interest" alone is left out: it matches an ownership
+      # share ("a 50% interest in the property"). "#% fixed", "fixed at #%" and "#% financing" are left out: they
+      # match fee, commission and escalation copy ("a 1.5% fixed fee", "commission is fixed at 2.5%", "rent
+      # increases fixed at 3%") and a loan-to-value ("100% financing"); "fixed" is tied to "rate" or a term
+      # instead (version 5, review round 3 C10).
+      rate_statements:
+        - "#% interest rate"
+        - "at #% interest"
+        - "interest rate of #%"
+        - "interest rate is #%"
+        - "interest rate: #%"
+        - "interest rates from #%"
+        - "interest rates as low as #%"
+        - "interest rates starting at #%"
+        - "#% mortgage rate"
+        - "mortgage rate of #%"
+        - "mortgage rate: #%"
+        - "mortgage rates from #%"
+        - "mortgage rates as low as #%"
+        - "rates from #%"
+        - "rates as low as #%"
+        - "rate as low as #%"
+        - "rates starting at #%"
+        - "rates starting from #%"
+        - "#% fixed rate"
+        - "fixed rate of #%"
+        - "rate fixed at #%"
+        - "rate is fixed at #%"
+        - "rates fixed at #%"
+        - "#% fixed for # years"
+        - "#% adjustable"
+        - "#% arm"
+        - "#% variable rate"
+        - "#% intro rate"
+        - "#% introductory rate"
+        - "financing at #%"
+        - "financing from #%"
+        - "buy down to #%"
+        - "buydown to #%"
+        - "bought down to #%"
+      # A whole word directly before a match that makes it a rate other than a rate of finance charge
+      # ("cap rates from 5.5%", "vacancy-rates as low as 3%"). Only white space or a hyphen (-, U+2010, U+2011) may
+      # stand between the word and the match: across a full stop, comma, colon, semicolon, "!", "?", an en or em
+      # dash or any other punctuation the word belongs to another phrase and excludes nothing ("No lender fees.
+      # Rates from 6.25%." is a rate; version 7, review round 4 R3-1/R2-4). The word is compared as written and
+      # with a trailing "s" or "es" removed, so plurals are excluded too ("taxes", "rents", "commissions").
+      # "escalation", "increase" and "listing" since version 7 (round 4 R2-5: "rent escalation rate is fixed at
+      # 3%", "annual increase rate fixed at 3%", "listing rate is fixed at 1%").
+      rate_exclusions:
+        - cap
+        - capitalization
+        - vacancy
+        - occupancy
+        - tax
+        - mill
+        - commission
+        - appreciation
+        - absorption
+        - growth
+        - inflation
+        - unemployment
+        - crime
+        - homeownership
+        - ownership
+        - rental
+        - rent
+        - fee
+        - fees
+        - price
+        - dues
+        - escalation
+        - increase
+        - listing
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "CFPB, Regulation Z §1026.24(c) Advertisement of rate of finance charge"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§1026.24(c); §1026.24(f)(2)"
+      - title: "CFPB, Official Interpretation of Regulation Z §1026.24"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/Interp-24
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "comments 24(c)-1, 24(c)-2"
+      - title: "CFPB, Official Interpretation of Regulation Z §1026.2"
+        url: https://www.consumerfinance.gov/rules-policy/regulations/1026/interp-2/
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "comments 2(a)(2)-1.ii.E, 2(a)(2)-2"
+    last_verified: 2026-12-15
+    verify_note: "§1026.24(c): \"If an advertisement states a rate of finance charge, it shall state the rate as an \"annual percentage rate,\" using that term.\" Comment 2(a)(2)-1.ii lists as not advertisements \"E. Market-research or educational materials that do not solicit business.\" A stated rate is not a §1026.24(d)(1) trigger term. Found by the round-2 issue research loop (process/phases/phase-2/round-2/research-regz-rate/), not by the niche report, whose engine requirement N49 names \"payment/rate examples\"; severity confirm because the text alone cannot tell an ad from commentary (D-014). The phrase templates and exclusions are the engine's reading. Re-read §1026.24(c), (f)(2) and comments 24(c)-1, 2(a)(2)-1 and 2(a)(2)-2 on the CFPB pages."
+    non_suppressible: true
+    fix: "If the text advertises a loan, state the APR next to the rate, in the same block and type size (\"6.25% interest rate, 6.41% APR\"), say whether it may increase, and for an adjustable or intro rate give each rate and how long it applies; or take the rate out. If it is market commentary, have the broker of record acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/overview.md

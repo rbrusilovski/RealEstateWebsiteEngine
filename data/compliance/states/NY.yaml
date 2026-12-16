@@ -1,0 +1,298 @@
+# New York state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
+# (New York, DOS). Step 3.4 adds the identity rule; Step 3.5 adds the license-type, notice and link rules.
+# Version 6 (Step 7.3, D-017/D-019/D-020) adds NY-LICENSE-TYPE-UNMARKED, the confirm twin of NY-LICENSE-TYPE for a
+# prohibited label outside the marked identity parts and the first segment (no params; the plugin reads the base rule's).
+meta:
+  id: state-ny
+  title: New York state compliance profile
+  kind: state-profile
+  domain: compliance
+  version: 6
+  last_verified: 2026-12-15
+  confidence: primary
+  sources:
+    - title: "19 NYCRR §175.25, Advertising"
+      url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+      evidence_label: P
+      retrieved: 2026-12-15
+    - title: "NY Department of State, fair housing guidance for real estate license holders"
+      url: https://dos.ny.gov/system/files/documents/2021/08/fair-housing-guidance-for-re-lic-holders.pdf
+      evidence_label: P
+      retrieved: 2026-12-15
+  verify_note: "Re-read 19 NYCRR §175.25 and the DOS fair housing guidance (niche report §4.2, New York bullet, and §9, New York column); confirm the regulator and every rule below."
+state:
+  code: NY
+  name: New York
+  regulator: New York Department of State (DOS)
+  supported: true
+rules:
+  - id: NY-TEAM-NAME
+    title: New York team name
+    description: "A New York team name must include \"team\" and must not include \"associate\", \"realty\" or \"group\" (19 NYCRR §175.25(e))."
+    category: compliance
+    check: compliance.team-name
+    applies_to:
+      states: [NY]
+    params:
+      required_any: [team]
+      banned: [associate, realty, group]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising (team advertising)"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25(e)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"Team names must include 'team'; 'associate,' 'realty,' 'group' are prohibited\" (also §9, Team-name rules row, New York column, §175.25(e)). Re-read 19 NYCRR §175.25(e)."
+    non_suppressible: true
+    fix: "Rename the team so it includes \"team\" and does not include \"associate\", \"realty\" or \"group\" (for example \"Albright Team\"); confirm the name with your supervising broker."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-IDENTITY
+    title: New York broker name and address or phone on every page
+    description: "Every page of a New York agent or team website, including search-result pages, shows the broker or brokerage name with the brokerage's full address or telephone number (19 NYCRR §175.25(c)(1)-(2), (d)(3)(ii))."
+    category: compliance
+    check: compliance.identity
+    applies_to:
+      states: [NY]
+      pages: [all]
+    params:
+      placement: every-page
+      elements: [brokerage, broker-contact]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25(c)(1)-(2), (d)(3)(ii)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"every page, including search-result pages, must include the required information ... Required: broker/brokerage name plus full address or telephone\" (also §9, Brokerage name required and Placement rows, New York column). Re-read 19 NYCRR §175.25."
+    non_suppressible: true
+    fix: "Show the brokerage's licensed name with its full address or telephone number on every page, search and listing pages included (for example in the site-wide footer identity line)."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-HOUSING-NOTICE
+    title: New York Housing and Anti-Discrimination Notice
+    description: "The New York State Housing and Anti-Discrimination Notice is prominently displayed on a New York licensee's website (19 NYCRR §175.29, per DOS guidance)."
+    category: compliance
+    check: compliance.required-links
+    applies_to:
+      states: [NY]
+      pages: [all]
+    params:
+      placement: site
+      label_contains:
+        - Housing and Anti-Discrimination Notice
+      target: any
+      inline: true
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "NY Department of State, fair housing guidance for real estate license holders"
+        url: https://dos.ny.gov/system/files/documents/2021/08/fair-housing-guidance-for-re-lic-holders.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "19 NYCRR §175.29"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"The NYS Housing and Anti-Discrimination Notice must be prominently displayed on licensees' websites (19 NYCRR §175.29 per DOS)\" (also §9, Required homepage links/notices row, New York column). The report gives no exact link label, so the engine finds the notice by a mark or by a link whose label names it; homepage placement above the fold is NY-HOUSING-NOTICE-PLACEMENT. Re-read the DOS guidance and 19 NYCRR §175.29."
+    non_suppressible: true
+    fix: "Show the New York State Housing and Anti-Discrimination Notice on the site, or link to it, for example from the homepage footer with a link that names the notice; mark it with data-re-required-link=\"NY-HOUSING-NOTICE\". Confirm placement with your supervising broker."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-HOUSING-NOTICE-PLACEMENT
+    title: New York Housing and Anti-Discrimination Notice link above the fold
+    description: "The homepage link to the Housing and Anti-Discrimination Notice is above the fold (NYSAR legal update; secondary source)."
+    category: compliance
+    check: browser.prominence
+    deferred:
+      phase: 3
+      reason: "Needs the rendered viewport from the Phase 3 browser harness."
+    applies_to:
+      states: [NY]
+      pages: [home]
+    params:
+      placement: home-above-the-fold
+    severity: confirm
+    confidence: secondary
+    sources:
+      - title: "NYSAR, January 2025 legal update"
+        url: https://www.nysar.com/wp-content/uploads/2025/01/2025_NYSAR_January_Legal_Update.pdf
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"NYSAR says the homepage link should be 'above the fold'\" (also §9, New York column: \"NYSAR: homepage, above the fold\"); secondary source only. Re-read the NYSAR legal update and ask DOS or counsel."
+    non_suppressible: true
+    fix: "Place the homepage link to the Housing and Anti-Discrimination Notice where it shows without scrolling, and confirm the placement with your supervising broker."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-BROKER-SITE-LINK
+    title: New York homepage link to the supervising broker's website
+    description: "The homepage of a New York agent or team website links to the supervising broker's website when the broker has one (19 NYCRR §175.25(d)(3)(ii))."
+    category: compliance
+    check: compliance.required-links
+    applies_to:
+      states: [NY]
+      pages: [home]
+    params:
+      placement: home
+      target: brokerage-website
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25(d)(3)(ii)"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"the homepage must link to the supervising broker's website (if it has one)\" (also §9, Required homepage links/notices row, New York column, §175.25(d)(3)(ii)). The broker's website is identity.brokerage.website in site.yaml; no website, no requirement. Re-read 19 NYCRR §175.25."
+    non_suppressible: true
+    fix: "Link from the homepage to the supervising broker's website (identity.brokerage.website in site.yaml), for example beside the identity line in the footer."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-LICENSE-TYPE
+    title: New York license-type labels
+    description: "A New York licensee's license type is stated accurately: \"sales associate\" and \"licensed sales agent\" are prohibited, and so is plain \"broker\" for an associate broker (19 NYCRR §175.25)."
+    category: compliance
+    check: compliance.license-labels
+    applies_to:
+      states: [NY]
+      pages: [all]
+    params:
+      prohibited:
+        - label: sales associate
+          match: word
+        - label: licensed sales agent
+          match: word
+        - label: broker
+          match: whole
+          license_types: [associate_real_estate_broker, associate_broker]
+    severity: blocker
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"Required: ... the correct license type (abbreviations OK; 'sales associate,' 'licensed sales agent,' or plain 'broker' for an associate are prohibited)\" (also §9, Agent license number row, New York column: \"license type must be stated accurately\"). The report gives the prohibited labels, not the accepted wording, so accuracy of the stated type is NY-LICENSE-TYPE-WORDING (checklist). license_types are the people files' licenses[].type keys for an associate broker. Re-read 19 NYCRR §175.25."
+    non_suppressible: true
+    fix: "State each New York licensee's license type as DOS words it (abbreviations are fine); do not use \"sales associate\" or \"licensed sales agent\", and do not call an associate broker plain \"broker\". Confirm the wording with your supervising broker."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-LICENSE-TYPE-UNMARKED
+    title: "New York license-type label outside the marked identity parts: to confirm"
+    description: "A prohibited license-type label (\"sales associate\", \"licensed sales agent\", or plain \"broker\" for an associate broker) appears on a page that names a New York licensee, but not in that licensee's marked identity parts, not as the first segment after their name and not in the brokerage or team name. It may be that licensee's license type (19 NYCRR §175.25) or describe someone or something else; that depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.license-labels
+    applies_to:
+      states: [NY]
+      pages: [all]
+    # No params: the plugin reads the params of NY-LICENSE-TYPE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of NY-LICENSE-TYPE (D-017, D-018, D-019, D-020): compliance.license-labels reports it, reading NY-LICENSE-TYPE's params, once per person and label per page for a prohibited label in the visible text of a page naming the licensee, outside every marked identity part (another licensee's included) and the brokerage and team names, when no NY-LICENSE-TYPE is reported for that person and label there; a label in the licensee's marked licensee, license-type or title part, or forming the whole first segment after the name, stays NY-LICENSE-TYPE. Re-read 19 NYCRR §175.25, as for NY-LICENSE-TYPE."
+    non_suppressible: true
+    fix: "Show each licensee's license type in a data-re-identity=\"license-type\" part (and any title in a \"title\" part) next to their name, as the engine's template does (a prohibited label in the licensee's own part is then NY-LICENSE-TYPE); or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-LICENSE-TYPE-WORDING
+    title: New York license type stated accurately
+    description: "Each New York licensee shown on the site has their correct license type stated, with their full licensed name when a nickname is used (19 NYCRR §175.25); the engine checks only the prohibited labels (NY-LICENSE-TYPE)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [NY]
+      pages: [all]
+    severity: info
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25"
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"Required: ... the correct license type (abbreviations OK ...); full licensed name if a nickname is used\" (also §9, New York column). The report gives no accepted label list, so the broker of record confirms the wording. Re-read 19 NYCRR §175.25."
+    non_suppressible: true
+    fix: "Ask your supervising broker to confirm each licensee's license type and licensed name as shown on the site."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-REASONABLE-ACCOMMODATION-LINK
+    title: New York Reasonable Accommodation notice link
+    description: "NYSAR reports that New York licensee websites link from the homepage to the Reasonable Accommodation/Modification notice (secondary source only; unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [NY]
+      pages: [home]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "NYSAR, January 2025 legal update"
+        url: https://www.nysar.com/wp-content/uploads/2025/01/2025_NYSAR_January_Legal_Update.pdf
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"NYSAR also reports a homepage link to the Reasonable Accommodation/Modification notice\" (also §9, New York column, \"Reasonable Accommodation notice link [S]\"; §10 item 3: citation 9 NYCRR 466 not confirmed). Kept unverified and checklist-only (plan A4). Ask DOS or counsel."
+    non_suppressible: true
+    fix: "Ask your supervising broker whether the homepage must link to the Reasonable Accommodation/Modification notice and, if so, add the link."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-SOP-POSTING
+    title: New York Standardized Operating Procedures posted on the website
+    description: "NYSAR reports that Standardized Operating Procedures are posted on public websites, including agents' and teams' sites (RPL §442-H; secondary source only; unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [NY]
+      pages: [all]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "NYSAR, January 2025 legal update"
+        url: https://www.nysar.com/wp-content/uploads/2025/01/2025_NYSAR_January_Legal_Update.pdf
+        evidence_label: S
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §4.2, New York bullet: \"posting of Standardized Operating Procedures (RPL §442-H) on public websites, including agents' and teams' sites\" (also §9, New York column, \"SOP posted (RPL §442-H) [S]\"; §10 item 3: exact SOP website mechanics from secondary sources only). Kept unverified and checklist-only (plan A4). Ask DOS or counsel."
+    non_suppressible: true
+    fix: "Ask your supervising broker for the brokerage's Standardized Operating Procedures and how they must be posted on the site."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-PROTECTED-CLASSES
+    title: New York protected classes beyond the federal list
+    description: "New York and its cities may protect more classes than the Fair Housing Act's seven (for example source of income, sexual orientation, gender identity); the research gives no New York list, so the broker of record confirms which classes the site's copy and ads must respect (unverified)."
+    category: compliance
+    check: engine.checklist
+    applies_to:
+      states: [NY]
+    severity: info
+    confidence: unverified
+    sources:
+      - title: "HUD, Advertising and marketing (Fair Housing Act; the federal protected classes)"
+        url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
+        evidence_label: P
+        retrieved: 2026-12-15
+      - title: "NY Department of State, fair housing guidance for real estate license holders"
+        url: https://dos.ny.gov/system/files/documents/2021/08/fair-housing-guidance-for-re-lic-holders.pdf
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Niche report §9, Fair housing row, New York column: \"+ NY Human Rights Law; FHN required\" (the report gives no class list); §4.1 open questions: local source-of-income protected classes vary by city and state [UNVERIFIED coverage]. Kept unverified and checklist-only (plan A4). Ask the broker of record or counsel for the state and local protected classes."
+    non_suppressible: true
+    fix: "Ask your broker of record which classes New York and the site's cities protect beyond the federal list, and keep the site's copy and paid ads clear of preferences based on them."
+    knowledge:
+      - knowledge/compliance/fair-housing.md
