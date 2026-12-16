@@ -1,0 +1,12 @@
+# altered-ca-no-original's pages as a hand-built site would show them (Phase 2 Stage 7 Step 7.7; D-017, D-018):
+# the listing page's photo carries no data-re-altered mark and no label or original-link mark, and is found as
+# altered because its built file (14-tidepool-lane-living-staged.a1b2c3.png) matches the content listing's image
+# with `altered: true`. Its "Virtually staged." label and its link to the original sit in the <figcaption> of an
+# unmarked <figure>: on the page, but not in the image's run, so whether they are next to the image depends on a
+# scope the page does not mark. The run exits 1 with only the confirm twin CA-ALTERED-IMAGE-UNMARKED.
+# site/ is cove-team-ca with one change: a manual active listing, 14 Tidepool Lane (listing_mode manual), whose
+# photo is virtually staged with its original_url; status_date 2026-12-12 keeps it fresh at the pinned clock.
+site: ./site
+exit: 1
+rules:
+  - CA-ALTERED-IMAGE-UNMARKED

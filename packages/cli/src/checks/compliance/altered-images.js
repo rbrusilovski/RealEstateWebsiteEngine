@@ -1,9 +1,15 @@
-// compliance.altered-images (Phase 2 Step 5.3): digitally altered listing images (niche report §4.8; N48). An altered
-// or virtually staged image needs, in its nearest common block (`adjacent`, docs/contracts/compliance-markup.md
-// § Adjacency and block scope), a visible label saying so ("Virtually staged" / "Digitally altered") and a link
-// to the unaltered original. Rules:
-//   CA-ALTERED-IMAGE  (states/CA.yaml, blocker; AB 723, B&P §10140.8) for a site licensed in California.
-//   ALTERED-IMAGE     (federal.yaml, warn; NAR SoP 12-10) everywhere else (`exclude_states: [CA]`).
+// compliance.altered-images (Phase 2 Step 5.3; scope from marks since Stage 7 Step 7.7): digitally altered listing
+// images (niche report §4.8; N48). An altered or virtually staged image needs a visible label saying so ("Virtually
+// staged" / "Digitally altered") and a link to the unaltered original, next to it. "Next to it" comes from the
+// scope marks (docs/contracts/compliance-markup.md § Altered images and § Scope marks; D-017, D-018): inside the
+// innermost visible container carrying `data-re-altered` (a `<figure>`), the label and the link must sit in that
+// container; an image in no container mark is judged with the two readings, its run (`sameRun`) and the page, and
+// a defect that depends on the reading is the confirm twin. Rules:
+//   CA-ALTERED-IMAGE           (states/CA.yaml, blocker; AB 723, B&P §10140.8) for a site licensed in California.
+//   CA-ALTERED-IMAGE-UNMARKED  (states/CA.yaml, confirm twin, D-019) outside every container mark, when the label
+//                              or link is on the page but not in the image's run.
+//   ALTERED-IMAGE              (federal.yaml, warn; NAR SoP 12-10) everywhere else (`exclude_states: [CA]`); it
+//                              keeps its id outside the marks, with `evidence.reading: 'unmarked'`.
 // A run in which the California rule is in scope reports only it (a CA+TX site gets the blocker, not both; a run
 // without --site has every rule in scope, so the stricter California rule is reported, fail closed).
 //
@@ -13,7 +19,9 @@
 // extension and any build hash after the first "." are ignored).
 import path from 'node:path';
 import { toPointer } from '../../util/pointer.js';
-import { adjacent, elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude } from './markup.js';
+import {
+  elements, isHidden, lineText, locationOf, markScope, marked, pageKind, rulePagesInclude, sameRun, scopeVerdict,
+} from './markup.js';
 import { phrasesIn } from './idx.js';
 import { targetProblem } from './required-links.js';
 
@@ -154,20 +162,48 @@ export function originalLinks(page, { words, original = null, files }) {
 }
 
 /**
- * Problems of one altered image: `no-label` (no label in its nearest common block) and `no-original-link` (no link
- * to the original there that opens). Pure.
+ * The scope of one altered image (contract § Altered images): the innermost visible container above it carrying
+ * `data-re-altered` (never the `<img>` itself), or, for a marked element holding no image, that element; null
+ * when the image sits in no container mark (marked on itself, or matched from content).
+ * @param {{ element: any }} image
+ * @returns {any|null}
+ */
+export function imageScope(image) {
+  const el = image.element;
+  return isImage(el) ? markScope(el.parentNode, 'altered') : markScope(el, 'altered');
+}
+
+/**
+ * The verdict for one altered image. Pure. Each of the label and the original link (one that opens) is a
+ * requirement (`no-label`, `no-original-link` when missing). Inside a container mark (`imageScope`) only the
+ * container counts: `reading: 'marked'`, verdict `rule` when anything is missing there, else `pass`. Outside
+ * every container mark each is a missing requirement judged with the two readings (§ Scope marks): narrow, it
+ * shares the image's run (`sameRun`); wide, it is anywhere on the page; the verdict is `scopeVerdict`'s. `problems`
+ * is what is missing from the reading that decides (the container, else the narrow reading).
+ * @returns {{ reading: 'marked'|'unmarked', verdict: 'pass'|'rule'|'unmarked', problems: string[],
+ *   narrow?: { missing: string[] }, wide?: { missing: string[] } }}
  */
 export function imageProblems(image, labels, links) {
-  const problems = [];
-  if (!labels.some((l) => adjacent(image.element, l))) problems.push('no-label');
-  if (!links.some((l) => l.opens && adjacent(image.element, l.element))) problems.push('no-original-link');
-  return problems;
+  const missing = (near) => [
+    ...(labels.some((l) => near(l)) ? [] : ['no-label']),
+    ...(links.some((l) => l.opens && near(l.element)) ? [] : ['no-original-link']),
+  ];
+  const container = imageScope(image);
+  if (container) {
+    const problems = missing((n) => contains(container, n));
+    return { reading: 'marked', verdict: problems.length > 0 ? 'rule' : 'pass', problems };
+  }
+  const narrow = missing((n) => sameRun(image.element, n));
+  const wide = missing(() => true);
+  const verdict = scopeVerdict({ strict: narrow.length > 0, lenient: wide.length > 0 });
+  return { reading: 'unmarked', verdict, problems: narrow, narrow: { missing: narrow }, wide: { missing: wide } };
 }
 
 const PROBLEM_TEXT = {
   'no-label': 'no "Virtually staged" or "Digitally altered" label next to it',
   'no-original-link': 'no link to the unaltered original next to it',
 };
+const PART_TEXT = { 'no-label': 'its "Virtually staged" or "Digitally altered" label', 'no-original-link': 'its link to the unaltered original' };
 
 function checkPages(ctx) {
   const ruleId = ctx.applies(ALTERED_RULES.ca) ? ALTERED_RULES.ca : ctx.applies(ALTERED_RULES.general) ? ALTERED_RULES.general : null;
@@ -183,16 +219,23 @@ function checkPages(ctx) {
     const { labels, unlabelled, marked: labelsMarked } = alteredLabels(page, rule.params.label_phrases);
     images.forEach((image, i) => {
       const { links, marked: linksMarked } = originalLinks(page, { words: rule.params.original_link_words, original: image.content?.original_url, files });
-      const problems = imageProblems(image, labels, links);
-      if (problems.length === 0) return;
+      const result = imageProblems(image, labels, links);
+      if (result.verdict === 'pass') return;
+      const { problems, reading } = result;
+      const id = ruleId === ALTERED_RULES.ca && result.verdict === 'unmarked' ? ALTERED_TWINS[ALTERED_RULES.ca] : ruleId;
       const src = attr(image.element, 'src') ?? null;
       const state = ruleId === ALTERED_RULES.ca ? ' (California, AB 723)' : '';
-      ctx.report(ruleId, {
-        message: `The altered image ${src ? `${src} ` : ''}on ${page.urlPath} has ${problems.map((p) => PROBLEM_TEXT[p]).join(' and ')}${state}.`,
+      const message = reading === 'marked' || result.verdict === 'rule'
+        ? `The altered image ${src ? `${src} ` : ''}on ${page.urlPath} has ${problems.map((p) => PROBLEM_TEXT[p]).join(' and ')}${state}.`
+        : `The altered image ${src ? `${src} ` : ''}on ${page.urlPath} sits in no data-re-altered container, and ${problems.map((p) => PART_TEXT[p]).join(' and ')} ${problems.length > 1 ? 'are' : 'is'} on the page but not in its own block of text${state}: mark the image's figure as the template does, or have the broker of record confirm ${problems.length > 1 ? 'they sit' : 'it sits'} next to the image.`;
+      ctx.report(id, {
+        message,
         location: { root: 'dist', file: page.file, page: page.urlPath, ...locationOf(image.element) },
         key: `img${i + 1}`,
         evidence: {
           problems,
+          reading,
+          ...(reading === 'unmarked' ? { narrow: result.narrow, wide: result.wide } : {}),
           src,
           image: image.source,
           content_file: image.content?.file ?? null,

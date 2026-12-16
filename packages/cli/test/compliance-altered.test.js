@@ -1,7 +1,9 @@
 // Phase 2 Step 5.3: the altered-image check (compliance.altered-images; CA-ALTERED-IMAGE and the checklist-only
 // CA-AB723-EFFECTIVE-DATE in states/CA.yaml, ALTERED-IMAGE in federal.yaml). An altered image without an adjacent
 // label and a link to the original is a blocker for a California site and a warning elsewhere; a labelled and
-// linked image passes in both; the AB 723 effective date is listed for California sites only.
+// linked image passes in both; the AB 723 effective date is listed for California sites only. Stage 7 Step 7.7:
+// "adjacent" comes from the data-re-altered container mark; an image in no container is judged with the run and
+// the page (CA-ALTERED-IMAGE-UNMARKED, the confirm twin, where only the page has the label or link).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,14 +14,14 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import {
   alteredImagesPlugin, alteredImages, alteredLabels, originalLinks, imageProblems, contentAlteredImages, fileStem,
-  textWithoutAlt, ALTERED_IMAGES_PLUGIN_ID, ALTERED_RULES, ALTERED_TWINS,
+  textWithoutAlt, imageScope, ALTERED_IMAGES_PLUGIN_ID, ALTERED_RULES, ALTERED_TWINS,
 } from '../src/checks/compliance/altered-images.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
-const OURS = new Set(Object.values(ALTERED_RULES));
+const OURS = new Set([...Object.values(ALTERED_RULES), ...Object.values(ALTERED_TWINS)]);
 const load = (f) => parseYaml(fs.readFileSync(path.join(REPO_ROOT, 'data/compliance', f), 'utf8'));
 const CA = load('states/CA.yaml');
 const FED = load('federal.yaml');
@@ -63,6 +65,7 @@ async function checkAltered(c, { fig = null, html = null, files = {}, editSite =
   }
 }
 const summary = (findings) => findings.map((f) => [f.rule, f.severity, f.evidence.problems]);
+const readings = (findings) => findings.map((f) => [f.rule, f.evidence.reading, f.evidence.narrow ?? null, f.evidence.wide ?? null]);
 
 // ---- registration and data ----------------------------------------------------------------------------
 
@@ -109,7 +112,7 @@ test('altered-ca-no-original exits 1 with only CA-ALTERED-IMAGE; altered-tx-no-o
     assert.equal(r.exitCode, exit, c.fixture);
     const f = JSON.parse(r.stdout).findings.filter((x) => OURS.has(x.rule));
     assert.deepEqual(summary(f), want, c.fixture);
-    assert.deepEqual([f[0].location.page, f[0].evidence.src, f[0].evidence.image], [`/${path.posix.dirname(c.page)}/`, c.img, 'markup']);
+    assert.deepEqual([f[0].location.page, f[0].evidence.src, f[0].evidence.image, f[0].evidence.reading], [`/${path.posix.dirname(c.page)}/`, c.img, 'markup', 'marked']);
   }
 });
 
@@ -168,9 +171,23 @@ test('an unmarked image is altered when its file matches a content image with al
   const bare = await checkAltered(c, { fig: `<figure><img src="${built}" alt="Back deck"></figure>`, files, editSite: altered });
   assert.deepEqual(bare.findings.map((f) => [f.rule, f.evidence.problems, f.evidence.image, f.evidence.content_file, f.evidence.content_field, f.evidence.original_url]),
     [['ALTERED-IMAGE', ['no-label', 'no-original-link'], 'content', 'content/listings/412-heron-way.md', '/images/1', ORIGINAL]]);
-  // A link to the content's original_url counts without the word "original".
-  const ok = await checkAltered(c, { fig: `<figure><img src="${built}" alt="Back deck"><figcaption>Virtually staged. <a href="${ORIGINAL}">Before</a></figcaption></figure>`, files, editSite: altered });
+  assert.deepEqual(readings(bare.findings), [['ALTERED-IMAGE', 'unmarked', { missing: ['no-label', 'no-original-link'] }, { missing: ['no-label', 'no-original-link'] }]]);
+  // A link to the content's original_url counts without the word "original"; label and link in the image's own
+  // run (its <p>) pass.
+  const ok = await checkAltered(c, { fig: `<p><img src="${built}" alt="Back deck"> Virtually staged. <a href="${ORIGINAL}">Before</a></p>`, files, editSite: altered });
   assert.deepEqual(ok.findings, []);
+  // Step 7.7: a caption in an unmarked <figure> is not the image's run, so the warn keeps its id, read unmarked.
+  const caption = await checkAltered(c, { fig: `<figure><img src="${built}" alt="Back deck"><figcaption>Virtually staged. <a href="${ORIGINAL}">Before</a></figcaption></figure>`, files, editSite: altered });
+  assert.deepEqual(readings(caption.findings), [['ALTERED-IMAGE', 'unmarked', { missing: ['no-label', 'no-original-link'] }, { missing: [] }]]);
+  assert.equal(caption.findings[0].severity, 'warn');
+  assert.equal(caption.exit, 0);
+  // The same page for a California site: the confirm twin; marking the figure as the template does passes.
+  const toCa = (s) => { altered(s); editYaml(path.join(s, 'content/site/site.yaml'), (d) => d.setIn(['identity', 'license_states'], ['TX', 'CA'])); };
+  const caCaption = await checkAltered(c, { fig: `<figure><img src="${built}" alt="Back deck"><figcaption>Virtually staged. <a href="${ORIGINAL}">Before</a></figcaption></figure>`, files, editSite: toCa });
+  assert.deepEqual(summary(caCaption.findings), [['CA-ALTERED-IMAGE-UNMARKED', 'confirm', ['no-label', 'no-original-link']]]);
+  assert.match(caCaption.findings[0].message, /no data-re-altered container/);
+  const caMarked = await checkAltered(c, { fig: `<figure data-re-altered><img src="${built}" alt="Back deck"><figcaption>Virtually staged. <a href="${ORIGINAL}">Before</a></figcaption></figure>`, files, editSite: toCa });
+  assert.deepEqual(caMarked.findings, []);
   const untouched = await checkAltered(c, { fig: `<figure><img src="${built}" alt="Back deck"></figure>`, files });
   assert.deepEqual(untouched.findings, [], 'not altered in content, not marked');
 });
@@ -203,8 +220,37 @@ test('alteredImages, alteredLabels, originalLinks and imageProblems over a page'
   assert.deepEqual([labels.length, marked], [1, true]);
   const { links } = originalLinks(page, { words: PARAMS.original_link_words, files: new Set() });
   assert.deepEqual(links.map((l) => [l.href, l.opens]), [['https://o.test/a.png', true]]);
-  assert.deepEqual(imgs.map((i) => imageProblems(i, labels, links)), [[], ['no-label', 'no-original-link'], ['no-label', 'no-original-link']]);
+  assert.deepEqual(imgs.map((i) => imageProblems(i, labels, links)), [
+    { reading: 'marked', verdict: 'pass', problems: [] },
+    { reading: 'marked', verdict: 'rule', problems: ['no-label', 'no-original-link'] },
+    { reading: 'unmarked', verdict: 'unmarked', problems: ['no-label', 'no-original-link'], narrow: { missing: ['no-label', 'no-original-link'] }, wide: { missing: [] } },
+  ]);
+  assert.deepEqual(imgs.map((i) => imageScope(i)?.tagName ?? null), ['figure', 'div', null]);
   const unmarked = pageFromHtml('<body><figure><img src="/m/a.png" alt="x"><figcaption>Digitally altered. <a href="#">Original</a> <a href="/m/a-original.png">Before</a></figcaption></figure></body>');
   assert.deepEqual(alteredLabels(unmarked, PARAMS.label_phrases).labels.map((l) => l.tagName), ['figcaption']);
   assert.deepEqual(originalLinks(unmarked, { words: PARAMS.original_link_words, original: 'https://o.test/a-original.png', files: new Set(['m/a-original.png']) }).links.map((l) => [l.href, l.opens]), [['#', false], ['/m/a-original.png', true]]);
+});
+
+test('Step 7.7: the container mark is the scope; an image in no container is judged with its run and the page', () => {
+  const words = { words: PARAMS.original_link_words, files: new Set() };
+  const judge = (body) => {
+    const page = pageFromHtml(`<body><main>${body}</main><footer><p>Fictional.</p></footer></body>`, { urlPath: '/x/' });
+    const [img] = alteredImages(page);
+    return imageProblems(img, alteredLabels(page, PARAMS.label_phrases).labels, originalLinks(page, words).links);
+  };
+  const LINK = '<a href="https://o.test/a.png">Original photo</a>';
+  // Inside the container mark only the container counts, however deep the image sits and whatever lies outside.
+  assert.deepEqual(judge(`<figure data-re-altered><div><img src="/a.png" alt=""></div><figcaption>Virtually staged. ${LINK}</figcaption></figure>`).verdict, 'pass');
+  assert.deepEqual(judge(`<figure data-re-altered><img src="/a.png" alt=""><figcaption>Virtually staged.</figcaption></figure><p>${LINK}</p>`),
+    { reading: 'marked', verdict: 'rule', problems: ['no-original-link'] });
+  // A mark on a large wrapper makes all of it one container (marks are trusted wherever they sit, A28).
+  assert.equal(judge(`<div data-re-altered><p><img src="/a.png" alt=""></p><p>Virtually staged.</p><p>${LINK}</p></div>`).verdict, 'pass');
+  // Marked on itself: the image's run decides the pass; only the page has them: the twin verdict; neither: the rule.
+  assert.equal(judge(`<p><img data-re-altered src="/a.png" alt=""> Digitally altered. ${LINK}</p>`).verdict, 'pass');
+  assert.deepEqual(judge(`<p><img data-re-altered src="/a.png" alt=""> Digitally altered.</p><p>${LINK}</p>`),
+    { reading: 'unmarked', verdict: 'unmarked', problems: ['no-original-link'], narrow: { missing: ['no-original-link'] }, wide: { missing: [] } });
+  assert.deepEqual(judge('<p><img data-re-altered src="/a.png" alt="Digitally altered"></p><p>Nothing here.</p>'),
+    { reading: 'unmarked', verdict: 'rule', problems: ['no-label', 'no-original-link'], narrow: { missing: ['no-label', 'no-original-link'] }, wide: { missing: ['no-label', 'no-original-link'] } });
+  // One part only on the page and the other nowhere: the rule (the missing part cannot depend on scope).
+  assert.equal(judge(`<p><img data-re-altered src="/a.png" alt=""></p><p>Virtually staged.</p>`).verdict, 'rule');
 });
