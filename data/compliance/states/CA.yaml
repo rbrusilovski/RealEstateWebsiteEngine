@@ -4,12 +4,14 @@
 # CA-AB723-EFFECTIVE-DATE.
 # Version 6 (Step 7.3, D-017/D-019) adds CA-ALTERED-IMAGE-UNMARKED, the confirm twin of CA-ALTERED-IMAGE for an
 # image outside every data-re-altered container (no params; the plugin reads CA-ALTERED-IMAGE's).
+# Version 7 (review round 5 C1/C10): CA-ALTERED-IMAGE's verify_note and fix describe the data-re-altered container
+# scope of Stage 7 (the nearest-common-block reading is gone).
 meta:
   id: state-ca
   title: California state compliance profile
   kind: state-profile
   domain: compliance
-  version: 6
+  version: 7
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -241,9 +243,9 @@ rules:
         evidence_label: P
         retrieved: 2026-12-15
     last_verified: 2026-12-15
-    verify_note: "Niche report §4.8 [P] (bill page, chaptered 2025-10-10 as Ch. 497, Stats. 2025, adding B&P §10140.8): disclose the alteration reasonably conspicuously on or adjacent to the image, with access to the unaltered image; engine requirement: \"when altered=true, MUST render an adjacent 'Virtually staged / digitally altered' label and a link to the original; MUST apply this in all states (best practice) and enforce it as blocking in CA\". Adjacent means in the image's nearest common block narrower than the page (markup contract). Prominence (\"reasonably conspicuously\") is not measured in Phase 2. Re-read the bill text of B&P §10140.8."
+    verify_note: "Niche report §4.8 [P] (bill page, chaptered 2025-10-10 as Ch. 497, Stats. 2025, adding B&P §10140.8): disclose the alteration reasonably conspicuously on or adjacent to the image, with access to the unaltered image; engine requirement: \"when altered=true, MUST render an adjacent 'Virtually staged / digitally altered' label and a link to the original; MUST apply this in all states (best practice) and enforce it as blocking in CA\". Adjacent means inside the image's data-re-altered container; outside one, the image's run, else CA-ALTERED-IMAGE-UNMARKED (compliance-markup.md § Scope marks). Prominence (\"reasonably conspicuously\") is not measured in Phase 2. Re-read the bill text of B&P §10140.8."
     non_suppressible: true
-    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), for example in the image's <figcaption>."
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), inside the image's container, such as its <figure>, marked data-re-altered."
     knowledge:
       - knowledge/compliance/altered-images.md
   - id: CA-ALTERED-IMAGE-UNMARKED

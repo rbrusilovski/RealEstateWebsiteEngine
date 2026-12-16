@@ -29,22 +29,42 @@ when it is handled; never delete one.
 - (round 3 C3) a `deferred` `browser.prominence` rule for §1026.24(c)/(f) prominence and proximity: a rate no more conspicuous than the APR (comment 24(f)-2).
 
 ## For Phase 4 (from Phase 2)
-- [ ] The Astro template emits the compliance scope marks of `docs/contracts/compliance-markup.md` § Scope marks
-  on every relevant component: `data-re-ad` on every financing block or payment/rate example, `data-re-listing`
-  on every listing card and `data-re-listing-group` around every card grid or section (with its heading or
-  ribbon; a lone card gets its own group),
-  `data-re-contact-area` (or an identity line) around every contact point with the identity shown next to it,
-  `data-re-identity` parts including `title` wherever a licensee's title is shown, container `data-re-altered`
-  for altered images, and `data-re-consent-disclosure` in every SMS consent form; this includes the Phase 5
-  (listing cards, altered images) and Phase 6 (consent forms) components built on the template. Template tests
-  prove it: each component's rendered output carries its marks, and a built example site gives no `-UNMARKED`
-  finding under `re-engine check --site`. Without the marks every template page gets confirm findings
-  (D-017, D-018; Phase 2 Stage 7)
+- [ ] The Astro template emits the Phase 4 compliance scope marks of `docs/contracts/compliance-markup.md`
+  § Scope marks on every relevant component: `data-re-ad` on every financing block or payment/rate example
+  (Phase 5 components with one included, as the contract's § Which phase renders each mark says),
+  `data-re-contact-area` (or an identity line) around every contact point with the identity shown next to it, and
+  `data-re-identity` parts including `title` wherever a licensee's title is shown. Template tests prove it: each
+  component's rendered output carries its marks, and a built example site gives no `-UNMARKED` finding under
+  `re-engine check --site`. Without the marks every template page gets confirm findings (D-017, D-018; Phase 2
+  Stage 7). The listing, group, sold-role and altered-container marks are Phase 5's and the consent-disclosure
+  mark Phase 6's (below; review round 5 C4 split this item by phase)
+- [ ] (review round 5 C3) Listing groups and section prose: a `data-re-listing-group` holds the cards and only a
+  heading or ribbon about them. Section prose about the agent (a bio, or a "has sold more than 200 homes"
+  subtitle) stays outside every group, since a group's own text is read into every card in it (probe `r4_l2` in
+  `test/fixtures/html/scope-probes/table.yaml`; with that subtitle inside the group an active card gives a
+  `NAR-12-7` blocker, marked). The template's section and header components put a section's subtitle outside the
+  group they wrap around its cards. A template test renders a listings section with an agent subtitle and asserts
+  no `NAR-12-7` (with a fixture card until Phase 5's ListingCard exists; Phase 5 reruns it with its own card)
+
+## For Phase 5 (from Phase 2)
+- [ ] (review round 5 C4) The Phase 5 listing and image components emit their compliance scope marks of
+  `docs/contracts/compliance-markup.md` § Scope marks: `data-re-listing` on every listing card or block,
+  `data-re-listing-group` around every card grid or section (holding the cards and only a heading or ribbon about
+  them, as the Phase 4 C3 item above says; a lone card gets its own group), `data-re-sold-role` on every sold
+  item's role statement, and `data-re-altered` on the container (such as the `<figure>`) of every altered image,
+  with its label and original link inside it. Template tests prove it: each component's rendered output carries
+  its marks, the Phase 5 fixture build gives no `-UNMARKED` finding under `re-engine check --site`, and the broken
+  variants (for example a sold item without its role) give the base rule ids (`NAR-12-7`, `LISTING-SOLD-ROLE`,
+  `LISTING-STATUS-LABEL`, `CA-ALTERED-IMAGE`), not the twins (D-017, D-018; Phase 2 Stage 7)
 
 ## For Phase 6 (from Phase 2)
 - Register the check producer `compliance.legal-pages` for the later-phase rule `NAR-12-11` (privacy statement on
   the site's legal pages), with the CalOPPA and CCPA context in `knowledge/compliance/privacy.md` (from Phase 2
   Steps 2.4 and 6.4; step 6.6)
+- [ ] (review round 5 C4) The Phase 6 consent forms emit `data-re-consent-disclosure` around the SMS consent
+  disclosure of every SMS box (`docs/contracts/compliance-markup.md` § Scope marks). Template tests prove it: the
+  Phase 6 fixture build gives no `CONSENT-SMS-DISCLOSURE-UNMARKED`, and the broken consent variants give
+  `CONSENT-SMS-DISCLOSURE` (D-017, D-018; Phase 2 Stage 7)
 
 ## From Phase 2 review round 1 (upheld nits; judgment in process/phases/phase-2/round-1/judgment.md)
 
@@ -100,8 +120,25 @@ when it is handled; never delete one.
   version 7).
 - [x] R2-5: add `escalation`, `increase`, `listing` to `rate_exclusions` (done in Phase 2 Step 7.4, commits
   aef78af and fix 8e57dd5, merge 7f225df: `reg-z-triggers.yaml` version 7).
-- [ ] R1-1: PR description lists D-016 and the C6/C17 limit (to be handled by the boss's rewrite of the PR description;
-  not a plan step).
+- [x] R1-1: PR description lists D-016 and the C6/C17 limit (to be handled by the boss's rewrite of the PR description;
+  not a plan step). (done in the round-5 PR description, head 03fbd0f)
+
+## From Phase 2 review round 5 (upheld nits and moved items; judgment in process/phases/phase-2/round-5/judgment.md)
+
+- [x] C4 (nit): split the template-marks follow-up by phase: `data-re-ad`, contact areas and identity parts stay
+  under Phase 4; "For Phase 5 (from Phase 2)" holds the listing, group, sold-role and altered-container marks with
+  a "no `-UNMARKED` on the Phase 5 fixture build" test; "For Phase 6 (from Phase 2)" holds
+  `data-re-consent-disclosure`. (done in Phase 2 review round 5 fixes: the three sections above)
+- [ ] C5 (nit): one exported visible-text-outside helper in `markup.js`, built on `NEVER_TEXT`/`altOf`, used by
+  `listings.js` `readText` and `license-labels.js` `textOutside`; delete the two local `NO_TEXT` copies.
+- [ ] C6 (nit): tick R1-1 above and append a superseded note to D-016 in `plan/DECISIONS-LOG.md` (D-017/D-018;
+  Step 7.9 removed the page-wide code). (R1-1 half done in Phase 2 review round 5 fixes; the D-016 note is the
+  boss's)
+- [ ] C15 (nit): in `compliance-scope-regression.test.js`, assert `removed > 0` for every `GOOD` entry or drop the
+  mark-less fixtures (`ca-good`, `ny-good`, `wa-good`); add a good page variant with a marked financing example, a
+  marked title part and a marked altered figure so stripping exercises them; remove the unreachable `gap`
+  exemption.
+- [ ] From C2 (nit): one README "Phase 2 added" bullet on the scope marks and the nine `-UNMARKED` twins.
 
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).

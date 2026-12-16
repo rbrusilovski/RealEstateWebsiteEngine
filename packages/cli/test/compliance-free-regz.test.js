@@ -71,8 +71,9 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
   for (const g of ['toll-free', 'feel free', 'carefree', 'free of', 'freeway']) assert.ok(FREE.params.guards.includes(g), g);
   // version 2 since Step 6.4 (knowledge paths); 3 since review round 1 C1 (REGZ-TERM-MENTION); 4 since the
   // round-2 rate research (REGZ-RATE-NO-APR, D-014)
-  // 6 since Step 7.3 (REGZ-TRIGGER-UNMARKED); 7 since Step 7.4 (rate exclusions read across spaces or hyphens only)
-  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 7]);
+  // 6 since Step 7.3 (REGZ-TRIGGER-UNMARKED); 7 since Step 7.4 (rate exclusions read across spaces or hyphens only);
+  // 8 since review round 5 C1 (fix text names the data-re-ad mark)
+  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 8]);
   assert.deepEqual([TRIGGER.check, TRIGGER.severity, TRIGGER.confidence, TRIGGER.non_suppressible], [REGZ_PLUGIN_ID, 'blocker', 'primary', true]);
   assert.deepEqual([TERM.check, TERM.severity, TERM.confidence, TERM.non_suppressible, TERM.params], [REGZ_PLUGIN_ID, 'confirm', 'primary', true, undefined],
     'a term stated alone is acknowledgeable; it reads the templates of REGZ-TRIGGER');

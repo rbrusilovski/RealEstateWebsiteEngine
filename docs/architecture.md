@@ -112,8 +112,13 @@ MCP lookup tools ───────> api.js lookups (requirementsFor, checkTe
   (`test/repo/mcp-registry.test.js`); see `docs/contracts/mcp.md`.
 - Built pages mark what compliance checks verify (`data-re-*` attributes, the `re-page-kind` meta) as the
   compliance markup contract says (`docs/contracts/compliance-markup.md`); checks find the marks with
-  `packages/cli/src/checks/compliance/markup.js` and fall back to heuristics on unmarked pages. The
-  template renders the marks from Phase 4.
+  `packages/cli/src/checks/compliance/markup.js`. Checks take scope (one ad, one listing card, a contact
+  area, an altered image's container, a consent disclosure, a licensee's title) only from the scope marks
+  (`docs/contracts/compliance-markup.md` § Scope marks); they never guess it from the page's structure.
+  Outside the marks they read two fixed readings, the run and the whole page, and a verdict that depends on
+  which reading applies is the rule's `-UNMARKED` confirm, never a silent pass (D-017, D-018). Finding
+  contact points without marks (`tel:`/`mailto:` links, forms) is unchanged. The template must emit the
+  marks from Phase 4, or its pages are held by those confirms.
 
 ## 1.4 Content model
 

@@ -8,12 +8,13 @@
 # (compliance.idx); the other IDX display rules live in mls/_strict-default.yaml.
 # Step 5.3 adds ALTERED-IMAGE (compliance.altered-images, a warn outside California; CA-ALTERED-IMAGE in
 # states/CA.yaml is the California blocker).
+# Version 6 (review round 5 C1): ALTERED-IMAGE's fix names the data-re-altered container (Stage 7 scope).
 meta:
   id: federal
   title: Federal compliance rules
   kind: rules
   domain: compliance
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -209,6 +210,6 @@ rules:
     last_verified: 2026-12-15
     verify_note: "Niche report §4.8: \"NAR SoP 12-10 also bars misleading images nationally\"; engine requirement: \"MUST apply this in all states (best practice) and enforce it as blocking in CA\". Outside California the label and link are best practice, so the rule warns; a site licensed in California gets CA-ALTERED-IMAGE instead (exclude_states: [CA]). Re-read SoP 12-10."
     non_suppressible: true
-    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link)."
+    fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), inside the image's container, such as its <figure>, marked data-re-altered."
     knowledge:
       - knowledge/compliance/altered-images.md

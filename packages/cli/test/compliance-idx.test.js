@@ -105,7 +105,7 @@ test('_strict-default.yaml defines the IDX rules and the MLS checklist rules onc
 });
 
 test('federal.yaml (version 3) gains IDX-NO-COMPENSATION (blocker; MLS rule text [P], NAR FAQ summary [S])', () => {
-  assert.equal(FED.meta.version, 5, 'version 3 in Step 5.1; Step 5.3 adds ALTERED-IMAGE; Step 6.4 knowledge paths');
+  assert.equal(FED.meta.version, 6, 'version 3 in Step 5.1; Step 5.3 adds ALTERED-IMAGE; Step 6.4 knowledge paths; review round 5 C1 the ALTERED-IMAGE fix text');
   const r = rule(FED, IDX_RULES.compensation);
   assert.deepEqual([r.check, r.severity, r.confidence, r.non_suppressible], [IDX_PLUGIN_ID, 'blocker', 'primary', true]);
   assert.deepEqual(r.sources.map((s) => s.evidence_label), ['P', 'S']);
