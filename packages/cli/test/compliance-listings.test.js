@@ -13,7 +13,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import {
   listingsPlugin, listingBlocks, listingProblems, rolesNamed, streetVariants, countIn, siteListings,
-  LISTINGS_PLUGIN_ID, LISTING_RULES,
+  LISTINGS_PLUGIN_ID, LISTING_RULES, LISTING_TWINS,
 } from '../src/checks/compliance/listings.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
@@ -61,10 +61,25 @@ const listing = (dir, id, edit) => editYaml(path.join(dir, `${id}.md`), edit);
 
 // ---- registration and fixtures ------------------------------------------------------------------------
 
-test('compliance.listings is registered for check with its four rules and needs dist and site', () => {
+/** Step 7.3 (D-019): a twin is its base rule's confirm copy: same producer, scope, sources and note; no params. */
+function assertTwin(base, twin) {
+  assert.ok(base && twin, `${base?.id}: twin missing`);
+  assert.equal(twin.id, `${base.id}-UNMARKED`);
+  assert.deepEqual([twin.category, twin.check, twin.severity, twin.confidence, twin.non_suppressible, twin.params, twin.last_verified], ['compliance', base.check, 'confirm', 'primary', true, undefined, '2026-12-15'], twin.id);
+  assert.deepEqual([twin.applies_to, twin.sources, twin.knowledge], [base.applies_to, base.sources, base.knowledge], twin.id);
+  assert.match(twin.verify_note, new RegExp(`^Scope fallback twin of ${base.id} \\(D-017, D-018, D-019`), twin.id);
+  assert.match(twin.fix, /template/, twin.id);
+  assert.match(twin.fix, /acknowledge.*target naming the page/, twin.id);
+}
+
+test('compliance.listings is registered for check with its four rules and three twins and needs dist and site', () => {
   assert.ok(defaultPlugins.includes(listingsPlugin));
   assert.deepEqual([listingsPlugin.id, listingsPlugin.inputs, listingsPlugin.commands, listingsPlugin.tags], [LISTINGS_PLUGIN_ID, ['dist', 'site'], ['check'], ['compliance', 'listings']]);
-  assert.deepEqual([...listingsPlugin.rules].sort(), ['LISTING-MLS-PHOTO-RIGHTS', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL', 'NAR-12-7']);
+  // Step 7.3: the three confirm twins are declared too, with no params schema (they read the base rules' params).
+  assert.deepEqual([...listingsPlugin.rules].sort(), ['LISTING-MLS-PHOTO-RIGHTS', 'LISTING-SOLD-ROLE', 'LISTING-SOLD-ROLE-UNMARKED', 'LISTING-STATUS-LABEL', 'LISTING-STATUS-LABEL-UNMARKED', 'NAR-12-7', 'NAR-12-7-UNMARKED']);
+  assert.deepEqual(Object.keys(listingsPlugin.paramsSchemas).sort(), Object.values(LISTING_RULES).sort());
+  for (const [base, twin] of Object.entries(LISTING_TWINS)) assertTwin(NAR.rules.find((r) => r.id === base), NAR.rules.find((r) => r.id === twin));
+  assert.deepEqual(Object.keys(LISTING_TWINS), ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL']);
 });
 
 test('the rules: NAR-12-7, LISTING-SOLD-ROLE and LISTING-STATUS-LABEL block (primary); photo rights is unverified info', () => {
@@ -75,7 +90,7 @@ test('the rules: NAR-12-7, LISTING-SOLD-ROLE and LISTING-STATUS-LABEL block (pri
   }
   const photos = rule('LISTING-MLS-PHOTO-RIGHTS');
   assert.deepEqual([photos.severity, photos.confidence, photos.check], ['info', 'unverified', LISTINGS_PLUGIN_ID]);
-  assert.equal(NAR.meta.version, 5, 'Step 5.2 made it 3; Step 5.4 adds LISTING-STATUS-STALE and STAT-STALE; Step 6.4 knowledge paths');
+  assert.equal(NAR.meta.version, 6, 'Step 5.2 made it 3; Step 5.4 adds LISTING-STATUS-STALE and STAT-STALE; Step 6.4 knowledge paths; Step 7.3 the twins');
 });
 
 test("tx-good: harbor's closed listing renders with its role and status, and the check passes", async () => {

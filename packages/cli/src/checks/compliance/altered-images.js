@@ -19,6 +19,10 @@ import { targetProblem } from './required-links.js';
 
 export const ALTERED_IMAGES_PLUGIN_ID = 'compliance.altered-images';
 export const ALTERED_RULES = Object.freeze({ ca: 'CA-ALTERED-IMAGE', general: 'ALTERED-IMAGE' });
+/** Confirm twin of each scope-dependent blocker (D-019; the ALTERED-IMAGE warn keeps its id), keyed by the base rule:
+ * declared in `rules` only, with no paramsSchemas entry (a twin has no params; the producer reads the base rule's)
+ * and outside the rule lists `run` loops over. */
+export const ALTERED_TWINS = Object.freeze({ [ALTERED_RULES.ca]: `${ALTERED_RULES.ca}-UNMARKED` });
 
 const phrases = (z) => z.array(z.string().min(1)).min(1);
 const shape = (z) => z.strictObject({ label_phrases: phrases(z), original_link_words: phrases(z) });
@@ -212,7 +216,7 @@ export const alteredImagesPlugin = {
   // `altered: true` are found by file and the site's states choose the rule.
   inputs: [],
   commands: ['check'],
-  rules: Object.values(ALTERED_RULES),
+  rules: [...Object.values(ALTERED_RULES), ...Object.values(ALTERED_TWINS)],
   paramsSchemas,
   run(ctx) {
     if (ctx.dist) checkPages(ctx);

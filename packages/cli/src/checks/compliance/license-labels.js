@@ -10,6 +10,10 @@ import { pageKind, rulePagesInclude, identityLines, marked, visibleText, locatio
 
 export const LICENSE_LABELS_PLUGIN_ID = 'compliance.license-labels';
 export const LICENSE_LABEL_RULES = Object.freeze(['NY-LICENSE-TYPE', 'TX-LICENSE-TITLE']);
+/** Confirm twin of each scope-dependent blocker (D-019), keyed by the base rule: declared in `rules` only, with no
+ * paramsSchemas entry (a twin has no params; the producer reads the base rule's) and outside the rule lists `run`
+ * loops over. */
+export const LICENSE_LABEL_TWINS = Object.freeze(Object.fromEntries(LICENSE_LABEL_RULES.map((id) => [id, `${id}-UNMARKED`])));
 /** How a prohibited label matches: `word` anywhere as whole words, `whole` as the entire label. */
 export const LABEL_MATCHES = Object.freeze(['word', 'whole']);
 
@@ -268,7 +272,7 @@ export const licenseLabels = {
   tags: ['compliance', 'license-labels'],
   inputs: ['dist', 'site'],
   commands: ['check'],
-  rules: [...LICENSE_LABEL_RULES],
+  rules: [...LICENSE_LABEL_RULES, ...Object.values(LICENSE_LABEL_TWINS)],
   paramsSchemas: Object.fromEntries(LICENSE_LABEL_RULES.map((id) => [id, paramsSchema])),
   run(ctx) {
     if ((ctx.scope.states ?? []).length === 0) return;

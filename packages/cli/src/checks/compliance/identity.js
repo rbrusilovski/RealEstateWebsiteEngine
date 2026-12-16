@@ -20,6 +20,11 @@ export const LICENSE_NUMBER_RULES = Object.freeze(['CA-LICENSE-NUMBER']);
 export const TEAM_LICENSE_RULES = Object.freeze(['CA-TEAM-LICENSE']);
 export const IDENTITY_RULES = Object.freeze([...IDENTITY_PRESENCE_RULES, ...LICENSE_NUMBER_RULES, ...TEAM_LICENSE_RULES].sort());
 
+/** Confirm twin of each scope-dependent blocker (D-019), keyed by the base rule: declared in `rules` only, with no
+ * paramsSchemas entry (a twin has no params; the producer reads the base rule's) and outside the rule lists `run`
+ * loops over. */
+export const IDENTITY_TWINS = Object.freeze({ 'FL-IDENTITY': 'FL-IDENTITY-UNMARKED' });
+
 /** Where a presence rule looks: every page its `applies_to.pages` covers, the homepage, or each contact point. */
 export const PLACEMENTS = Object.freeze(['every-page', 'home', 'contact-points']);
 /**
@@ -346,7 +351,7 @@ export const identity = {
   tags: ['compliance', 'identity'],
   inputs: ['dist', 'site'],
   commands: ['check'],
-  rules: [...IDENTITY_RULES],
+  rules: [...IDENTITY_RULES, ...Object.values(IDENTITY_TWINS)],
   paramsSchemas: {
     ...Object.fromEntries(IDENTITY_PRESENCE_RULES.map((id) => [id, presenceParams])),
     ...Object.fromEntries(LICENSE_NUMBER_RULES.map((id) => [id, licenseNumberParams])),

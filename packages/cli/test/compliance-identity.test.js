@@ -11,7 +11,7 @@ import { parse as parseYaml } from 'yaml';
 import { main } from '../src/main.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import {
-  identity, identityFacts, identityRequirements, pageIdentity, phoneVariants, IDENTITY_RULES, IDENTITY_ELEMENTS, PLACEMENTS,
+  identity, identityFacts, identityRequirements, pageIdentity, phoneVariants, IDENTITY_RULES, IDENTITY_TWINS, IDENTITY_ELEMENTS, PLACEMENTS,
 } from '../src/checks/compliance/identity.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
@@ -58,12 +58,29 @@ const TX_LINE = '<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Li
 const NY_LINE = '<p data-re-identity="line"><span data-re-identity="brokerage">Kestrel Falls Realty LLC</span>, <span data-re-identity="broker-phone">(518) 555-0130</span></p>';
 const CA_LINE = '<p>Rivera Group with Marisol Coast Realty Inc. Lucia Rivera, DRE #01999101. Licensed in California.</p>';
 
-test('plugin shape: inputs dist and site, check only, one params schema per rule, rules declared in data', () => {
+
+/** Step 7.3 (D-019): a twin is its base rule's confirm copy: same producer, scope, sources and note; no params. */
+function assertTwin(base, twin) {
+  assert.ok(base && twin, `${base?.id}: twin missing`);
+  assert.equal(twin.id, `${base.id}-UNMARKED`);
+  assert.deepEqual([twin.category, twin.check, twin.severity, twin.confidence, twin.non_suppressible, twin.params, twin.last_verified], ['compliance', base.check, 'confirm', 'primary', true, undefined, '2026-12-15'], twin.id);
+  assert.deepEqual([twin.applies_to, twin.sources, twin.knowledge], [base.applies_to, base.sources, base.knowledge], twin.id);
+  assert.match(twin.verify_note, new RegExp(`^Scope fallback twin of ${base.id} \\(D-017, D-018, D-019`), twin.id);
+  assert.match(twin.fix, /template/, twin.id);
+  assert.match(twin.fix, /acknowledge.*target naming the page/, twin.id);
+}
+
+test('plugin shape: inputs dist and site, check only, one params schema per base rule, rules and twins declared in data', () => {
   assert.deepEqual(identity.inputs, ['dist', 'site']);
   assert.deepEqual(identity.commands, ['check']);
   assert.deepEqual(identity.tags, ['compliance', 'identity']);
-  assert.deepEqual(identity.rules, ['CA-IDENTITY', 'CA-LICENSE-NUMBER', 'CA-TEAM-LICENSE', 'FL-IDENTITY', 'NY-IDENTITY', 'TX-IDENTITY', 'WA-IDENTITY']);
-  assert.deepEqual(Object.keys(identity.paramsSchemas).sort(), identity.rules);
+  assert.deepEqual(identity.rules, ['CA-IDENTITY', 'CA-LICENSE-NUMBER', 'CA-TEAM-LICENSE', 'FL-IDENTITY', 'NY-IDENTITY', 'TX-IDENTITY', 'WA-IDENTITY', 'FL-IDENTITY-UNMARKED']);
+  // Step 7.3: the twin is declared after the base rules, has no params schema and is not in IDENTITY_RULES (run loops over it).
+  assert.deepEqual(IDENTITY_TWINS, { 'FL-IDENTITY': 'FL-IDENTITY-UNMARKED' });
+  assert.deepEqual(Object.keys(identity.paramsSchemas).sort(), [...IDENTITY_RULES]);
+  assert.ok(!IDENTITY_RULES.includes('FL-IDENTITY-UNMARKED'));
+  const fl = parseYaml(fs.readFileSync(path.join(REPO_ROOT, 'data/compliance/states/FL.yaml'), 'utf8')).rules;
+  assertTwin(fl.find((r) => r.id === 'FL-IDENTITY'), fl.find((r) => r.id === 'FL-IDENTITY-UNMARKED'));
   assert.deepEqual(PLACEMENTS, ['every-page', 'home', 'contact-points']);
   assert.deepEqual(IDENTITY_ELEMENTS, ['brokerage', 'licensee', 'licensee-or-team', 'broker-contact']);
 });
@@ -77,7 +94,7 @@ test('identityRequirements lists each state\'s identity rules with placement, el
     ['CA-TEAM-LICENSE', ['all'], null, null],
   ]);
   assert.deepEqual(req('TX'), [['TX-IDENTITY', ['home'], 'home', ['brokerage', 'licensee-or-team']]]);
-  assert.deepEqual(req('fl'), [['FL-IDENTITY', ['all'], 'contact-points', ['brokerage']]]);
+  assert.deepEqual(req('fl'), [['FL-IDENTITY', ['all'], 'contact-points', ['brokerage']], ['FL-IDENTITY-UNMARKED', ['all'], null, null]]); // Step 7.3: the twin has no params
   assert.deepEqual(req('NY'), [['NY-IDENTITY', ['all'], 'every-page', ['brokerage', 'broker-contact']]]);
   assert.deepEqual(req('WA'), [['WA-IDENTITY', ['all'], 'every-page', ['brokerage', 'licensee']]]);
   assert.deepEqual(identityRequirements(['OR'], rules), []);

@@ -237,6 +237,31 @@ test('in-process: rule_info returns REGZ-RATE-NO-APR as a confirm with its rate_
   assert.ok(Array.isArray(a.rule.params.rate_statements) && a.rule.params.rate_statements.includes('rates from #%'), 'rate_statements param');
 });
 
+// Step 7.3 (D-019): the -UNMARKED confirm twins are rules like any other, so the lookups show them before any check
+// reports them.
+test('in-process: rule_info returns REGZ-TRIGGER-UNMARKED as a confirm citing §1026.24(d), with no params', async () => {
+  process.env.RE_ENGINE_NOW ??= DEFAULT_NOW;
+  const a = (await tool('rule_info').handler({ id: 'REGZ-TRIGGER-UNMARKED' })).structuredContent;
+  assertCited(a);
+  assert.equal(a.rule.id, 'REGZ-TRIGGER-UNMARKED');
+  assert.deepEqual([a.rule.severity, a.rule.confidence, a.rule.check, a.rule.params], ['confirm', 'primary', 'compliance.reg-z', null]);
+  assert.ok(a.rule.sources.some((s) => s.locator === '§1026.24(d)' && /consumerfinance\.gov/.test(s.url)), JSON.stringify(a.rule.sources));
+  assert.ok(a.rule.knowledge.includes('knowledge/compliance/overview.md'));
+  assert.equal(a.data_versions['reg-z-triggers'], 6);
+});
+
+test('in-process: compliance_requirements for TX lists TX-LICENSE-TITLE-UNMARKED and the national twins, and no CA, FL or NY twin', async () => {
+  process.env.RE_ENGINE_NOW ??= DEFAULT_NOW;
+  const a = (await tool('compliance_requirements').handler({ states: ['TX'] })).structuredContent;
+  assertCited(a);
+  const twins = a.requirements.filter((r) => r.id.endsWith('-UNMARKED'));
+  assert.deepEqual(twins.map((r) => r.id), [
+    'CONSENT-SMS-DISCLOSURE-UNMARKED', 'LISTING-SOLD-ROLE-UNMARKED', 'LISTING-STATUS-LABEL-UNMARKED', 'NAR-12-7-UNMARKED',
+    'REGZ-TRIGGER-UNMARKED', 'TX-LICENSE-TITLE-UNMARKED',
+  ]);
+  for (const r of twins) assert.deepEqual([r.severity, r.confidence], ['confirm', 'primary'], r.id);
+});
+
 test('lookups write nothing: the repo tree is unchanged after every lookup call', async () => {
   process.env.RE_ENGINE_NOW ??= DEFAULT_NOW;
   const snapshot = () => ['data', 'knowledge'].flatMap((d) => fs.readdirSync(path.join(REPO_ROOT, d), { recursive: true })

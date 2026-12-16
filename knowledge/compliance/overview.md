@@ -34,6 +34,7 @@ confidence: primary
 verify_note: "Re-read niche report §4.10 (how a site generator should handle state variation), §4.9 (Regulation Z §1026.24(d)) and §8 (consolidated checklist), §1026.24(c) and (d) on the CFPB page and comments 24(c)-1, 2(a)(2)-1 and 2(a)(2)-2 in the official interpretations above; confirm the Reg Z trigger terms, the rate rule and the required disclosures still match."
 rule_ids:
   - REGZ-TRIGGER
+  - REGZ-TRIGGER-UNMARKED
   - REGZ-TERM-MENTION
   - REGZ-RATE-NO-APR
 ---
@@ -101,6 +102,16 @@ finance charge) must also state the down payment, the terms of repayment and the
 rate", using that term and noting whether it may increase (12 CFR §1026.24(d), [P]). The engine blocks a
 payment, down-payment or finance-charge example unless all the required terms are in the same block, also
 when a rate is stated with it; a term of repayment stated alone is held as a confirm (below).
+
+`REGZ-TRIGGER-UNMARKED` (confirm): which text makes up one ad comes from the `data-re-ad` mark the engine's
+template puts around every financing ad or payment example (`docs/contracts/compliance-markup.md` § Scope
+marks); inside a mark `REGZ-TRIGGER` applies as above. A trigger term in unmarked text is read two ways, its
+own block and the whole page: a disclosure missing from the whole page is still `REGZ-TRIGGER`, but when the
+trigger's block lacks a disclosure that the page states elsewhere, whether it belongs to the same ad depends
+on a scope the page does not mark, so the engine reports this confirm instead of guessing. Mark the ad as the
+template does, or have the broker of record confirm the disclosures go with it and acknowledge it in
+`site.yaml` `compliance.acknowledged` with a `target` naming the page. Pages built from the template carry the
+marks and do not get it.
 
 `REGZ-TERM-MENTION`: a term of repayment stated alone ("30-year fixed", "360 monthly payments"), with no
 down payment, payment amount or finance charge in the same block, may be market commentary ("the 30-year

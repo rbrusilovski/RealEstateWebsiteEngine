@@ -7,12 +7,15 @@
 # confirmed on a primary carrier document, so it is checklist-only.
 #
 # Phrases are whole words, case-insensitive; a space or hyphen matches any run of them.
+#
+# Version 3 (Step 7.3, D-017/D-019) adds CONSENT-SMS-DISCLOSURE-UNMARKED, the confirm twin of CONSENT-SMS-DISCLOSURE
+# for an unmarked disclosure found on the page but not with the SMS box (no params; the plugin reads the base rule's).
 meta:
   id: consent
   title: SMS and call consent on lead forms
   kind: rules
   domain: compliance
-  version: 2
+  version: 3
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -140,6 +143,32 @@ rules:
     verify_note: "Niche report §4.5: prior express written consent clearly authorizes the seller, with a clear and conspicuous disclosure that the person is not required to sign as a condition of purchase (47 CFR §64.1200(f)(9)); naming the specific business remains best practice; Twilio's 10DLC registration has Privacy Policy URL and Terms URL fields (since 2026-02-18); engine requirement: a \"configurable disclosure naming the business, purpose, that consent is not a condition of purchase, frequency, rates, STOP/HELP, and links to privacy policy and SMS terms\". This rule checks the business name, the condition-of-purchase sentence and the two links; frequency, rates and STOP/HELP are CONSENT-10DLC-WORDING (unverified). Re-read §64.1200(f)(9) and the Twilio changelog."
     non_suppressible: true
     fix: "Next to the SMS box, say which business will text (the brokerage, team or agent name), that consent is not a condition of purchase, and link the Privacy Policy and SMS Terms pages; mark the text data-re-consent-disclosure."
+    knowledge:
+      - knowledge/compliance/tcpa-sms-consent.md
+  - id: CONSENT-SMS-DISCLOSURE-UNMARKED
+    title: "SMS consent disclosure away from the box: to confirm"
+    description: "A form's SMS consent box has no data-re-consent-disclosure, and a part of its disclosure (the business that will text, that consent is not a condition of purchase, the privacy policy link, the SMS terms link) is missing from the box's own block, label and aria-describedby text but appears elsewhere on the page. Whether it is the disclosure next to the box (47 CFR §64.1200(f)(9)) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.consent
+    applies_to:
+      pages: [all]
+    # No params: the plugin reads the params of CONSENT-SMS-DISCLOSURE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "47 CFR §64.1200 Delivery restrictions (TCPA rules)"
+        url: https://www.law.cornell.edu/cfr/text/47/64.1200
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§64.1200(f)(9)"
+      - title: "Twilio changelog, U.S. A2P 10DLC campaign registration: Privacy Policy and Terms URL fields"
+        url: https://www.twilio.com/en-us/changelog/-u-s--a2p-10dlc--campaign-registration---privacy-policy---terms-
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of CONSENT-SMS-DISCLOSURE (D-017, D-018, D-019): compliance.consent reports it, reading CONSENT-SMS-DISCLOSURE's params, once per SMS box when every disclosure part is on the page but some part is not in the box's block, label or aria-describedby text; a part missing from the whole page stays CONSENT-SMS-DISCLOSURE, and a marked disclosure is judged by CONSENT-SMS-DISCLOSURE alone. Re-read §64.1200(f)(9) and the Twilio changelog, as for CONSENT-SMS-DISCLOSURE."
+    non_suppressible: true
+    fix: "Mark the disclosure text next to the SMS box data-re-consent-disclosure, inside the form, as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/tcpa-sms-consent.md
   - id: CONSENT-10DLC-WORDING

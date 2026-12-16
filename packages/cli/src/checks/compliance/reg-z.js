@@ -193,6 +193,11 @@ const listOf = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0
 /** Whether a scope's triggers are only terms of repayment (no down payment, payment amount or finance charge). */
 export const termOnly = (triggers) => triggers.length > 0 && triggers.every((t) => t.kind === 'term');
 
+/** Confirm twin of each scope-dependent blocker (D-019), keyed by the base rule: declared in `rules` only, with no
+ * paramsSchemas entry (a twin has no params; the producer reads the base rule's) and outside the rule lists `run`
+ * loops over. */
+export const REGZ_TWINS = Object.freeze({ [REGZ_RULE]: `${REGZ_RULE}-UNMARKED` });
+
 const RULE_IDS = [REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE];
 
 /** A REGZ-RATE-NO-APR finding for a scope with no trigger term (rates found in its runs). */
@@ -286,7 +291,7 @@ export const regZ = {
   // No required input: `check` reads the built pages with or without --site.
   inputs: [],
   commands: ['check'],
-  rules: RULE_IDS,
+  rules: [...RULE_IDS, ...Object.values(REGZ_TWINS)],
   paramsSchemas: { [REGZ_RULE]: paramsSchema, [REGZ_RATE_RULE]: rateParamsSchema },
   run(ctx) {
     if (ctx.dist && RULE_IDS.some((id) => ctx.applies(id))) lintPages(ctx);

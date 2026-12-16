@@ -2,12 +2,14 @@
 # (California, DRE). Step 3.4 adds the identity and license-number rules; later steps add the rest. Step 5.3 adds
 # AB 723 (niche §4.8): CA-ALTERED-IMAGE (checked by compliance.altered-images) and the checklist-only
 # CA-AB723-EFFECTIVE-DATE.
+# Version 6 (Step 7.3, D-017/D-019) adds CA-ALTERED-IMAGE-UNMARKED, the confirm twin of CA-ALTERED-IMAGE for an
+# image outside every data-re-altered container (no params; the plugin reads CA-ALTERED-IMAGE's).
 meta:
   id: state-ca
   title: California state compliance profile
   kind: state-profile
   domain: compliance
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -242,6 +244,28 @@ rules:
     verify_note: "Niche report §4.8 [P] (bill page, chaptered 2025-10-10 as Ch. 497, Stats. 2025, adding B&P §10140.8): disclose the alteration reasonably conspicuously on or adjacent to the image, with access to the unaltered image; engine requirement: \"when altered=true, MUST render an adjacent 'Virtually staged / digitally altered' label and a link to the original; MUST apply this in all states (best practice) and enforce it as blocking in CA\". Adjacent means in the image's nearest common block narrower than the page (markup contract). Prominence (\"reasonably conspicuously\") is not measured in Phase 2. Re-read the bill text of B&P §10140.8."
     non_suppressible: true
     fix: "Next to the altered image, show a \"Virtually staged\" or \"Digitally altered\" label (data-re-altered-label) and a link to the unaltered photo (data-re-original-link), for example in the image's <figcaption>."
+    knowledge:
+      - knowledge/compliance/altered-images.md
+  - id: CA-ALTERED-IMAGE-UNMARKED
+    title: "Altered image outside a data-re-altered container: label and original link to confirm (AB 723)"
+    description: "A digitally altered image that is not inside a container carrying data-re-altered lacks its \"Virtually staged\" or \"Digitally altered\" label or its link to the unaltered image in its own block, and they appear elsewhere on the page. Whether the disclosure is on or adjacent to the image (B&P §10140.8, added by AB 723) depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.altered-images
+    applies_to:
+      states: [CA]
+      pages: [all]
+    # No params: the plugin reads the params of CA-ALTERED-IMAGE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "AB 723 (Ch. 497, Stats. 2025), adding Business and Professions Code §10140.8, bill page"
+        url: https://calmatters.digitaldemocracy.org/bills/ca_202520260ab723
+        evidence_label: P
+        retrieved: 2026-12-15
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of CA-ALTERED-IMAGE (D-017, D-018, D-019): compliance.altered-images reports it, reading CA-ALTERED-IMAGE's params, for an altered image outside every data-re-altered container whose block lacks the label or the original link when the page has it; missing from the whole page stays CA-ALTERED-IMAGE, and an image in a data-re-altered container is judged by CA-ALTERED-IMAGE alone. Re-read the bill text of B&P §10140.8, as for CA-ALTERED-IMAGE."
+    non_suppressible: true
+    fix: "Put the altered image, its label (data-re-altered-label) and its original link (data-re-original-link) in one container, such as a <figure>, carrying data-re-altered, as the engine's template does; or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/altered-images.md
   - id: CA-AB723-EFFECTIVE-DATE

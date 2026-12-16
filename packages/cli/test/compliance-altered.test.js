@@ -12,7 +12,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import {
   alteredImagesPlugin, alteredImages, alteredLabels, originalLinks, imageProblems, contentAlteredImages, fileStem,
-  textWithoutAlt, ALTERED_IMAGES_PLUGIN_ID, ALTERED_RULES,
+  textWithoutAlt, ALTERED_IMAGES_PLUGIN_ID, ALTERED_RULES, ALTERED_TWINS,
 } from '../src/checks/compliance/altered-images.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
@@ -66,10 +66,25 @@ const summary = (findings) => findings.map((f) => [f.rule, f.severity, f.evidenc
 
 // ---- registration and data ----------------------------------------------------------------------------
 
-test('compliance.altered-images is registered for check with its two rules and no required input', () => {
+/** Step 7.3 (D-019): a twin is its base rule's confirm copy: same producer, scope, sources and note; no params. */
+function assertTwin(base, twin) {
+  assert.ok(base && twin, `${base?.id}: twin missing`);
+  assert.equal(twin.id, `${base.id}-UNMARKED`);
+  assert.deepEqual([twin.category, twin.check, twin.severity, twin.confidence, twin.non_suppressible, twin.params, twin.last_verified], ['compliance', base.check, 'confirm', 'primary', true, undefined, '2026-12-15'], twin.id);
+  assert.deepEqual([twin.applies_to, twin.sources, twin.knowledge], [base.applies_to, base.sources, base.knowledge], twin.id);
+  assert.match(twin.verify_note, new RegExp(`^Scope fallback twin of ${base.id} \\(D-017, D-018, D-019`), twin.id);
+  assert.match(twin.fix, /template/, twin.id);
+  assert.match(twin.fix, /acknowledge.*target naming the page/, twin.id);
+}
+
+test('compliance.altered-images is registered for check with its two rules, the CA twin and no required input', () => {
   assert.ok(defaultPlugins.includes(alteredImagesPlugin));
   assert.deepEqual([alteredImagesPlugin.id, alteredImagesPlugin.inputs, alteredImagesPlugin.commands, alteredImagesPlugin.tags], [ALTERED_IMAGES_PLUGIN_ID, [], ['check'], ['compliance', 'altered-images']]);
-  assert.deepEqual([...alteredImagesPlugin.rules].sort(), ['ALTERED-IMAGE', 'CA-ALTERED-IMAGE']);
+  // Step 7.3: the CA-ALTERED-IMAGE-UNMARKED twin is declared with no params schema; the ALTERED-IMAGE warn has none.
+  assert.deepEqual([...alteredImagesPlugin.rules].sort(), ['ALTERED-IMAGE', 'CA-ALTERED-IMAGE', 'CA-ALTERED-IMAGE-UNMARKED']);
+  assert.deepEqual(Object.keys(alteredImagesPlugin.paramsSchemas).sort(), ['ALTERED-IMAGE', 'CA-ALTERED-IMAGE']);
+  assert.deepEqual(ALTERED_TWINS, { 'CA-ALTERED-IMAGE': 'CA-ALTERED-IMAGE-UNMARKED' });
+  assertTwin(rule(CA, 'CA-ALTERED-IMAGE'), rule(CA, 'CA-ALTERED-IMAGE-UNMARKED'));
 });
 
 test('data: CA-ALTERED-IMAGE blocks in CA (AB 723 [P]); the effective date is checklist-only; ALTERED-IMAGE warns elsewhere', () => {
@@ -83,7 +98,7 @@ test('data: CA-ALTERED-IMAGE blocks in CA (AB 723 [P]); the effective date is ch
   assert.deepEqual(gen.params, ca.params, 'the same label and link everywhere (niche §4.8)');
   assert.deepEqual(ca.params.label_phrases, ['virtually staged', 'digitally altered']);
   // Step 6.4 adds knowledge paths to every rule (state-ca 5, federal 5).
-  assert.deepEqual([CA.meta.version, FED.meta.version], [5, 5]);
+  assert.deepEqual([CA.meta.version, FED.meta.version], [6, 5]); // CA 6 since Step 7.3 (CA-ALTERED-IMAGE-UNMARKED)
 });
 
 // ---- fixtures and both states -------------------------------------------------------------------------

@@ -33,6 +33,7 @@ rule_ids:
   - CONSENT-SMS-UNCHECKED
   - CONSENT-SMS-SEPARATE
   - CONSENT-SMS-DISCLOSURE
+  - CONSENT-SMS-DISCLOSURE-UNMARKED
   - CONSENT-10DLC-WORDING
   - TCPA-WRITTEN-CONSENT
   - CAN-SPAM-POSTAL-ADDRESS
@@ -55,6 +56,13 @@ reads the form markup described in `docs/contracts/compliance-markup.md`.
 - `CONSENT-SMS-DISCLOSURE`: next to the box, a disclosure names the business that will text, says
   consent is not a condition of purchase, and links to the privacy policy and the SMS terms. Since
   2026-02-18 Twilio's campaign registration has dedicated Privacy Policy URL and Terms URL fields ([P]).
+- `CONSENT-SMS-DISCLOSURE-UNMARKED` (confirm): the engine's template marks the disclosure
+  `data-re-consent-disclosure` inside the form, and a marked disclosure is judged by `CONSENT-SMS-DISCLOSURE`.
+  Without the mark the engine reads the SMS box's own block with its label and `aria-describedby` text, and
+  the whole page: a part missing from the whole page is still `CONSENT-SMS-DISCLOSURE`, but a part that is on
+  the page and not with the box may or may not be the disclosure next to it, so the engine reports this
+  confirm, once per box. Mark the disclosure as the template does, or have the broker of record confirm it and
+  acknowledge it in `site.yaml` `compliance.acknowledged` with a `target` naming the page.
 - `CONSENT-10DLC-WORDING` (unverified, info): the disclosure and SMS terms commonly state message
   frequency, "Msg & data rates may apply", STOP and HELP, and that mobile numbers are not shared with
   third parties for marketing. Vendors cite this widely, but it was not confirmed on a primary carrier

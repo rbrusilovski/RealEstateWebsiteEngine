@@ -1,11 +1,13 @@
 # New York state compliance profile (Phase 2). Values come only from docs/research/niche.md §4.2 and §9
 # (New York, DOS). Step 3.4 adds the identity rule; Step 3.5 adds the license-type, notice and link rules.
+# Version 6 (Step 7.3, D-017/D-019/D-020) adds NY-LICENSE-TYPE-UNMARKED, the confirm twin of NY-LICENSE-TYPE for a
+# prohibited label outside the marked identity parts and the first segment (no params; the plugin reads the base rule's).
 meta:
   id: state-ny
   title: New York state compliance profile
   kind: state-profile
   domain: compliance
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -181,6 +183,29 @@ rules:
     verify_note: "Niche report §4.2, New York bullet: \"Required: ... the correct license type (abbreviations OK; 'sales associate,' 'licensed sales agent,' or plain 'broker' for an associate are prohibited)\" (also §9, Agent license number row, New York column: \"license type must be stated accurately\"). The report gives the prohibited labels, not the accepted wording, so accuracy of the stated type is NY-LICENSE-TYPE-WORDING (checklist). license_types are the people files' licenses[].type keys for an associate broker. Re-read 19 NYCRR §175.25."
     non_suppressible: true
     fix: "State each New York licensee's license type as DOS words it (abbreviations are fine); do not use \"sales associate\" or \"licensed sales agent\", and do not call an associate broker plain \"broker\". Confirm the wording with your supervising broker."
+    knowledge:
+      - knowledge/compliance/state-disclosures.md
+  - id: NY-LICENSE-TYPE-UNMARKED
+    title: "New York license-type label outside the marked identity parts: to confirm"
+    description: "A prohibited license-type label (\"sales associate\", \"licensed sales agent\", or plain \"broker\" for an associate broker) appears on a page that names a New York licensee, but not in that licensee's marked identity parts, not as the first segment after their name and not in the brokerage or team name. It may be that licensee's license type (19 NYCRR §175.25) or describe someone or something else; that depends on a scope the page does not mark, so the broker of record confirms it."
+    category: compliance
+    check: compliance.license-labels
+    applies_to:
+      states: [NY]
+      pages: [all]
+    # No params: the plugin reads the params of NY-LICENSE-TYPE.
+    severity: confirm
+    confidence: primary
+    sources:
+      - title: "19 NYCRR §175.25, Advertising"
+        url: https://www.law.cornell.edu/regulations/new-york/19-NYCRR-175.25
+        evidence_label: P
+        retrieved: 2026-12-15
+        locator: "§175.25"
+    last_verified: 2026-12-15
+    verify_note: "Scope fallback twin of NY-LICENSE-TYPE (D-017, D-018, D-019, D-020): compliance.license-labels reports it, reading NY-LICENSE-TYPE's params, once per person and label per page for a prohibited label in the visible text of a page naming the licensee, outside every marked identity part (another licensee's included) and the brokerage and team names, when no NY-LICENSE-TYPE is reported for that person and label there; a label in the licensee's marked licensee, license-type or title part, or forming the whole first segment after the name, stays NY-LICENSE-TYPE. Re-read 19 NYCRR §175.25, as for NY-LICENSE-TYPE."
+    non_suppressible: true
+    fix: "Show each licensee's license type in a data-re-identity=\"license-type\" part (and any title in a \"title\" part) next to their name, as the engine's template does (a prohibited label in the licensee's own part is then NY-LICENSE-TYPE); or have the broker of record confirm it and acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/state-disclosures.md
   - id: NY-LICENSE-TYPE-WORDING

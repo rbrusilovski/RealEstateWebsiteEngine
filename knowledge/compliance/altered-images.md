@@ -20,6 +20,7 @@ verify_note: "Re-read niche report §4.8 (findings and engine requirements), §8
 rule_ids:
   - ALTERED-IMAGE
   - CA-ALTERED-IMAGE
+  - CA-ALTERED-IMAGE-UNMARKED
   - CA-AB723-EFFECTIVE-DATE
 ---
 # Digitally altered listing images
@@ -40,6 +41,13 @@ balance, color correction, cropping, straightening, exposure) are not alteration
 
 - `CA-ALTERED-IMAGE` (blocker, California): an image marked altered carries an adjacent "Virtually
   staged / digitally altered" label and a link to the original.
+- `CA-ALTERED-IMAGE-UNMARKED` (confirm, California): the engine's template puts each altered image, its label
+  and its original link in one container (such as a `<figure>`) marked `data-re-altered`, judged by
+  `CA-ALTERED-IMAGE`. For an altered image outside such a container the engine reads the image's own block and
+  the whole page: a label or link missing from the whole page is still `CA-ALTERED-IMAGE`, but one that is
+  elsewhere on the page and not in the image's block may not be adjacent to it, so the engine reports this
+  confirm. Use the container as the template does, or have the broker of record confirm the placement and
+  acknowledge it in `site.yaml` `compliance.acknowledged` with a `target` naming the page.
 - `CA-AB723-EFFECTIVE-DATE` (unverified, info): the date from which the rule applies is taken as
   2026-01-01, California's default for new statutes, from secondary sources ([S]); the bill page read
   does not state it, so the broker confirms it.
