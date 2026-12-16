@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { main } from '../src/main.js';
 import {
-  pageFromHtml, isPageWide, adjacent, nearestGroupingBlock, scopeBlock, blocksBelowPage, elements, GROUPING_BLOCKS,
+  pageFromHtml, isPageWide, adjacent, nearestGroupingBlock, scopeBlock, blocksBelowPage, elements, lineText, GROUPING_BLOCKS,
 } from '../src/checks/compliance/markup.js';
 import { adScope, textRuns } from '../src/checks/compliance/reg-z.js';
 import { listingBlocks, siteListings } from '../src/checks/compliance/listings.js';
@@ -75,7 +75,7 @@ async function checkVariant(name, site, variant, edits = {}) {
 
 // ---- helpers ------------------------------------------------------------------------------------------
 
-test('isPageWide: html, body, main, role=main, their ancestors, ancestors of page landmarks and whole-body wrappers', () => {
+test('isPageWide: html, body, main, role=main, their ancestors and whole-body wrappers', () => {
   const p = pageFromHtml(`<html><body><div id="app"><div id="page">
     <header id="head"><a href="/">Brand</a><nav id="nav"><a href="/sold/">Sold</a></nav></header>
     <div id="content"><section id="sec"><p id="p1">x</p></section><article id="art"><header id="ah">h</header><p>y</p></article></div>
@@ -204,7 +204,7 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   assert.equal(adScope(textRuns(direct)[0].block), null, 'text directly in a page-wide wrapper is its own scope');
 });
 
-test('scopeBlock: a line item stands for its list; a card item (heading, figure, img, article, two blocks) is its own scope (review round 2, C6)', () => {
+test('scopeBlock: a line item stands for its list; a card item (heading, figure, img with alt text, article, two blocks) is its own scope (review round 2, C6; round 3, C9)', () => {
   const items = {
     inline: '<li id="x">Payment of <b>$1,850</b> a month</li>',
     'single p': '<li id="x"><p>Payment of $1,850 a month</p></li>',
@@ -214,8 +214,17 @@ test('scopeBlock: a line item stands for its list; a card item (heading, figure,
     article: '<li id="x"><article><p>Payment of $1,850 a month</p></article></li>',
     'two blocks': '<li id="x"><p>14 Heron Way</p><p>Payment of $1,850 a month</p></li>',
     'one div': '<li id="x"><div>Payment of $1,850 a month</div></li>',
+    'label span and one div': '<li id="x"><span>Term</span><div>Payment of $1,850 a month</div></li>',
+    'one div of blocks': '<li id="x"><div><p>14 Heron Way</p><p>Payment of $1,850 a month</p></div></li>',
+    'decorative img': '<li id="x"><img src="/check.svg" alt=""> Payment of $1,850 a month</li>',
+    'presentation img': '<li id="x"><img src="/check.svg" alt="Check" role="presentation"> Payment of $1,850 a month</li>',
+    'aria-hidden img': '<li id="x"><img src="/check.svg" alt="Check" aria-hidden="true"> Payment of $1,850 a month</li>',
+    'img without alt': '<li id="x"><img src="/check.svg"> Payment of $1,850 a month</li>',
   };
-  const want = { inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'x' };
+  const want = {
+    inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'list',
+    'label span and one div': 'list', 'one div of blocks': 'x', 'decorative img': 'list', 'presentation img': 'list', 'aria-hidden img': 'list', 'img without alt': 'x',
+  };
   for (const [label, li] of Object.entries(items)) {
     const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list">${li.replace('<article>', '<article id="art">')}<li>Other</li></ul></main></body>`);
     const run = textRuns(p).find((r) => r.text.includes('Payment'));
@@ -237,6 +246,27 @@ test('listing blocks grow through grouping blocks, below a page-wide wrapper and
   assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><article><h3>412 Heron Way</h3></article></section><p>More</p></main></body>'), ['s']);
   // A lone section in main is not a wrapper, so the listing block takes it in; main itself stops growth.
   assert.deepEqual(units('<body><main><div class="container"><section id="s"><h2>Sold</h2><ul><li><p>412 Heron Way</p></li></ul></section></div></main></body>'), ['s']);
+});
+
+test('listing blocks stop at the card: past an li, dd, article, section or aside only an item or a heading block is taken in (review round 3, C8)', () => {
+  const { listings } = siteListings({ entries: new Map([['listings', [
+    { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
+    { id: '88-pelican-ct', data: { status: 'closed', client_role: 'buyer', address: { street: '88 Pelican Court' } } },
+  ]]]) });
+  const units = (html) => listingBlocks(pageFromHtml(html, { urlPath: '/' }), listings).map((u) => u.element.attrs?.find((a) => a.name === 'id')?.value ?? u.element.tagName);
+  const bio = '<p>Maren has sold more than 200 homes in Port Alder since 2012.</p>';
+  // A bio section, article or paragraph beside the card stays out of the card's block.
+  assert.deepEqual(units(`<body><main><p>Homes</p><div><section><h2>About Maren</h2>${bio}</section><section id="c"><h2>Featured home</h2><p>412 Heron Way: Active.</p></section></div></main></body>`), ['c']);
+  assert.deepEqual(units(`<body><main><p>Homes</p><div><article><h2>About Maren</h2>${bio}</article><article id="c"><h2>Featured home</h2><p>412 Heron Way: Active.</p></article></div></main></body>`), ['c']);
+  assert.deepEqual(units(`<body><main><p>Homes</p><div>${bio}<ul id="u" class="grid"><li><h3>412 Heron Way</h3><p>Active.</p></li></ul></div></main></body>`), ['u']);
+  // An li around an article and a badge is one card; a header beside the card is a heading.
+  assert.deepEqual(units('<body><main><p>Homes</p><ul><li id="i"><article><h3>412 Heron Way</h3></article><p>Sold</p></li><li>Other</li></ul></main></body>'), ['i']);
+  assert.deepEqual(units('<body><main><p>Homes</p><div id="d"><header><h2>Sold</h2></header><aside><p>412 Heron Way</p></aside></div></main></body>'), ['d']);
+  // Before the first card boundary growth is unchanged (figure, generic divs); two plain-div cards in one grid
+  // keep one block each, short of another listing.
+  assert.deepEqual(units('<body><main><p>Homes</p><div id="g"><div id="a"><p>412 Heron Way</p></div><div id="b"><p>88 Pelican Court</p></div></div></main></body>'), ['a', 'b']);
+  // A two-listing ul grid gives each listing its own li (review round 3, C16).
+  assert.deepEqual(units('<body><main><section><h2>Our homes</h2><ul><li id="a"><h3>412 Heron Way</h3></li><li id="b"><h3>88 Pelican Court</h3><p class="badge">Sold</p></li></ul></section></main></body>'), ['a', 'b']);
 });
 
 // ---- review round 2, C5: a container div inside main is page-wide ---------------------------------------
@@ -269,6 +299,68 @@ of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>
   });
 }
 
+// ---- review round 3, C7 and C12: a no-main page shell beside a big sibling; no lone line block below <body> ----
+
+test('isPageWide: with no main, the one page shell (its own header and footer) beside big siblings is the root wrapper (review round 3, C7)', () => {
+  const shell = '<div id="shell"><header id="h"><a href="/">Delgado Team</a></header><div id="c"><p>The team helps buyers pick a street by where the sunset falls, and it walks every block with you before you buy.</p><p>Call 239-555-0121.</p></div><footer id="f"><p>Coralline Key Realty LLC, 9 Causeway Boulevard.</p></footer></div>';
+  for (const sibling of [
+    '<nav class="offcanvas"><a href="/p1/">Menu item number 1</a><a href="/p2/">Menu item number 2</a></nav>',
+    '<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p></div>',
+  ]) {
+    const p = pageFromHtml(`<body>${shell}${sibling}</body>`);
+    assert.equal(isPageWide(byId(p, 'shell')), true, sibling);
+    for (const id of ['h', 'c', 'f']) assert.equal(isPageWide(byId(p, id)), false, id);
+  }
+  const roles = pageFromHtml(`<body><div id="shell"><div role="banner">Delgado Team</div><div id="c"><p>${'Streets by the sunset. '.repeat(6)}</p></div><div role="contentinfo">Coralline Key Realty LLC</div></div><nav><a href="/a/">A menu link</a><a href="/b/">Another menu link</a></nav></body>`);
+  assert.equal(isPageWide(byId(roles, 'shell')), true, 'the ARIA roles banner and contentinfo count');
+  // Two shells, or one holding half of the body's text or less, are not picked; neither is one where main exists.
+  const card = (id) => `<div id="${id}"><header><h2>Card ${id}</h2></header><p>${'A short card body about one street. '.repeat(2)}</p><footer>More</footer></div>`;
+  const two = pageFromHtml(`<body>${card('a')}${card('b')}<div><p>${'A third block of plain text. '.repeat(2)}</p></div></body>`);
+  for (const id of ['a', 'b']) assert.equal(isPageWide(byId(two, id)), false, id);
+  const smallShell = pageFromHtml(`<body>${card('a')}<div><p>${'A long column of plain text, longer than the card. '.repeat(4)}</p></div></body>`);
+  assert.equal(isPageWide(byId(smallShell, 'a')), false);
+  const withMain = pageFromHtml(`<body>${shell.replace('<div id="c">', '<main id="c">').replace('</div><footer', '</main><footer')}<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p></div></body>`);
+  assert.equal(isPageWide(byId(withMain, 'shell')), true, 'an ancestor of main');
+  assert.equal(isPageWide(byId(withMain, 'h')), false);
+});
+
+test('isPageWide: a lone list, paragraph or blockquote below <body> is never a wrapper (review round 3, C12)', () => {
+  const p = pageFromHtml('<body><header>Brand</header><main><div id="c"><div id="t"><ul id="u"><li>a</li><li>b</li></ul></div></div></main><footer>f</footer></body>');
+  for (const [id, want] of [['c', true], ['t', true], ['u', false]]) assert.equal(isPageWide(byId(p, id)), want, id);
+  const lone = pageFromHtml('<body><main><ul id="u"><li>a</li><li>b</li></ul></main></body>');
+  assert.equal(isPageWide(byId(lone, 'u')), false, 'a lone ul in main');
+  for (const tag of ['p', 'blockquote', 'ol', 'dl']) {
+    const q = pageFromHtml(`<body><main><div id="c"><${tag} id="x">text</${tag}></div></main></body>`);
+    assert.equal(isPageWide(byId(q, 'x')), false, tag);
+  }
+  const custom = pageFromHtml('<body><main><app-root id="r"><p>a</p><p>b</p></app-root></main></body>');
+  assert.equal(isPageWide(byId(custom, 'r')), true, 'a custom element is still a wrapper');
+});
+
+const SHELL = '<div class="shell"><header><a href="/">Delgado Team</a></header><div class="content"><h1>Waterfront streets in Coralline Key</h1><p>The team helps buyers pick a street by where the sunset falls, and it walks every block with you before you buy.</p><p><span data-re-identity="team">Delgado Team</span>. Call <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a>.</p></div><footer><p data-re-identity="line"><span data-re-identity="brokerage">Coralline Key Realty LLC</span>, <span data-re-identity="broker-address">9 Causeway Boulevard, Coralline Key, FL 33999</span>, <span data-re-identity="broker-phone">(239) 555-0120</span>. <span data-re-identity="team">Delgado Team</span>: <span data-re-identity="licensee">Inez Delgado</span>, <span data-re-identity="license-type">sales associate</span>; <span data-re-identity="licensee">Marcus Thorne</span>, <span data-re-identity="license-type">sales associate</span>.</p><p data-re-eho>Equal Housing Opportunity.</p></footer></div>';
+const SHELL_PAGES = {
+  c7a: SHELL + '<nav class="offcanvas"><a href="/p1/">Menu item number 1</a><a href="/p2/">Menu item number 2</a><a href="/p3/">Menu item number 3</a><a href="/p4/">Menu item number 4</a><a href="/p5/">Menu item number 5</a><a href="/p6/">Menu item number 6</a><a href="/p7/">Menu item number 7</a><a href="/p8/">Menu item number 8</a><a href="/p9/">Menu item number 9</a><a href="/p10/">Menu item number 10</a><a href="/p11/">Menu item number 11</a><a href="/p12/">Menu item number 12</a></nav>',
+  j_c7_sidebar: SHELL + '<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p><p>Ask about flood zones.</p></div>',
+  c7b: SHELL,
+};
+for (const [label, body] of Object.entries(SHELL_PAGES)) {
+  test(`fl-good with no main: a page shell with the brokerage only in its footer (${label}): FL-IDENTITY`, async () => {
+    const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, { 'index.html': (h) => h.replace(/<body>[\s\S]*<\/body>/, `<body>${body}</body>`) });
+    assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
+    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  });
+}
+
+test('tx-good with the disclosed terms in a ul inside main\'s lone container and terms div (c12): no Reg Z finding', async () => {
+  const terms = '<div class="container"><div class="terms"><ul><li>A $420,000 home with 10% down ($42,000)</li><li>360 monthly payments of $2,388</li><li>6.875% APR; the rate is fixed and will not increase</li></ul></div></div>';
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+    'index.html': (h) => h.replace('<a href="/">Maren Okafor, Port Alder Homes</a>', '<h1><a href="/">Maren Okafor, Port Alder Homes</a></h1>')
+      .replace(/<main>[\s\S]*<\/main>/, `<main>${terms}</main>`),
+  });
+  assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+  assert.deepEqual([r.exit, r.rules], [0, []]);
+});
+
 // ---- review round 2, C6: listing cards in a list are scoped one by one, like article cards ----------------
 
 const CARD_1 = '<h3>14 Heron Way</h3>\n<p>Own it for a payment of $1,850 a month.</p>';
@@ -288,6 +380,33 @@ for (const [label, cards] of [
       [[label === 'article cards' ? 'article' : 'li', ['payment of $1,850']]]);
   });
 }
+
+// ---- review round 3, C9: a decorative icon or a single inline-only div keeps a terms list one scope --------
+
+for (const [label, items] of [
+  ['c9b: each li led by a decorative icon', ['A $420,000 home with 10% down ($42,000)', '360 monthly payments of $2,388', '6.875% APR; the rate is fixed and will not increase'].map((t) => `<li><img src="/check.svg" alt="">${t}</li>`)],
+  ['c9c: each li a label span and a value div', ['A $420,000 home with 10% down ($42,000)', '360 monthly payments of $2,388', '6.875% APR; the rate is fixed and will not increase'].map((t) => `<li><span class="k">Term</span><div class="v">${t}</div></li>`)],
+]) {
+  test(`tx-good with a fully disclosed terms list (${label}): no REGZ-TRIGGER`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+      'index.html': (h) => h.replace('<h1>', `<ul class="terms">${items.join('')}</ul>\n<h1>`),
+    });
+    assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+    assert.deepEqual([r.exit, r.rules], [0, []]);
+  });
+}
+
+test('scopeBlock: one list item holding 8,000 trigger paragraphs is scoped in well under 2 s (review round 3, C14)', () => {
+  const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list"><li id="big">${'<p>A payment of $1,850 a month.</p>'.repeat(8000)}</li><li>Other</li></ul></main></body>`);
+  const runs = textRuns(p).filter((r) => r.text.includes('payment'));
+  const big = byId(p, 'big');
+  const t0 = performance.now();
+  const scopes = runs.map((run) => adScope(run.block));
+  const ms = performance.now() - t0;
+  assert.ok(ms < 2000, `${Math.round(ms)} ms`);
+  assert.ok(scopes.every((sc) => sc === big));
+  assert.equal(runs.length, 8000);
+});
 
 // ---- review round 2, C7: a card's own header is not a page landmark ------------------------------------
 
@@ -314,22 +433,60 @@ for (const [label, html] of [
   ['figure card with a badge', '<div class="card"><figure><img alt="Cottage"><figcaption>412 Heron Way</figcaption></figure><p class="badge">Sold</p></div>'],
   ['section heading over an article', '<section><h2>Recently sold</h2><article><h3>412 Heron Way</h3><p>A raised cottage two streets from the marsh.</p></article></section>'],
 ]) {
-  test(`tx-good with an active listing shown as sold (${label}): NAR-12-7`, async () => {
+  for (const [vlabel, variant] of [['as built', (h) => h], ['container div in main', container], ['container and row divs in main', containerRow]]) {
+    test(`tx-good with an active listing shown as sold (${label}, ${vlabel}): NAR-12-7`, async () => {
+      const r = await checkVariant('tx-good', 'harbor-solo-tx', variant, { 'index.html': (h) => h.replace(NEW_LISTING, `${html}\n${NEW_LISTING}`) });
+      assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
+      assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7').map((f) => [f.evidence.problem, f.evidence.status]), [['status-not-closed', 'active']]);
+    });
+  }
+}
+
+test('tx-good with a two-listing card grid and "Sold" on the closed card only: no NAR-12-7, one block per li (review round 3, C16)', async () => {
+  const grid = `<section><h2>Our homes</h2><ul>
+<li><h3>412 Heron Way</h3><p>A raised cottage two streets from the marsh.</p></li>
+<li><h3>88 Pelican Court</h3><p class="badge">Sold</p><p>Sold in August 2026. Maren Okafor represented the buyer.</p></li>
+</ul></section>`;
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${grid}\n${NEW_LISTING}`) });
+  assert.deepEqual(r.report.findings.filter((f) => ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL'].includes(f.rule)), []);
+  assert.deepEqual([r.exit, r.rules], [0, []]);
+  const { listings } = siteListings({ entries: new Map([['listings', [
+    { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
+    { id: '88-pelican-ct', data: { status: 'closed', client_role: 'buyer', address: { street: '88 Pelican Court' } } },
+  ]]]) });
+  const blocks = listingBlocks(pageFromHtml(`<body><main>${grid}<h1>Homes</h1></main></body>`, { urlPath: '/' }), listings);
+  assert.deepEqual(blocks.map((u) => [u.listingId, u.element.tagName, lineText(u.element).slice(0, 16)]), [['412-heron-way', 'li', '412 Heron Way A '], ['88-pelican-ct', 'li', '88 Pelican Court']]);
+});
+
+// ---- review round 3, C8: a bio's "sold" beside a card is not read into the card's listing block -----------
+
+const BIO = '<p>Maren has sold more than 200 homes in Port Alder since 2012.</p>';
+for (const [label, html] of [
+  ['c8b: two sections', `<div><section><h2>About Maren</h2>${BIO}</section><section><h2>Featured home</h2><p>412 Heron Way: three bedrooms by the marsh. Active.</p></section></div>`],
+  ['j_c8_article: two articles', `<div><article><h2>About Maren</h2>${BIO}</article><article><h2>Featured home</h2><p>412 Heron Way: three bedrooms by the marsh. Active.</p></article></div>`],
+  ['j_c8_li: a bio paragraph over a one-card grid', `<div>${BIO}<ul class="grid"><li><h3>412 Heron Way</h3><p>Three bedrooms by the marsh. Active.</p></li></ul></div>`],
+]) {
+  test(`tx-good with an agent bio beside an active listing card (${label}): no NAR-12-7`, async () => {
     const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${html}\n${NEW_LISTING}`) });
-    assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
-    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7').map((f) => [f.evidence.problem, f.evidence.status]), [['status-not-closed', 'active']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7'), []);
+    assert.deepEqual([r.exit, r.rules], [0, []]);
   });
 }
 
-test('tx-good with a two-listing card grid and "Sold" on one card: only that listing is flagged', async () => {
-  const grid = `<section><h2>Our homes</h2><ul>
-<li><h3>412 Heron Way</h3><p class="badge">Sold</p></li>
-<li><h3>88 Pelican Court</h3><p>Sold in August 2026. Maren Okafor represented the buyer.</p></li>
-</ul></section>`;
-  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${grid}\n${NEW_LISTING}`) });
-  assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
-  const listingFindings = r.report.findings.filter((f) => ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL'].includes(f.rule));
-  assert.deepEqual(listingFindings.map((f) => [f.rule, f.evidence.listing, f.evidence.problem, f.evidence.status]), [['NAR-12-7', '412-heron-way', 'status-not-closed', 'active']]);
+test('tx-good with no main, a bio section beside an active listing section in div.content (c8a): no NAR-12-7', async () => {
+  const body = `<header><a href="/">Maren Okafor, Port Alder Homes</a></header><div class="content"><h1>Homes in Port Alder</h1><section><h2>About Maren</h2>${BIO}</section><section><h2>Featured home</h2><p>412 Heron Way: three bedrooms by the marsh. Active.</p></section><p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="license-type">sales agent</span> with <span data-re-identity="brokerage">Tidewater Lane Realty LLC</span>. Call <a data-re-contact="phone" href="tel:+14095550142">(409) 555-0142</a>.</p></div>`;
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+    'index.html': (h) => h.replace(/<body>[\s\S]*<footer>/, `<body>\n${body}\n<footer>`),
+  });
+  assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7'), []);
+  assert.deepEqual([r.exit, r.rules], [0, []]);
+});
+
+test('tx-good with a container holding a bio and an active div card (j_fp_cont_divcard): no NAR-12-7', async () => {
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+    'index.html': (h) => h.replace(/<main>[\s\S]*<\/main>/, `<main><div class="container"><h1>Homes in Port Alder</h1>${BIO}<div class="card"><h2>412 Heron Way</h2><p>Three bedrooms by the marsh. Active.</p></div></div></main>`),
+  });
+  assert.deepEqual([r.exit, r.rules], [0, []]);
 });
 
 // ---- the C6 probes on fixture variants ----------------------------------------------------------------

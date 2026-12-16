@@ -142,10 +142,16 @@ nearest marked `licensee` before it in the same line (else the first after it). 
 page (fail closed), the title window after a licensee's full name, with the brokerage and team names taken
 out: only when a separator follows the name (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), and
 then up to the end of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case
-prose word ("with", "who", "helps", "and", "not", "her" ...; "and"/"or" between two capitalised words, as in
-"Owner and CEO", joins them), the `)` closing a `(` separator, a second `,` once the first segment holds a
-word other than a designation such as REALTOR®, or 8 words. Prose after a name ("Maren Okafor helps owners
-...", "Maren Okafor, sales agent, and her managing broker ...") is not a title (review C7, round 2 C8). No new mark was needed.
+prose word ("with", "who", "helps", "and", "not", "her" ...), the `)` closing a `(` separator, a further `,` in
+a `,` window once the first segment holds a word other than a designation such as REALTOR®, or 8 words. "and"
+or "or" joins instead of ending the window when the words on both sides of it are capitalised ("Owner and
+CEO") or the next word is the first word of one of the person's prohibited labels, case ignored ("sales agent
+and broker"). A further `,` does not end a `,` window when the word after it is capitalised, a designation, or
+the first word of one of the person's prohibited labels, case ignored, so a list of titles is read whole
+("Maren Okafor, Founder, Broker", "Maren Okafor, Sales Agent, Owner"); any other word after it ends the window.
+Prose after a name ("Maren Okafor helps owners ...", "Maren Okafor, sales agent, and her managing broker ...",
+"Maren Okafor, sales agent, then the managing broker ...") is not a title (review C7, round 2 C8, round 3 C5).
+No new mark was needed.
 
 ## Listing, IDX and image marks
 
@@ -206,8 +212,19 @@ nearest common block.
   by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
   other listing and holds no marked listing. Growth goes through grouping blocks: a card's `li` or `figure` takes
   in the card around it and a "Recently sold" `section` heading over it, while a grid of cards for several listings
-  keeps one card per listing (review round 2, C4). A listing block reads wide, toward a sold claim, where a Reg Z
-  scope reads narrow; both fail closed (every mention counts, marked page or not). A `listing` page with no
+  keeps one card per listing (review round 2, C4). Growth is bounded at the card (review round 3, C8): once the
+  block is, or has taken in, a **card boundary** (`li`, `dd`, `article`, `section`, `aside`), it takes in a parent
+  only when that parent is itself an `li` or `dd` (an item wrapping an `article` and a badge is one card), or
+  when every visible child of the parent other than the one holding the block is heading-like (`h1`–`h6`,
+  `hgroup`, or a `header`, which below the page is never a page landmark). Before the first card boundary growth
+  is unchanged (through `figure` and generic `div`s). So an agent bio ("Maren has sold more than 200 homes") in a
+  section, article or paragraph beside a listing's card is not read into the card's block. A listing block reads
+  wide, toward a sold claim, where a Reg Z scope reads narrow; both fail closed (every mention counts, marked
+  page or not). **Known limit** (review round 3, C6/C17): a sold heading or badge that sits directly in a
+  page-wide block (`<main>`, or a lone container in it: `<main><div class="container"><h1>Recently sold</h1>`
+  over one card, or a lone card that is the whole content of `main`), or over a grid naming several listings, is
+  not read into the cards' blocks; a sold "ribbon" paragraph beside a card list (not a heading) is not either. Mark
+  such cards with `data-re-listing` (Phase 5 renders the marks); a heading-scope design is a follow-up. A `listing` page with no
   `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
   names no listing ("has sold homes here since 2014") is not a listing claim.
 - **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
@@ -334,18 +351,22 @@ makes the whole page one block. An element is page-wide when it is:
 
 - `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
 - an ancestor of a `main` element or of an element with `role="main"`;
-- an ancestor of a **page landmark**: a `header`, `footer` or `nav` (or an element with the ARIA role
-  `banner`, `contentinfo` or `navigation`) whose parent is `<body>` or an element on the root wrapper chain
-  (below). The landmark itself is not page-wide (a page footer stays one block). A `nav` inside the page header
-  or footer is part of that landmark, and a card's own `header`, a `blockquote`'s `footer` or a `header` inside
-  an `li`, `figure` or `form` is part of its block: none of them makes its ancestors page-wide (review round 2,
-  C7);
 - a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
   (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
   neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
   element it adds, so a chain of them is page-wide: `<div id="app"><div class="page">` below `<body>`, and
   `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
-  `article` in `main` stays narrower than the page.
+  `article` in `main` stays narrower than the page. Below `<body>`, a **line block** is never a lone wrapper:
+  `p`, `ul`, `ol`, `dl`, `dt`, `blockquote`, `pre`, `address`, `h1`–`h6`, `hgroup`, `caption`, `figcaption`,
+  `summary` or a table row, cell or section (review round 3, C12), so a list that is the whole content of `main`
+  or of a container in it stays narrower than the page and its line items share it as one Reg Z scope. A `div`
+  or any other element, a custom element such as `<app-root>` included, still is one. A line block that holds the
+  whole visible content of `<body>` itself stays page-wide (its items keep their own scopes, review round 1).
+
+A page landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`) is not
+page-wide itself (a page footer stays one block) and does not make anything page-wide: a card's own `header`, a
+`blockquote`'s `footer` or a `header` inside an `li`, `figure` or `form` is part of its block (review round 2,
+C7).
 
 The **root wrapper chain** is the chain of lone wrappers from `<body>` down, stopping at a `main` or
 `role="main"` element. On a page with no `main` and no `role="main"`, the wrappers on it may have small visible
@@ -353,8 +374,13 @@ siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href=
 or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
 cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
 visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
-text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). Such
-a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
+text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). When
+more than one child of `<body>` is not small (an off-canvas `nav`, a sidebar), the **page shell** is the wrapper:
+the one child of `<body>` that has a `header` (or `role="banner"`) child and a `footer` (or
+`role="contentinfo"`) child of its own, taken only when it is the only such child and holds more than half of the
+body's visible text (review round 3, C7). The page-shell pick applies to the children of `<body>` only, and never
+on a page with a `main`; a shell whose header or footer is not such an element, or with a sibling larger than
+the shell, is not picked. Such a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
 is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
 is resolved once per page; `isPageWide` then answers in constant time.
 
@@ -372,11 +398,14 @@ narrower than the page, or null.
 **Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
 scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
 text and stopping below the first page-wide block: the nearest grouping block, except that a list item (`li`,
-`dd`, `dt`) that is a **line item** (it holds only inline content or a single `p`) stands for its list (`ul`,
-`ol`, `dl`, through any `div` between) when that list is narrower than the page (a list that is page-wide leaves
-an `li` or `dd` its own scope), and a **card item** (it holds a heading, `figure`, `img` or `article`, or two or
-more blocks, or one block other than `p`) is its own scope, as the same card in an `article` is (review round 2,
-C6); with none, the nearest block
+`dd`, `dt`) that is a **line item** (it holds only inline content, a single `p`, or a single block that holds no
+block-level element, such as `<span>Term</span><div>...</div>`) stands for its list (`ul`, `ol`, `dl`, through
+any `div` between) when that list is narrower than the page (a list that is page-wide leaves an `li` or `dd` its
+own scope), and a **card item** (it holds a heading, `figure`, `article` or an `img` that shows alt text, or two
+or more blocks, or one block holding blocks) is its own scope, as the same card in an `article` is (review round
+2, C6). A decorative image (`alt=""`, `role="presentation"` or `"none"`, or `aria-hidden="true"`), such as a
+check-mark icon before each term, does not make a card; an `img` with no `alt` does (review round 3, C9). Cards
+are not inferred from CSS classes. Whether an item is a line item is worked out once per item; with none, the nearest block
 that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
 `blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
 section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a
@@ -397,7 +426,8 @@ rate, no trigger term and no APR in its visible text gives the acknowledgeable `
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
 `data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
 `locationOf` (start-tag line and column for findings), `isPageWide`, `blocksBelowPage` (the blocks at or above
-a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`. Constants:
+a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`, `hasVisibleContent`
+(whether a node shows visible text or `alt` text). Constants:
 `PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`. No rule logic lives here; plugins hold the rules.
 
 ## Which phase renders each mark

@@ -12,12 +12,14 @@
 // `data-re-listing="<id>"` element is one listing block; outside them, each place a page's visible text names a
 // content listing's street address is one, grown block by block, through grouping blocks (a card's `li`,
 // `figure`, a "Recently sold" `section`), while it stays narrower than the page (structural `isPageWide`), names
-// no other listing and holds no marked listing (fail closed: a mention always counts, and reads wide). A
-// `listing` page with no listing mark that names exactly one listing is that listing's block as a whole. The role is read from `data-re-sold-role` elements in
-// the block, else from the block's text. Text matching is whole words, case and accents ignored (`phrasesIn`).
+// no other listing and holds no marked listing (fail closed: a mention always counts, and reads wide); past a
+// card boundary (`li`, `dd`, `article`, `section`, `aside`) it takes in only an `li`/`dd` around the card or a
+// block whose other children are headings. A `listing` page with no listing mark that names exactly one listing
+// is that listing's block as a whole. The role is read from `data-re-sold-role` elements in the block, else from
+// the block's text. Text matching is whole words, case and accents ignored (`phrasesIn`).
 import { DEFAULT_MLS_PROFILE } from '../../site/mls-profile.js';
 import { toPointer } from '../../util/pointer.js';
-import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide } from './markup.js';
+import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide, hasVisibleContent } from './markup.js';
 import { fold, phrasePattern } from './fair-housing.js';
 import { idxBlocks, phrasesIn } from './idx.js';
 
@@ -74,6 +76,21 @@ export function streetVariants(street) {
     }
   }
   return [...out.values()];
+}
+
+/** Card boundaries: once a listing block is, or has taken in, one of these, it grows only as `takesIn` allows. */
+const CARD_BOUNDARIES = new Set(['li', 'dd', 'article', 'section', 'aside']);
+const HEADING_LIKE = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hgroup', 'header']);
+
+/**
+ * Whether a listing block that is, or holds, a card boundary takes in `parent` (review round 3, C8): when the
+ * parent is itself an `li` or `dd` (an item wrapping an `article` and a badge is one card), or when every visible
+ * child of the parent other than the one holding the unit is heading-like (`h1`-`h6`, `hgroup`, `header`). The
+ * parent is narrower than the page here, so a `header` in it is never a page landmark.
+ */
+function takesIn(parent, unit) {
+  if (parent.tagName === 'li' || parent.tagName === 'dd') return true;
+  return (parent.childNodes ?? []).every((c) => contains(c, unit) || !hasVisibleContent(c) || HEADING_LIKE.has(c.tagName));
 }
 
 const PATTERNS = new Map();
@@ -140,13 +157,18 @@ export function listingBlocks(page, listings) {
     for (const el of innermost) {
       let unit = blockOf(el);
       if (!unit || isPageWide(unit)) unit = el;
+      let carded = CARD_BOUNDARIES.has(unit.tagName) || [...elements(unit)].some((e) => CARD_BOUNDARIES.has(e.tagName));
       for (;;) {
         // Growth takes in grouping blocks (a "Recently sold" section around a card, a badge beside a figure ...)
         // and stops below the page, short of another listing and short of a marked listing (review round 2, C4).
+        // Past a card boundary it takes in only an item around the card or a block adding headings to it, so a
+        // bio's "sold" in a sibling section is not read into the card (review round 3, C8).
         const parent = unit.parentNode?.tagName ? blockOf(unit.parentNode) : null;
         if (!parent || isPageWide(parent)) break;
         if (others.some((l) => mentions(parent, l) > 0) || markedEls.some((m) => contains(parent, m))) break;
+        if (carded && !takesIn(parent, unit)) break;
         unit = parent;
+        if (CARD_BOUNDARIES.has(unit.tagName)) carded = true;
       }
       if (seen.has(unit)) continue;
       seen.add(unit);

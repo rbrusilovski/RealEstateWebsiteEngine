@@ -36,7 +36,7 @@ const LINE_BLOCKS = new Set([
   'address', 'blockquote', 'caption', 'dl', 'dt', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hgroup', 'ol',
   'p', 'pre', 'summary', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
 ]);
-/** Landmarks: a header, footer or nav (or the ARIA role); a page landmark is one at the page's top (`isPageLandmark`). */
+/** Landmarks: a header, footer or nav (or the ARIA role); never a lone wrapper and never a small sibling. */
 const LANDMARK_TAGS = new Set(['header', 'footer', 'nav']);
 const LANDMARK_ROLES = new Set(['banner', 'contentinfo', 'navigation']);
 
@@ -359,20 +359,9 @@ export function nearestCommonBlock(a, b) {
 const roleOf = (el) => lower(attr(el, 'role'));
 const isMainEl = (el) => el.tagName === 'main' || roleOf(el) === 'main';
 
-/**
- * A page landmark: a `header`, `footer` or `nav` (or the ARIA role `banner`, `contentinfo`, `navigation`) whose
- * parent is `<body>` or on the root wrapper chain (`chain`, from `pageWideSet`). A card's `header`, a quote's
- * `footer` or a `nav` inside the page header is part of its own block, not a page landmark (review round 2, C7).
- */
-function isPageLandmark(el, body, chain) {
-  if (!isLandmarkTag(el)) return false;
-  const parent = el.parentNode;
-  return !!parent && (parent === body || chain.has(parent));
-}
-
 /** Whether a node shows anything: visible non-blank text or `alt` text, outside hidden and never-text elements. */
 const shows = new WeakMap();
-function hasVisibleContent(node) {
+export function hasVisibleContent(node) {
   if (node.nodeName === '#text') return /\S/.test(node.value);
   if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return false;
   let v = shows.get(node);
@@ -429,21 +418,38 @@ function isSmallSibling(node, total) {
   return textSize(node) <= total * SMALL_SHARE;
 }
 
+/** A page shell: an element with a `header` (or `role="banner"`) child and a `footer` (or `role="contentinfo"`) child of its own. */
+function isPageShell(node) {
+  const kids = (node.childNodes ?? []).filter((c) => c.tagName);
+  return kids.some((c) => c.tagName === 'header' || roleOf(c) === 'banner')
+    && kids.some((c) => c.tagName === 'footer' || roleOf(c) === 'contentinfo');
+}
+
 /**
  * The lone wrapper inside `n`: its one child that shows anything, when that child is an element and a wrapper
- * (neither a grouping block, `GROUPING_BLOCKS`, nor a landmark); else null. `tolerant` (the descent from
- * `<body>` on a page with no main) instead skips small siblings (`isSmallSibling`) and takes the one other
- * child, when it holds more than half of the body's visible text (`total`).
+ * (neither a grouping block, `GROUPING_BLOCKS`, nor a landmark, nor below `<body>` a line block, `LINE_BLOCKS`);
+ * else null.
+ * `tolerant` (the descent from `<body>` on a page with no main) instead skips small siblings (`isSmallSibling`)
+ * and takes the one other child, when it holds more than half of the body's visible text (`total`); when more
+ * than one child of `<body>` is not small, it takes the one page shell (`isPageShell`) among them, if there is
+ * exactly one and it holds more than half of the body's visible text (review round 3, C7).
  */
 function loneWrapper(n, tolerant = null) {
   const shown = (n.childNodes ?? []).filter(hasVisibleContent);
   let pick = shown.length === 1 ? shown[0] : null;
   if (!pick && tolerant && shown.length > 1) {
-    const { total } = tolerant;
+    const { total, body } = tolerant;
     const big = shown.filter((c) => !isSmallSibling(c, total));
     if (big.length === 1 && textSize(big[0]) * 2 > total) [pick] = big;
+    else if (big.length > 1 && n === body) {
+      const shells = shown.filter((c) => c.tagName && isPageShell(c));
+      if (shells.length === 1 && textSize(shells[0]) * 2 > total) [pick] = shells;
+    }
   }
   if (!pick?.tagName || GROUPING_BLOCKS.has(pick.tagName) || isLandmarkTag(pick)) return null;
+  // A line block (a list, `p`, `blockquote` ...) is never a wrapper below <body> (review round 3, C12); one that
+  // holds the whole body stays page-wide, so its items keep their own scopes (review round 1, C1).
+  if (LINE_BLOCKS.has(pick.tagName) && n.tagName !== 'body') return null;
   return pick;
 }
 
@@ -459,18 +465,16 @@ function pageWideSet(root) {
   const body = all.find((el) => el.tagName === 'body') ?? null;
   const hasMain = all.some(isMainEl);
   // The root wrapper chain: the lone wrappers from <body> down to (not into) a main, `<div id="app">`,
-  // `<div class="page">` ...; with no main on the page, small siblings beside a wrapper do not count.
+  // `<div class="page">` ...; with no main on the page, small siblings beside a wrapper do not count, and beside
+  // other big children of <body> the one page shell (a header and a footer of its own) is the wrapper.
   const chain = new Set();
   if (body) {
-    const tolerant = hasMain ? null : { total: textSize(body) };
+    const tolerant = hasMain ? null : { total: textSize(body), body };
     for (let n = loneWrapper(body, tolerant); n && !isMainEl(n); n = loneWrapper(n, tolerant)) chain.add(n);
     set.add(body);
   }
-  const above = (el, self) => { for (let n = self ? el : el.parentNode; n && n.tagName; n = n.parentNode) set.add(n); };
-  for (const el of all) {
-    if (isMainEl(el)) above(el, true);
-    else if (isPageLandmark(el, body, chain)) above(el, false);
-  }
+  // A main and its ancestors are page-wide.
+  for (const el of all) if (isMainEl(el)) for (let n = el; n && n.tagName; n = n.parentNode) set.add(n);
   for (const n of chain) set.add(n);
   // A lone wrapper holds the whole visible content of a page-wide element (`<main><div class="container">
   // <div class="row">` ...): it is page-wide too, down every such chain.
@@ -487,15 +491,16 @@ function pageWideSet(root) {
 
 /**
  * Whether an element is page-wide, too wide to make two things in it adjacent (contract § Adjacency and block
- * scope): `html`, `body`, `main` or an element with `role="main"`; any element containing one of those or a page
- * landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`, whose parent
- * is `<body>` or on the root wrapper chain: the lone wrappers from `<body>` down to a main); and any lone wrapper:
- * an element, neither a grouping block nor a landmark, that holds the whole visible content of `<body>` or of a
- * page-wide element (`<div id="app">`, `<main><div class="container"><div class="row">` ...), down every chain
- * of them. On a page with no `main` or `role="main"`, the wrappers below `<body>` may have small visible siblings
- * (a skip link to an in-page anchor, a cookie or announcement bar, a `dialog` / `role="dialog"` / `alertdialog`,
- * or a node with at most a tenth of the body's visible text) and must hold more than half of the body's visible
- * text. O(1) per call once the page is resolved.
+ * scope): `html`, `body`, `main` or an element with `role="main"`; any element containing one of those; and any
+ * lone wrapper: an element, neither a grouping block nor a landmark (nor, below `<body>`, a line block: `p`, a
+ * list, a heading, `blockquote`, a table part ...), that holds the whole visible content of `<body>` or of a page-wide element
+ * (`<div id="app">`, `<main><div class="container"><div class="row">` ...), down every chain of them. On a page
+ * with no `main` or `role="main"`, the wrappers below `<body>` may have small visible siblings (a skip link to an
+ * in-page anchor, a cookie or announcement bar, a `dialog` / `role="dialog"` / `alertdialog`, or a node with at
+ * most a tenth of the body's visible text) and must hold more than half of the body's visible text; when more
+ * than one child of `<body>` is not small, the one child of `<body>` with a `header` (or `role="banner"`) and a
+ * `footer` (or `role="contentinfo"`) of its own, the page shell, is the wrapper if it is the only such child and
+ * holds more than half of the body's visible text. O(1) per call once the page is resolved.
  */
 export function isPageWide(el) {
   if (!el?.tagName) return false;
@@ -525,24 +530,48 @@ export function nearestGroupingBlock(node) {
 /** List items and the lists that hold them: for a scope, the line items of one list share the list. */
 const LIST_ITEMS = new Set(['li', 'dd', 'dt']);
 const LISTS = new Set(['ul', 'ol', 'dl']);
-/** Elements that make a list item a card wherever they sit in it. */
+/** Elements that make a list item a card wherever they sit in it (an `img` only when it shows alt text). */
 const CARD_PARTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figure', 'img', 'article']);
 
+/** A decorative image: `alt=""` (or blank), `role="presentation"` / `"none"` or `aria-hidden="true"`. An `img` with no `alt` is not. */
+const isDecorativeImg = (el) => (hasAttr(el, 'alt') && !attr(el, 'alt').trim())
+  || ['presentation', 'none'].includes(roleOf(el)) || lower(attr(el, 'aria-hidden')) === 'true';
+
+const isCardPart = (el) => CARD_PARTS.has(el.tagName) && !(el.tagName === 'img' && isDecorativeImg(el)) && !isHidden(el);
+
+/** Whether a node holds a block-level element below it. */
+function holdsBlock(node) {
+  for (const el of elements(node)) if (BLOCK_ELEMENTS.has(el.tagName)) return true;
+  return false;
+}
+
 /**
- * A line item: a list item holding only inline content or a single `p`. An item holding a heading, `figure`,
- * `img` or `article`, or two or more blocks (or one block other than `p`), is a card (review round 2, C6).
+ * A line item: a list item holding only inline content, a single `p`, or a single block that holds no block
+ * (`<div class="v">...</div>` beside a `<span>` label). An item holding a heading, `figure`, `article` or an
+ * `img` that shows alt text (a decorative icon with `alt=""`, `role="presentation"` / `"none"` or
+ * `aria-hidden="true"` does not count; one with no `alt` does), or two or more blocks, or one block holding
+ * blocks, is a card (review round 2, C6; round 3, C9). Memoised per item (review round 3, C14).
  */
+const lineItems = new WeakMap();
 function isLineItem(item) {
-  if ([...elements(item)].some((el) => CARD_PARTS.has(el.tagName) && !isHidden(el))) return false;
+  let v = lineItems.get(item);
+  if (v === undefined) {
+    v = lineItemOf(item);
+    lineItems.set(item, v);
+  }
+  return v;
+}
+function lineItemOf(item) {
+  for (const el of elements(item)) if (isCardPart(el)) return false;
   const blocks = (item.childNodes ?? []).filter((c) => c.tagName && BLOCK_ELEMENTS.has(c.tagName) && hasVisibleContent(c));
-  return blocks.length === 0 || (blocks.length === 1 && blocks[0].tagName === 'p');
+  return blocks.length === 0 || (blocks.length === 1 && (blocks[0].tagName === 'p' || !holdsBlock(blocks[0])));
 }
 
 /**
  * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page, where a
- * line item (`li`, `dd`, `dt` holding only inline content or a single `p`) stands for its list (`ul`, `ol`, `dl`,
- * through any `div` between) when the list is narrower than the page, and a card item (a heading, `figure`,
- * `img`, `article` or two or more blocks) is its own scope; with none, the nearest block narrower than the page
+ * line item (`li`, `dd`, `dt` holding only inline content, a single `p` or a single block holding no block) stands
+ * for its list (`ul`, `ol`, `dl`, through any `div` between) when the list is narrower than the page, and a card
+ * item (a heading, `figure`, an `img` showing alt text, `article`, two or more blocks) is its own scope; with none, the nearest block narrower than the page
  * that is not a line, list or table part (a `div`, a landmark ...); with none, the nearest block narrower than
  * the page; null when the node sits directly in a page-wide block.
  */
