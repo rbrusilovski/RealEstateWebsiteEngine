@@ -263,11 +263,16 @@ trigger term and no APR in its scope, 12 CFR §1026.24(c), sources the CFPB §10
 interpretations, decision D-014; params `rate_statements`, phrase templates like those below ("rates from
 #%", "#% fixed rate", "rate fixed at #%", "#% fixed for # years", "financing at #%" ...; since version 5 no bare
 "#% fixed", "fixed at #%" or "#% financing", which match fee, commission and loan-to-value copy, review round 3
-C10), and `rate_exclusions`, whole words that make a match right after them a non-credit rate: `cap`,
-`vacancy`, `tax`, `commission`, `rent`, `fee`, `fees`, `price`, `dues` ..., each also matching its plural with
-a trailing "s" or "es") and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
+C10), and `rate_exclusions`, whole words that make a match directly after them a non-credit rate: `cap`,
+`vacancy`, `tax`, `commission`, `rent`, `fee`, `fees`, `price`, `dues`, `escalation`, `increase`, `listing` ...,
+each also matching its plural with a trailing "s" or "es"; since version 7 a word excludes a match only when
+nothing but white space or hyphens (`-`, U+2010, U+2011) stands between them, never across `.` `!` `?` `,` `;`
+`:`, an en or em dash or other punctuation, so "No lender fees. Rates from 6.25%." is a rate and
+"vacancy-rates as low as 3%" is not; review round 4) and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
 whose only trigger is a term of repayment, which may be market commentary; the broker of record can acknowledge
-it). The params of `REGZ-TRIGGER`, which all three rules read (`REGZ-RATE-NO-APR` only its `disclosures`), are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
+it), plus `REGZ-TRIGGER-UNMARKED` (confirm, since version 6, no params: the confirm twin of `REGZ-TRIGGER` for an
+unmarked block whose missing disclosures the page states elsewhere, `compliance-markup.md` § Scope marks). The
+params of `REGZ-TRIGGER`, which all four rules read (`REGZ-RATE-NO-APR` only its `disclosures`), are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
 percentage, `$#` a dollar amount):
 
 | Param | Meaning |
