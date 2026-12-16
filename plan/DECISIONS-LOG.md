@@ -93,3 +93,51 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
   scope (looser). Conservative call: a lone `ul`/`ol`/`dl`/`p`/`blockquote` is not a wrapper anywhere below
   `<body>`, but one directly under `<body>` stays page-wide, so the judged shape (`c12`, a list inside main's
   container) is fixed and no existing test is weakened. Round 4 reviewers check this reading.
+- **D-017 — 2026-12-16 — phase 2 — Ricky approved switching Phase 2 scope detection to explicit marks, with
+  confirm findings for unmarked pages.** Ricky's message (2026-12-16 04:28Z: "Change the approach"). Why: four
+  review rounds kept finding blockers caused by guessing from arbitrary HTML which text belongs together (the
+  `markup.js` page-wide, wrapper, line-item and adjacency heuristics; listing-block growth for NAR-12-7 and
+  LISTING-STATUS-LABEL; FL-IDENTITY adjacency; consent and altered-image placement; the TX-LICENSE-TITLE title
+  window), and each fix opened a new fail-open or false-positive shape; round 4 was closed early
+  (`process/phases/phase-2/round-4/report.md`). What he approved: a small contract of `data-re-*` scope marks for
+  ad/financing blocks, listing cards (and groups), contact areas and identity; when marks are present, Reg Z
+  scope, listing blocks and adjacency come only from them; pages without marks get a simple documented fallback
+  where a finding that depends on a guessed scope is an acknowledgeable `confirm`, never a silent pass; the TX
+  title gets a conservative rule plus an acknowledgeable path or an explicit title mark (a prohibited label inside
+  the mark stays a blocker); Phase 4's template must emit the marks and test them (FOLLOW-UPS). Done as plan
+  revision Stage 7 (`plan/phase2/stage7.md`); non-scope work unchanged.
+- **D-018 — 2026-12-16 — phase 2 — the unmarked fallback is two fixed readings, and stray text on a marked page
+  uses it too.** Planner call under D-017. Outside every scope mark a check reads the run (one block element's
+  text without nested blocks) and the whole page, and `scopeVerdict` passes only when the rule's problem holds
+  under neither reading, reports the rule itself when it holds under both, and the `-UNMARKED` confirm twin when
+  it holds under one. A missing requirement (Reg Z disclosures, the FL brokerage, a status label, a CA original
+  link, consent text) is strictest under the run; a forbidden neighbour (a sold word beside an active listing, a
+  prohibited title label) is strictest under the page or the licensee's line. So every pass holds under the
+  strict reading ("never silently pass"), and a scope-independent blocker stays a blocker. Unmarked text on a marked page gets the same
+  readings (no page-level marked/unmarked switch, which would let one stray mark change the verdict elsewhere).
+  Rejected: keeping any structure guess as the fallback (the source of the four rounds of findings), and making
+  every unmarked finding a blocker (blocks hand-built pages the approval wants flagged, not blocked). Known cost:
+  some clear unmarked blockers (e.g. "Maren Okafor, Founder, Broker" in prose) become confirms; FL's wide reading
+  is lenient (blocker only when the brokerage is absent from the whole page).
+- **D-019 — 2026-12-16 — phase 2 — confirm twins only for blockers, named `<ID>-UNMARKED`.** Planner call under
+  D-017. Each blocker whose finding can depend on scope (REGZ-TRIGGER, NAR-12-7, LISTING-SOLD-ROLE,
+  LISTING-STATUS-LABEL, FL-IDENTITY, CA-ALTERED-IMAGE, CONSENT-SMS-DISCLOSURE, TX-LICENSE-TITLE, NY-LICENSE-TYPE)
+  gets a `confirm` twin in the same data file with the same `applies_to`, sources and `confidence: primary`,
+  `non_suppressible: true` and no params (the producer reads the base rule's params). Rule ids stay unique
+  (D-011/D-012), the broker checklist and MCP `rule_info` show both, and acknowledgment uses the existing
+  `compliance.acknowledged`. Confirm and warn rules (REGZ-TERM-MENTION, REGZ-RATE-NO-APR, ALTERED-IMAGE) keep
+  their ids and carry `evidence.reading`. Rejected: a severity switch inside one rule id (the policy and A3 key
+  severity to the rule, and acknowledging a blocker id would read as waiving a blocker).
+- **D-020 — 2026-12-16 — phase 2 — license titles: marked parts and the first segment block, the rest of the
+  line asks.** Planner call under D-017. TX-LICENSE-TITLE (and NY-LICENSE-TYPE, which shares the code) is a
+  blocker when a prohibited label is in a marked `licensee` part (beyond the name), `license-type` part or new
+  `title` part, or is the whole first segment after the licensee's name and a separator ("Maren Okafor, Broker");
+  any other prohibited label on a visible-text line naming the licensee, outside the brokerage and team names and
+  the other marked identity parts, is the twin confirm. A sponsoring broker's label is placed inside the brokerage
+  part. The title window and its word lists are removed. Rejected: an unbounded "any label on the line" blocker
+  (blocks "Sponsored by … Broker" and prose about other people) and any new window heuristic.
+- **D-021 — 2026-12-16 — phase 2 — listing headings count only through a group mark; no listing-page whole-body
+  block.** Planner call under D-017. A heading or ribbon over listing cards is read into the cards only through
+  `data-re-listing-group`; without marks each run naming a listing is read on its own with the two readings
+  (D-018). The special case that read a `listing`-kind page's whole body as the one listing's block is removed:
+  it is a scope guess, and a marked card or the run fallback covers the same page without it.

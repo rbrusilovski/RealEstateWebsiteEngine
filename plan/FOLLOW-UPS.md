@@ -28,6 +28,18 @@ when it is handled; never delete one.
   (`docs/contracts/check-plugins.md`, reserved producer ids) (from Phase 2 Steps 2.4, 3.4, 3.5, 4.2; step 6.6)
 - (round 3 C3) a `deferred` `browser.prominence` rule for §1026.24(c)/(f) prominence and proximity: a rate no more conspicuous than the APR (comment 24(f)-2).
 
+## For Phase 4 (from Phase 2)
+- [ ] The Astro template emits the compliance scope marks of `docs/contracts/compliance-markup.md` § Scope marks
+  on every relevant component: `data-re-ad` on every financing block or payment/rate example, `data-re-listing`
+  on every listing card and `data-re-listing-group` on every card grid or section with a heading or ribbon,
+  `data-re-contact-area` (or an identity line) around every contact point with the identity shown next to it,
+  `data-re-identity` parts including `title` wherever a licensee's title is shown, container `data-re-altered`
+  for altered images, and `data-re-consent-disclosure` in every SMS consent form; this includes the Phase 5
+  (listing cards, altered images) and Phase 6 (consent forms) components built on the template. Template tests
+  prove it: each component's rendered output carries its marks, and a built example site gives no `-UNMARKED`
+  finding under `re-engine check --site`. Without the marks every template page gets confirm findings
+  (D-017, D-018; Phase 2 Stage 7)
+
 ## For Phase 6 (from Phase 2)
 - Register the check producer `compliance.legal-pages` for the later-phase rule `NAR-12-11` (privacy statement on
   the site's legal pages), with the CalOPPA and CCPA context in `knowledge/compliance/privacy.md` (from Phase 2
@@ -38,7 +50,7 @@ when it is handled; never delete one.
 - [ ] C4 (For Phase 7): the four lookup tools (`compliance_requirements`, `team_name_check`, `fair_housing_lint`, `rule_info`) are MCP-only; Phase 7 either adds `re-engine lookup …` or records how exported plain skills cover them.
 - [ ] C5: replace the stale `DEPENDENCIES.md` Phase 2 audit paragraph with the audit result (0 vulnerabilities at f627982); phrase README/CHANGELOG as "Phase 2 adds …" rather than "is complete".
 - [ ] C5 (For Phase 3): MCP protocol 2026-07-28 `server/discover` support (Claude Code probes it first and falls back; ADR-0005).
-- [ ] C8: whole-word `phrasePattern` matching for licensee names in `identity.js` and `license-labels.js`.
+- [ ] C8: whole-word `phrasePattern` matching for licensee names in `identity.js` and `license-labels.js`. (planned: Step 7.8, license-labels half; identity half open)
 - [ ] C9: use the schema's `isTodo` in `realtor.js`, `consent.js`, `listings.js`.
 - [ ] C10: in `realtor.js`, compare the logo file size with `MAX_LOGO_BYTES` before reading; report `not-official` instead of crashing.
 - [ ] C11: make the `listings.js` `PATTERNS` cache per run.
@@ -55,16 +67,16 @@ when it is handled; never delete one.
 - [ ] C11: bound `endsWithNameIn`'s backward skip and cache it per separator; compute whitespace-token bounds once per line for `tokenAround` (pre-existing part); qualify the "linear time" claims in CHANGELOG and `realtor.js`; timing tests for a ~200 KB `realtor-` token and a dot run before a comma.
 - [x] C13: make `isPageWide` O(1) per call (cache root or page-wide flag per element). (done in Phase 2, aa93db8)
 - [ ] C15: test the no-follow helper's race path (mock `fs.renameSync`), temp-file cleanup after a failed rename and the non-regular `kindOf` branch.
-- [ ] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence.
+- [ ] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence. (planned: Step 7.8 removes `titleWindow`)
 
 ## From Phase 2 review round 3 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-3/judgment.md)
 
-- [ ] C6/C17 (nit, pre-existing): a sold heading over a grid naming several listings, or directly in a page-wide block (also `<main><div class="container"><h1>Recently sold</h1>` with one card, and a lone card that is main's whole content), is not read into the cards' blocks. Such a heading should count for every card under it, but it needs an outline/heading-scope design that does not make a hero `h1` with "sold" a non-suppressible blocker (one option: a separate confirm-level rule for heading-derived sold claims). Probes `c6a`, `c6b`, `c6b2`, `c6c`, `c17`, `j_c2`, guard `j_fp_cont_divcard` (round-3 review files). Related: in `c6a` the closed card gets a false `LISTING-STATUS-LABEL`.
-- [ ] Fix 2 out of scope: a sold "ribbon" paragraph beside a card list (not a heading), and bio "sold" text in a shared plain-`div` wrapper with no card element (false `NAR-12-7`).
+- [ ] C6/C17 (nit, pre-existing): a sold heading over a grid naming several listings, or directly in a page-wide block (also `<main><div class="container"><h1>Recently sold</h1>` with one card, and a lone card that is main's whole content), is not read into the cards' blocks. Such a heading should count for every card under it, but it needs an outline/heading-scope design that does not make a hero `h1` with "sold" a non-suppressible blocker (one option: a separate confirm-level rule for heading-derived sold claims). Probes `c6a`, `c6b`, `c6b2`, `c6c`, `c17`, `j_c2`, guard `j_fp_cont_divcard` (round-3 review files). Related: in `c6a` the closed card gets a false `LISTING-STATUS-LABEL`. (planned: Step 7.5, `data-re-listing-group`; unmarked headings give `NAR-12-7-UNMARKED`)
+- [ ] Fix 2 out of scope: a sold "ribbon" paragraph beside a card list (not a heading), and bio "sold" text in a shared plain-`div` wrapper with no card element (false `NAR-12-7`). (planned: Step 7.5)
 - [ ] C11 (nit): add `rates: #%`, `rate: #%`, `rates at #%`, `rate at #%`, `interest rates at #%`, `arm(s) at #%`, guarded by `rate_exclusions` ("tax rate: 1.1%", "vacancy rate: 3%"), with a phrasing table test.
 - [ ] C15 (nit): bound `NUM`'s group repetition (`\d{1,3}(?:,\d{3}){1,5}(?:\.\d+)?`) or add `(?<!\d,)` before a placeholder; timing test with a 200 KB `1,111,…` run through `lintRegZ` and `lintRate`, each under 1 s.
-- [ ] Fix 1 out of scope (pre-existing): ", Sales Agent | Broker" ends the title window at the bar, so a title after a bar inside a comma window is not read.
-- [ ] Fix 3 out of scope: a no-main page shell whose header or footer is not a landmark element, or with a sibling larger than the shell; also a shell nested in one body child (`<body><div id="app">shell + off-canvas nav</div>`).
+- [ ] Fix 1 out of scope (pre-existing): ", Sales Agent | Broker" ends the title window at the bar, so a title after a bar inside a comma window is not read. (planned: Step 7.8)
+- [ ] Fix 3 out of scope: a no-main page shell whose header or footer is not a landmark element, or with a sibling larger than the shell; also a shell nested in one body child (`<body><div id="app">shell + off-canvas nav</div>`). (planned: Steps 7.6 and 7.9, page-shell heuristics retired)
 - [ ] Fix 5 out of scope (legal reading): whether "100% financing" / "no money down" copy is a §1026.24(d) down-payment trigger for `REGZ-TRIGGER`.
 - [ ] `knowledge/compliance/overview.md` gives "5.99% financing" as a rate-statement example; after fix 5 the engine flags "financing at 5.99%" but not that word order. Reword the example or add the template back with a guard.
 
@@ -73,6 +85,17 @@ when it is handled; never delete one.
 - [ ] §1026.24(i)(1) "fixed" in variable-rate ads.
 - [ ] `disclosures.rate_change` accepting "adjustable"/"variable" without a may-increase statement.
 - [ ] Require a page `target` on Reg Z confirm acknowledgments.
+
+## From Phase 2 review round 4 (closed early for the redesign; report in process/phases/phase-2/round-4/report.md)
+
+- [ ] R2-1 (C8 residual, custom-element wrapper), R2-2 (C5 residual, serial comma), R2-3 (sponsoring or
+  supervising broker read as a TX title), R2-6 (section header subtitle): superseded by the scope redesign (D-017);
+  each probe is covered marked and unmarked (planned: Step 7.9; title shapes Step 7.8, listing shapes Step 7.5).
+- [ ] R3-1 = R2-4: a `rate_exclusions` word counts only across spaces or hyphens, never across sentence
+  punctuation (planned: Step 7.4).
+- [ ] R2-5: add `escalation`, `increase`, `listing` to `rate_exclusions` (planned: Step 7.4).
+- [ ] R1-1: PR description lists D-016 and the C6/C17 limit (to be handled by the boss's rewrite of the PR description;
+  not a plan step).
 
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).
