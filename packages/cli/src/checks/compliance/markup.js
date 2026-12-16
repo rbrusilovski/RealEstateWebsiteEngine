@@ -522,21 +522,35 @@ export function nearestGroupingBlock(node) {
   return blocksBelowPage(node).find((b) => GROUPING_BLOCKS.has(b.tagName)) ?? null;
 }
 
-/** List items and the lists that hold them: for a scope, the items of one list share the list. */
+/** List items and the lists that hold them: for a scope, the line items of one list share the list. */
 const LIST_ITEMS = new Set(['li', 'dd', 'dt']);
 const LISTS = new Set(['ul', 'ol', 'dl']);
+/** Elements that make a list item a card wherever they sit in it. */
+const CARD_PARTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figure', 'img', 'article']);
+
+/**
+ * A line item: a list item holding only inline content or a single `p`. An item holding a heading, `figure`,
+ * `img` or `article`, or two or more blocks (or one block other than `p`), is a card (review round 2, C6).
+ */
+function isLineItem(item) {
+  if ([...elements(item)].some((el) => CARD_PARTS.has(el.tagName) && !isHidden(el))) return false;
+  const blocks = (item.childNodes ?? []).filter((c) => c.tagName && BLOCK_ELEMENTS.has(c.tagName) && hasVisibleContent(c));
+  return blocks.length === 0 || (blocks.length === 1 && blocks[0].tagName === 'p');
+}
 
 /**
  * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page, where a
- * list item (`li`, `dd`, `dt`) stands for its list (`ul`, `ol`, `dl`, through any `div` between) when
- * the list is narrower than the page; with none, the nearest block narrower than the page that is not a line,
- * list or table part (a `div`, a landmark ...); with none, the nearest block narrower than the page; null when
- * the node sits directly in a page-wide block.
+ * line item (`li`, `dd`, `dt` holding only inline content or a single `p`) stands for its list (`ul`, `ol`, `dl`,
+ * through any `div` between) when the list is narrower than the page, and a card item (a heading, `figure`,
+ * `img`, `article` or two or more blocks) is its own scope; with none, the nearest block narrower than the page
+ * that is not a line, list or table part (a `div`, a landmark ...); with none, the nearest block narrower than
+ * the page; null when the node sits directly in a page-wide block.
  */
 export function scopeBlock(node) {
   const chain = blocksBelowPage(node);
   const i = chain.findIndex((b) => GROUPING_BLOCKS.has(b.tagName) || LIST_ITEMS.has(b.tagName));
   if (i >= 0 && LIST_ITEMS.has(chain[i].tagName)) {
+    if (!isLineItem(chain[i])) return chain[i];
     // The item's own list, if it is narrower than the page (blocksBelowPage stops below a page-wide one).
     for (let j = i + 1; j < chain.length; j += 1) {
       if (LISTS.has(chain[j].tagName)) return chain[j];

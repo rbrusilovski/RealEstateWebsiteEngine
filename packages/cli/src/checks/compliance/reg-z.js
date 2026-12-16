@@ -126,8 +126,8 @@ export function textRuns(page) {
 
 /**
  * The ad scope of a run's block (contract § Adjacency and block scope): the nearest grouping block (`section`,
- * `article`, `aside`, `figure`, `table` ...; a list item stands for its `ul`, `ol` or `dl`) narrower than the
- * page; with none, the nearest container block
+ * `article`, `aside`, `figure`, `table` ...; a line item stands for its `ul`, `ol` or `dl`, a card item is its
+ * own scope) narrower than the page; with none, the nearest container block
  * (`div` ...) narrower than the page; with none, the run's own block; null when the run sits directly in a
  * page-wide block. Page-wideness is structural (`isPageWide`), so a root wrapper never becomes the scope.
  */

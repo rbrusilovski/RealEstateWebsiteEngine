@@ -368,15 +368,18 @@ narrower than the page, or null.
 **Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
 scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
 text and stopping below the first page-wide block: the nearest grouping block, except that a list item (`li`,
-`dd`, `dt`) stands for its list (`ul`, `ol`, `dl`, through any `div` between) when that list is narrower than
-the page (a list that is page-wide leaves an `li` or `dd` its own scope); with none, the nearest block
+`dd`, `dt`) that is a **line item** (it holds only inline content or a single `p`) stands for its list (`ul`,
+`ol`, `dl`, through any `div` between) when that list is narrower than the page (a list that is page-wide leaves
+an `li` or `dd` its own scope), and a **card item** (it holds a heading, `figure`, `img` or `article`, or two or
+more blocks, or one block other than `p`) is its own scope, as the same card in an `article` is (review round 2,
+C6); with none, the nearest block
 that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
 `blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
 section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a
 root wrapper) has only its own run of text. Every required disclosure must appear in the scope's visible text.
 Hidden text never discloses. Put a payment or rate example and its disclosures in one `section`, `article`,
-`aside`, `figure` or `table`, in one list (`ul`, `ol`, `dl`: its items are read together, so terms listed as
-bullet points count), or in one `div` with no grouping block between. A scope whose only trigger is a term of
+`aside`, `figure` or `table`, in one list of line items (`ul`, `ol`, `dl`: its items are read together, so terms
+listed as bullet points count), in one card item, or in one `div` with no grouping block between. A scope whose only trigger is a term of
 repayment ("30-year fixed" in market commentary) gives the acknowledgeable `REGZ-TERM-MENTION` (confirm)
 instead of the `REGZ-TRIGGER` blocker.
 

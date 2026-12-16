@@ -204,6 +204,27 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   assert.equal(adScope(textRuns(direct)[0].block), null, 'text directly in a page-wide wrapper is its own scope');
 });
 
+test('scopeBlock: a line item stands for its list; a card item (heading, figure, img, article, two blocks) is its own scope (review round 2, C6)', () => {
+  const items = {
+    inline: '<li id="x">Payment of <b>$1,850</b> a month</li>',
+    'single p': '<li id="x"><p>Payment of $1,850 a month</p></li>',
+    heading: '<li id="x"><h3>14 Heron Way</h3>Payment of $1,850 a month</li>',
+    figure: '<li id="x"><figure><img alt="Cottage"></figure><p>Payment of $1,850 a month</p></li>',
+    img: '<li id="x"><img alt="Cottage"> Payment of $1,850 a month</li>',
+    article: '<li id="x"><article><p>Payment of $1,850 a month</p></article></li>',
+    'two blocks': '<li id="x"><p>14 Heron Way</p><p>Payment of $1,850 a month</p></li>',
+    'one div': '<li id="x"><div>Payment of $1,850 a month</div></li>',
+  };
+  const want = { inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'x' };
+  for (const [label, li] of Object.entries(items)) {
+    const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list">${li.replace('<article>', '<article id="art">')}<li>Other</li></ul></main></body>`);
+    const run = textRuns(p).find((r) => r.text.includes('Payment'));
+    assert.equal(adScope(run.block), byId(p, want[label] === 'list' ? 'list' : want[label]), label);
+  }
+  const dl = pageFromHtml('<body><main><p>Terms</p><dl id="dl"><dt>Payment</dt><dd id="dd"><h4>Monthly</h4><p>$1,850</p></dd></dl></main></body>');
+  assert.equal(scopeBlock(byId(dl, 'dd')), byId(dl, 'dd'), 'a card dd is its own scope');
+});
+
 test('listing blocks stop at the nearest grouping block and below a page-wide wrapper', () => {
   const { listings } = siteListings({ entries: new Map([['listings', [
     { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
@@ -241,6 +262,26 @@ of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>
     });
     assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
     assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  });
+}
+
+// ---- review round 2, C6: listing cards in a list are scoped one by one, like article cards ----------------
+
+const CARD_1 = '<h3>14 Heron Way</h3>\n<p>Own it for a payment of $1,850 a month.</p>';
+const CARD_2 = `<h3>A full financing example</h3>
+<p>Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments
+of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>`;
+for (const [label, cards] of [
+  ['ul of li cards', `<ul class="cards"><li>${CARD_1}</li><li>${CARD_2}</li></ul>\n`],
+  ['article cards', `<div class="cards"><article>${CARD_1}</article><article>${CARD_2}</article></div>\n`],
+]) {
+  test(`${label}, card 1 a payment only and card 2 a full example: REGZ-TRIGGER on card 1 only`, async () => {
+    const r = await checkVariant('regz-payment-no-terms', 'harbor-solo-tx', (h) => h, {
+      'index.html': (h) => h.replace(/<section>[\s\S]*<\/section>\n/, cards),
+    });
+    assert.deepEqual([r.exit, r.rules], [1, ['REGZ-TRIGGER']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'REGZ-TRIGGER').map((f) => [f.evidence.scope, f.evidence.triggers.map((t) => t.phrase)]),
+      [[label === 'article cards' ? 'article' : 'li', ['payment of $1,850']]]);
   });
 }
 

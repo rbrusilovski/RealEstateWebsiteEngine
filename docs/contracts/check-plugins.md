@@ -292,7 +292,8 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
   `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
   checked in its **ad scope** (`adScope(block)`: the nearest grouping block around it narrower than the page,
-  a list item standing for its `ul`, `ol` or `dl` when that list is narrower than the page, else the nearest
+  a line item standing for its `ul`, `ol` or `dl` when that list is narrower than the page and a card item
+  being its own scope, else the nearest
   container block, else its own block, with page-wideness decided by structure so a root
   wrapper is never the scope; a run directly in a page-wide block is its own scope; compliance-markup.md
   § Adjacency and block scope). The scope's
