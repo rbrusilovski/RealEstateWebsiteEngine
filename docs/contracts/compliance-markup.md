@@ -112,10 +112,15 @@ text or in a marked `licensee` part, marked page or not (fail closed: a mention 
 license-number requirement, while only marks can meet it on a marked page). On unmarked pages the
 expected values include the brokerage phone's usual spellings.
 
-**Next to each contact point** (`FL-IDENTITY`, placement `contact-points`; Stage 7 Step 7.6). A contact point
-inside a contact area (`markScope(cp.element, 'contact-area')`: the innermost visible `data-re-contact-area`
-element or `data-re-identity="line"` element around it) passes only when each required element lies inside that
-area, else `FL-IDENTITY` (`evidence.reading: 'marked'`), wherever else on the page the element sits. A contact
+**Next to each contact point** (`FL-IDENTITY`, placement `contact-points`; Stage 7 Step 7.6, review round 5
+C9). A contact point inside a contact area (`markScope(cp.element, 'contact-area')`: a visible
+`data-re-contact-area` element or `data-re-identity="line"` element around it) is judged against every enclosing
+contact scope, from the innermost identity line up to and including the innermost `data-re-contact-area`; with
+no `data-re-contact-area` around it, every enclosing identity line. It passes only when each required element
+lies inside one of them, else `FL-IDENTITY` (`evidence.reading: 'marked'`), wherever else on the page the
+element sits. So a per-agent identity line holding the phone, inside a contact area whose brokerage line sits
+just above it, passes; a brokerage outside the innermost `data-re-contact-area` (just above it, or in an outer
+contact area) does not count. A contact
 point in no contact area is judged with the two readings of § Scope marks, as a missing requirement: narrow,
 the element shares the contact point's run (`sameRun(element, cp.element)`); wide, the element is anywhere on
 the page. `FL-IDENTITY` when the page lacks the element, `FL-IDENTITY-UNMARKED` when it is only elsewhere
@@ -396,13 +401,15 @@ guesses it from the page's structure. `SCOPE_MARKS` in `markup.js` holds this ta
 | `data-re-ad` | `financing`; any other or empty value is read the same (fail closed) | one financing ad or payment/rate example and its disclosures | `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR` | Phase 4 (every template component with a financing or payment/rate example, Phase 5 components included) |
 | `data-re-listing-group` | none | an element holding listing cards; its own text outside the cards (a "Recently sold" heading, a ribbon) is read into every `data-re-listing` card inside it | `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL` | Phase 5 (card grids and sections; a lone card gets its own group) |
 | `data-re-listing` | the content listing id | one listing card or block | `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL`, `IDX-LISTING-FIRM` | Phase 5 (listing cards) |
-| `data-re-contact-area` | none | contact points and the identity shown next to them; a `data-re-identity="line"` element also counts as one | `FL-IDENTITY` | Phase 4 (header, footer and contact blocks) |
+| `data-re-contact-area` | none | contact points and the identity shown next to them; a `data-re-identity="line"` element also counts as one, and an identity line inside a contact area widens to it (§ Identity line, "Next to each contact point") | `FL-IDENTITY` | Phase 4 (header, footer and contact blocks) |
 | `data-re-identity="title"` | `title` (an identity part, § Identity line) | a licensee's displayed title or role ("Founder, Team Lead") | `TX-LICENSE-TITLE`, `NY-LICENSE-TYPE` | Phase 4 (people and identity components) |
 | `data-re-altered` | none | on a container such as a `<figure>` (not on the `<img>` itself): the altered image, its label and its original link | `CA-ALTERED-IMAGE`, `ALTERED-IMAGE` | Phase 5 (altered images) |
 | `data-re-consent-disclosure` | none | the SMS consent disclosure of every SMS box in its form | `CONSENT-SMS-DISCLOSURE` | Phase 6 (consent forms) |
 
 The scope of a thing is the **innermost visible mark** around it (`markScope(node, name)`; for `contact-area`
-an identity line counts too). Marks are trusted wherever they sit (A28): a `data-re-ad` on `<main>` or `<body>`
+an identity line counts too). One exception: a contact point's scope runs from its innermost identity line up to
+and including the innermost `data-re-contact-area` around it, and a required element anywhere in that span counts
+(§ Identity line, "Next to each contact point"). Marks are trusted wherever they sit (A28): a `data-re-ad` on `<main>` or `<body>`
 makes the whole page one ad, and the check does not second-guess a mark; the template is tested to place them
 (Phase 4). Hidden marks are ignored, as every mark is (§ General rules).
 

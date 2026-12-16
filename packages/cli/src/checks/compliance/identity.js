@@ -234,9 +234,27 @@ function within(ancestor, node) {
 }
 
 /**
+ * The contact scopes around a contact point (contract § Identity line, "Next to each contact point"): each
+ * enclosing contact scope from the innermost (`markScope(node, 'contact-area')`, an identity line or a
+ * `data-re-contact-area`) outwards, up to and including the innermost `data-re-contact-area`. Empty when the
+ * point is in no contact area. With no `data-re-contact-area` around it, every enclosing identity line counts.
+ * @param {any} node a parse5 node
+ * @returns {any[]}
+ */
+function contactScopes(node) {
+  const scopes = [];
+  for (let area = markScope(node, 'contact-area'); area; area = markScope(area.parentNode, 'contact-area')) {
+    scopes.push(area);
+    if (area.attrs?.some((a) => a.name === 'data-re-contact-area')) break;
+  }
+  return scopes;
+}
+
+/**
  * Presence rules with the contact-points placement (contract § Identity line, "Next to each contact point").
- * A contact point inside a contact area (`markScope(cp.element, 'contact-area')`) is judged by that area alone:
- * each required element must lie inside it, else the rule (`evidence.reading: 'marked'`). A contact point in no
+ * A contact point inside a contact area is judged by its contact scopes alone (`contactScopes`: the innermost
+ * identity line up to and including the innermost `data-re-contact-area`): each required element must lie inside
+ * one of them, else the rule (`evidence.reading: 'marked'`). A contact point in no
  * contact area is a missing requirement judged with the two readings: narrow, the element shares the contact
  * point's run (`sameRun`); wide, the element is anywhere on the page; `scopeVerdict` gives the rule when the page
  * lacks an element and the rule's `-UNMARKED` twin when an element is only elsewhere (A29).
@@ -263,9 +281,9 @@ function checkContactPoints(ctx, rule, pages, facts, idents) {
       const evidence = (missing, extra) => ({
         state, placement: 'contact-points', contact: { kind: cp.kind, value: cp.value, source: cp.source }, missing, marked: ident.marked, ...extra,
       });
-      const area = markScope(cp.element, 'contact-area');
-      if (area) {
-        const missing = elements.filter((e) => !elementsFor(ident, e).some((el) => within(area, el)));
+      const scopes = contactScopes(cp.element);
+      if (scopes.length > 0) {
+        const missing = elements.filter((e) => !elementsFor(ident, e).some((el) => scopes.some((area) => within(area, el))));
         if (missing.length === 0) continue;
         ctx.report(rule.id, {
           ...common,
