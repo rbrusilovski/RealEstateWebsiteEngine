@@ -399,33 +399,77 @@ export function markScope(node, name) {
   return null;
 }
 
+/** Placeholders while a run is built: an inline element's start or end, and a `<br>` (private-use characters). */
+const EDGE = '\uE000';
+const BREAK = '\uE001';
+
+/**
+ * A run's raw text, tidied: white space collapses to one space, a `<br>` (`BREAK`) is one `\n` with no space
+ * around it and none at either end, and each inline element edge (`EDGE`) is taken out and its offset in the
+ * tidied text recorded in `bounds` (sorted, unique; an edge with white space after it sits before that space).
+ * @param {string} raw
+ * @returns {{ text: string, bounds: number[] }}
+ */
+function tidyRun(raw) {
+  let text = '';
+  let space = false;
+  const bounds = [];
+  for (const ch of raw) {
+    if (ch === EDGE) {
+      if (bounds.at(-1) !== text.length) bounds.push(text.length);
+    } else if (ch === BREAK) {
+      if (text && !text.endsWith('\n')) text += '\n';
+      space = false;
+    } else if (/\s/u.test(ch)) {
+      space = true;
+    } else {
+      if (space && text && !text.endsWith('\n')) text += ' ';
+      space = false;
+      text += ch;
+    }
+  }
+  if (text.endsWith('\n')) text = text.slice(0, -1);
+  return { text, bounds: bounds.filter((b) => b <= text.length) };
+}
+
 /**
  * Runs of visible text (contract § Adjacency and block scope): the text inside one block-level element with no
- * block between, image `alt` text included, hidden elements skipped, white space collapsed. A block that holds a
- * nested block gives one run before it and one after it, each with that block as `block`.
+ * block between, image `alt` text included, hidden elements skipped, white space collapsed. A `<br>` is a line
+ * break (`\n`) in the run's text, never joining white space (review round 5, C8). `bounds` holds the offsets in
+ * `text` where an inline element (or an image's alt text) starts or ends, so a matcher can tell that two words
+ * come from different elements (`lintRate`; review round 5, C12). A block that holds a nested block gives one run
+ * before it and one after it, each with that block as `block`.
  * @param {any} page
- * @returns {Array<{ block: any, text: string }>}
+ * @returns {Array<{ block: any, text: string, bounds: number[] }>}
  */
 export function textRuns(page) {
   const body = [...elements(page.tree())].find((e) => e.tagName === 'body');
   const runs = [];
   let cur = null;
-  const flush = () => { if (cur && cur.text.trim()) runs.push({ block: cur.block, text: cur.text.replace(/\s+/g, ' ').trim() }); cur = null; };
+  const flush = () => {
+    if (cur) {
+      const { text, bounds } = tidyRun(cur.text);
+      if (text) runs.push({ block: cur.block, text, bounds });
+    }
+    cur = null;
+  };
   const add = (block, s) => {
     if (!cur || cur.block !== block) { flush(); cur = { block, text: '' }; }
     cur.text += s;
   };
   const visit = (node, block) => {
-    if (node.nodeName === '#text') { add(block, node.value); return; }
+    if (node.nodeName === '#text') { add(block, node.value.replace(/[\uE000\uE001]/g, ' ')); return; }
     if (!node.tagName || NEVER_TEXT.has(node.tagName) || isHidden(node)) return;
     const isBlock = BLOCK_ELEMENTS.has(node.tagName);
     if (isBlock) flush();
     const own = isBlock ? node : block;
+    if (node.tagName === 'br') { add(own, BREAK); return; }
+    if (!isBlock) add(own, EDGE);
     const alt = altOf(node);
-    if (alt) add(own, ` ${alt} `);
-    else if (node.tagName === 'br') add(own, ' ');
+    if (alt) add(own, ` ${alt.replace(/[\uE000\uE001]/g, ' ')} `);
     for (const child of node.childNodes ?? []) visit(child, own);
     if (isBlock) flush();
+    else add(own, EDGE);
   };
   if (body) visit(body, body);
   flush();

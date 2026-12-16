@@ -14,7 +14,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import { freeClaims, lintFreeClaims, FREE_CLAIMS_PLUGIN_ID, FREE_CLAIMS_RULE } from '../src/checks/compliance/free-claims.js';
 import {
-  regZ, lintRegZ, lintRate, templatePattern, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE,
+  regZ, regZUnits, lintRegZ, lintRate, templatePattern, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE,
   REGZ_DISCLOSURES, REGZ_TWINS,
 } from '../src/checks/compliance/reg-z.js';
 import { markScope, pageFromHtml, textRuns } from '../src/checks/compliance/markup.js';
@@ -193,11 +193,36 @@ test('textRuns (markup.js, the one definition; reg-z.js no longer re-exports it)
     <p style="display:none">hidden</p><div data-re-ad="financing"><p>inner</p></div></section>tail<p data-re-ad hidden>gone</p></main></body></html>`);
   const runs = textRuns(page);
   assert.equal((await import('../src/checks/compliance/reg-z.js')).textRuns, undefined, 'one definition, in markup.js');
-  assert.deepEqual(runs.map((r) => [r.block.tagName, r.text]), [['main', 'Lead text'], ['h2', 'A'], ['p', 'One two three pic'], ['p', 'inner'], ['main', 'tail']]);
+  assert.deepEqual(runs.map((r) => [r.block.tagName, r.text]), [['main', 'Lead text'], ['h2', 'A'], ['p', 'One two\nthree pic'], ['p', 'inner'], ['main', 'tail']]);
   assert.equal(markScope(runs[2].block, 'ad').tagName, 'section');
   assert.equal(markScope(runs[3].block, 'ad').tagName, 'div', 'the innermost mark');
   assert.equal(markScope(runs[0].block, 'ad'), null, 'text outside every mark has no ad scope');
   assert.deepEqual(textRuns(pageFromHtml('<p>x</p>')).map((r) => r.text), ['x']);
+});
+
+test('regZUnits: every mark read as one text (nested marks left to the inner one), unmarked runs, and phrases split over unmarked runs (review round 5, C7, C11)', () => {
+  const page = pageFromHtml(`<body><main><h1>Pay</h1>
+<section data-re-ad><dl><dt>Monthly payment</dt><dd>$1,850</dd></dl><div data-re-ad><p>Rates from</p><p>6.25%</p></div></section>
+<p>Own it for a payment of $2,100 a month.</p><p>Nothing here.</p>
+<dl><dt>Rates from</dt><dd>5.5%</dd><dt>Payment:</dt><dd>$1,900</dd></dl><table><tr><th>Payment</th><td>$1,700</td></tr></table>
+<section data-re-ad><p>No numbers.</p></section></main></body>`);
+  const units = regZUnits(page, TRIGGER.params, RATE.params);
+  const show = (u) => [u.kind, u.kind === 'mark' ? u.mark.tagName : u.run.block.tagName, u.triggers.map((t) => t.phrase), u.rates.map((r) => r.phrase)];
+  assert.deepEqual(units.map(show), [
+    ['mark', 'section', ['payment $1,850'], []],
+    ['mark', 'div', [], ['Rates from 6.25%']],
+    ['run', 'p', ['payment of $2,100'], []],
+    ['mark', 'section', [], []],
+    ['span', 'dt', [], ['Rates from 5.5%']],
+    ['span', 'dt', ['Payment: $1,900'], []],
+    ['span', 'th', ['Payment $1,700'], []],
+  ]);
+  assert.equal(units[0].triggers[0].line, 'Monthly payment $1,850', 'a split phrase quotes the runs it spans, on one line');
+  assert.equal(units[2].triggers[0].line, 'Own it for a payment of $2,100 a month.', 'a phrase in one run quotes that run');
+  assert.deepEqual(units[5].lint.missing, ['down_payment', 'repayment_terms', 'apr', 'rate_change'], 'a span\'s narrow reading is the phrase alone');
+  assert.ok(units.every((u) => u.kind !== 'mark' || u.lint.disclosed), 'marks carry their own lint');
+  assert.deepEqual(regZUnits(page, TRIGGER.params, null).flatMap((u) => u.rates), [], 'no rate params: no rates');
+  assert.deepEqual(regZUnits(pageFromHtml('<p>x</p>'), TRIGGER.params, RATE.params), []);
 });
 
 test('check: a payment example with full terms in its block passes (exit 0), also split over child blocks of one data-re-ad', async () => {
@@ -427,7 +452,7 @@ test('lintRate: rates tied to "rate", a term or "financing at" still match; excl
   ]) assert.deepEqual(rates(t), want, t);
 });
 
-test('lintRate: an excluded word counts only directly before the match, across white space or hyphens, never across other punctuation (review round 4, R3-1/R2-4/R2-5)', () => {
+test('lintRate: an excluded word counts only directly before the match, across plain spaces or one unspaced hyphen, never across a line break, a spaced hyphen or other punctuation (review round 4, R3-1/R2-4/R2-5; round 5, C8)', () => {
   for (const w of ['escalation', 'increase', 'listing']) assert.ok(RATE.params.rate_exclusions.includes(w), `${w} (version 7)`);
   for (const [t, want] of [
     ['No lender fees. Rates from 6.25%.', ['Rates from 6.25%']],
@@ -440,7 +465,20 @@ test('lintRate: an excluded word counts only directly before the match, across w
     ['fees \u2013 rates from 6%', ['rates from 6%']],
     ['Low fees; rates from 6%', ['rates from 6%']],
     ['Low fees? Rates from 6%', ['Rates from 6%']],
+    // Review round 5, C8/C12: a spaced hyphen or a hyphen run is clause punctuation, and a line break ends the phrase.
+    ['No lender fees - rates from 5.99% this week.', ['rates from 5.99%']],
+    ['No lender fees -- rates from 5.99%', ['rates from 5.99%']],
+    ['Reduced price - rates as low as 5.5%', ['rates as low as 5.5%']],
+    ['Low taxes - 5.99% fixed rate', ['5.99% fixed rate']],
+    ['No lender fees -rates from 5.99%', ['rates from 5.99%']],
+    ['No lender fees- rates from 5.99%', ['rates from 5.99%']],
+    ['No lender fees--rates from 5.99%', ['rates from 5.99%']],
+    ['No lender fees\nRates from 5.99% this week.', ['Rates from 5.99%']],
+    ['No lender fees \n Rates from 5.99%', ['Rates from 5.99%']],
     ['cap rates from 5.5%', []],
+    ['cap  rates from 5.5%', []],
+    ['cap\u00a0rates from 5.5%', []],
+    ['cap\trates from 5.5%', []],
     ['Tax rates fixed at 2%', []],
     ['commission rates from 2%', []],
     ['vacancy-rates as low as 3%', []],
@@ -457,6 +495,22 @@ test('lintRate: an excluded word counts only directly before the match, across w
     'Rent increases at Salt Cedar Flats are fixed at 3% a year', '100% financing available with USDA loans',
   ]) assert.deepEqual(rates(t), [], t);
   assert.deepEqual(rates('Rates from 6.25% this week.'), ['Rates from 6.25%'], 'c10_5: a rate still matches');
+});
+
+test('lintRate: an element boundary (textRuns bounds) between the excluded word and the match resets the exclusion (review round 5, C12)', () => {
+  const at = (t, bounds) => lintRate(t, RATE.params, { bounds }).map((m) => m.phrase);
+  // <strong>No lender fees</strong> Rates from 5.99%: the strong element ends after "fees" (offset 14).
+  assert.deepEqual(at('No lender fees Rates from 5.99% this week.', [0, 14]), ['Rates from 5.99%']);
+  assert.deepEqual(at('No lender fees Rates from 5.99% this week.', [15]), ['Rates from 5.99%'], 'a bound at the match start');
+  // <em>cap</em> rates: fail closed, the word is in another element.
+  assert.deepEqual(at('cap rates from 5.5%', [3]), ['rates from 5.5%']);
+  // Bounds outside the word-to-match stretch change nothing.
+  assert.deepEqual(at('cap rates from 5.5%', [0, 19]), [], 'a bound before the word or after the match');
+  assert.deepEqual(at('See cap rates from 5.5%', [3]), [], 'a bound before the word');
+  assert.deepEqual(at('No lender fees Rates from 5.99%', []), [], 'no bounds: the plain reading');
+  // Folding that changes the length ("\ufb01" folds to "fi") keeps each bound on the same character.
+  assert.deepEqual(at('\ufb01 cap rates from 5.5%', [2]), [], 'a bound at the word start');
+  assert.deepEqual(at('\ufb01 cap rates from 5.5%', [3]), ['rates from 5.5%'], 'a bound inside the word (c<i>ap</i>)');
 });
 
 const RATE_ACK = { rule: REGZ_RATE_RULE, by: 'Fixture Broker', role: 'broker', date: '2026-12-15', note: 'Market commentary, not an ad for credit.', target: '/posts/market-update/' };
