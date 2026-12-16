@@ -3,6 +3,7 @@
 // compliance.license-labels (TX sales-agent titles, NY prohibited license-type labels); the label strings and
 // sizes against the niche report; the Phase 3 size and placement rules and the NY checklist-only rules under
 // "Rules to confirm". Pages are written to temp dist folders and checked in process against the base clients.
+// Stage 7 Step 7.8: titles from title marks, the first segment and the page (D-020), with the confirm twins.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -14,7 +15,7 @@ import {
   requiredLinksPlugin, requiredLinkRequirements, targetProblem, hostOf, REQUIRED_LINK_RULES, LINK_PLACEMENTS, LINK_TARGETS,
 } from '../src/checks/compliance/required-links.js';
 import {
-  licenseLabels, licenseLabelRequirements, labelMatches, titleWindow, LICENSE_LABEL_RULES, LICENSE_LABEL_TWINS, LABEL_MATCHES, TITLE_WINDOW_WORDS,
+  licenseLabels, licenseLabelRequirements, labelMatches, firstSegment, LICENSE_LABEL_RULES, LICENSE_LABEL_TWINS, LABEL_MATCHES,
 } from '../src/checks/compliance/license-labels.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
@@ -22,7 +23,7 @@ import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const TX = fixture('clients/harbor-solo-tx');
 const NY = fixture('clients/hudson-team-ny');
-const IDS = new Set([...REQUIRED_LINK_RULES, ...LICENSE_LABEL_RULES]);
+const IDS = new Set([...REQUIRED_LINK_RULES, ...LICENSE_LABEL_RULES, ...Object.values(LICENSE_LABEL_TWINS)]);
 const NICHE = fs.readFileSync(path.join(REPO_ROOT, 'docs/research/niche.md'), 'utf8');
 const stateRules = (st) => parseYaml(fs.readFileSync(path.join(REPO_ROOT, `data/compliance/states/${st}.yaml`), 'utf8')).rules;
 const rule = (st, id) => stateRules(st).find((r) => r.id === id);
@@ -269,20 +270,36 @@ test('NY: a missing notice, a missing or wrong broker-site link, and no website 
   } finally { removeCopy(site); }
 });
 
+// Stage 7 Step 7.8 (D-020): a prohibited label in a marked licensee, license-type or title part, or forming the
+// whole first segment after the licensee's name, is the rule; any other prohibited label on a page naming the
+// licensee, outside the marked identity parts and the brokerage and team names, is the confirm twin.
+const titleIds = (r) => r.findings.filter((f) => f.rule.includes('LICENSE')).map((f) => [f.rule, f.location.page, f.evidence.label, f.evidence.source, f.evidence.reading]).sort();
+
 test('TX titles: a sales agent called broker, owner, president or CEO on a page, in role_title or in the domain', async () => {
   const links = `<footer><p>${link(IABS, 'https://n.test/i.pdf')} ${link(CPN, 'https://n.test/c.pdf')}</p></footer>`;
   const text = await checkPages({ 'index.html': `<p>Maren Okafor, Broker, with Tidewater Lane Realty LLC.</p>${links}`, 'about/index.html': '<p>Meet Maren Okafor - Owner and CEO.</p>' }, TX);
-  assert.deepEqual(text.findings.map((f) => [f.rule, f.location.page, f.evidence.label, f.evidence.source]).sort(), [
-    ['TX-LICENSE-TITLE', '/', 'broker', 'text'], ['TX-LICENSE-TITLE', '/about/', 'CEO', 'text'], ['TX-LICENSE-TITLE', '/about/', 'owner', 'text'],
+  assert.deepEqual(titleIds(text), [
+    ['TX-LICENSE-TITLE', '/', 'broker', 'text', 'unmarked'],
+    ['TX-LICENSE-TITLE-UNMARKED', '/about/', 'CEO', 'text', 'unmarked'], ['TX-LICENSE-TITLE-UNMARKED', '/about/', 'owner', 'text', 'unmarked'],
   ]);
-  assert.match(text.findings.find((f) => f.location.page === '/').message, /labels TX licensee Maren Okafor with "broker" \(", Broker,"\), which TX does not allow for a sales_agent licensee \(TX-LICENSE-TITLE\)/);
+  const first = text.findings.find((f) => f.location.page === '/');
+  assert.match(first.message, /labels TX licensee Maren Okafor with "broker" \("Broker", the whole first segment after the name\), which TX does not allow for a sales_agent licensee \(TX-LICENSE-TITLE\)/);
+  assert.deepEqual([first.severity, first.evidence.found, first.evidence.narrow, first.evidence.wide], ['blocker', 'Broker', { found: ['broker'] }, { found: ['broker'] }]);
+  const twin = text.findings.find((f) => f.rule === 'TX-LICENSE-TITLE-UNMARKED');
+  assert.equal(twin.severity, 'confirm');
+  assert.deepEqual([twin.evidence.narrow, twin.evidence.wide], [{}, { found: [twin.evidence.label] }]);
+  assert.match(twin.message, /names TX licensee Maren Okafor and shows "(owner|CEO)" \("(Owner|CEO)"\) outside the marked identity parts and the first segment after the name.*data-re-identity="title".*broker of record acknowledge it \(TX-LICENSE-TITLE-UNMARKED\)/);
 
   const markedPage = await checkPages({ 'index.html': `<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="license-type">President</span>, <span data-re-identity="brokerage">Tidewater Lane Realty LLC</span></p>${links}` }, TX);
-  assert.deepEqual(markedPage.findings.map((f) => [f.evidence.label, f.evidence.source, f.location.line > 0]), [['president', 'markup', true]]);
+  assert.deepEqual(markedPage.findings.map((f) => [f.rule, f.evidence.label, f.evidence.source, f.evidence.part, f.evidence.reading, f.location.line > 0]), [['TX-LICENSE-TITLE', 'president', 'markup', 'license-type', 'marked', true]]);
 
-  // Not titles: the brokerage's own name, a sales agent working "with her broker" after the clause ends, another page's topic.
-  const fine = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Ask her broker anything.</p>${links}`, 'owner-financing/index.html': '<p>Owner financing explained.</p>' }, TX);
+  // Not titles: the brokerage's own name and a page that does not name the licensee; a label word in prose on a page
+  // naming the licensee asks (D-018's known cost).
+  const fine = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC.</p>${links}`, 'owner-financing/index.html': '<p>Owner financing explained.</p>' }, TX);
   assert.deepEqual(fine.ids, []);
+  const prose = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Lane Realty LLC. Ask her broker anything.</p>${links}` }, TX);
+  assert.deepEqual(titleIds(prose), [['TX-LICENSE-TITLE-UNMARKED', '/', 'broker', 'text', 'unmarked']]);
+  assert.equal(prose.exit, 1);
 
   const site = copyFixture(TX);
   try {
@@ -294,154 +311,119 @@ test('TX titles: a sales agent called broker, owner, president or CEO on a page,
     const r = await checkPages({ 'index.html': `<p>Maren Okafor, sales agent with Tidewater Brokers LLC.</p>${links}` }, site);
     assert.deepEqual(r.findings.map((f) => [f.location.root, f.location.field, f.evidence.label, f.evidence.source]), [
       ['site', '/role_title', 'owner', 'content'], ['site', '/site_url', 'CEO', 'site_url'],
-    ]);
+    ], 'the brokerage name "Tidewater Brokers LLC" is taken out of the page text');
     assert.ok(r.findings.every((f) => f.location.line > 0));
-    // A broker on the site: the sales-agent prohibitions no longer cover the domain.
+    // A broker on the site: the sales-agent prohibitions no longer cover the domain or the page.
     editYaml(path.join(site, 'content/people/maren-okafor.md'), (doc) => { doc.setIn(['licenses', 0, 'type'], 'broker'); });
     const b = await checkPages({ 'index.html': `<p>Maren Okafor, Broker, with Tidewater Brokers LLC.</p>${links}` }, site);
     assert.deepEqual(b.ids, []);
   } finally { removeCopy(site); }
 });
 
-test('titleWindow: a title follows the name after a separator, up to the clause end, the next name, prose or a word cap', () => {
-  assert.equal(titleWindow(', Broker, with Tidewater.'), ', Broker, ');
-  assert.equal(titleWindow(' | Owner'), ' | Owner');
-  assert.equal(titleWindow(' - Owner and CEO.'), ' - Owner and CEO');
-  assert.equal(titleWindow(' (Broker) at Tidewater'), ' (Broker) ');
-  assert.equal(titleWindow(', sales associate, and Nora Albright, team lead.', ['Nora Albright']), ', sales associate, ');
-  assert.equal(titleWindow(' | Sold homes | Owner'), ' | Sold homes ');
-  // Not a title position: prose straight after the name, a possessive, a hyphenated surname, an empty window.
-  assert.equal(titleWindow(' helps owners in Port Alder sell homes near the marsh, with support from her managing broker.'), null);
-  assert.equal(titleWindow("'s broker"), null);
-  assert.equal(titleWindow('-Smith, Broker'), null);
-  assert.equal(titleWindow(', who reports to her broker.'), null);
-  assert.equal(titleWindow(', .'), null);
-  const long = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'Owner'].join(' ');
-  assert.equal(TITLE_WINDOW_WORDS, 8);
-  assert.equal(titleWindow(`, ${long}`).trim(), ', one two three four five six seven eight');
+test('firstSegment: one separator after the name, then the text up to the next separator, ".", ";", ")" or the line end', () => {
+  const cases = [
+    [', Broker', 'Broker'], [', Broker, with Tidewater.', 'Broker'], [' | Owner', 'Owner'], [' / CEO', 'CEO'], [': President.', 'President'],
+    [' (Broker) at Tidewater', 'Broker'], [' · Owner', 'Owner'], [' – Owner', 'Owner'], [' — Owner', 'Owner'], [' - Owner and CEO.', 'Owner and CEO'],
+    [', Founder, Broker', 'Founder'], [', Broker/Owner', 'Broker'], [', broker-associate', 'broker-associate'], [', Broker; Owner', 'Broker'],
+    [', sales agent and broker', 'sales agent and broker'], [' |  Owners  ', 'Owners'], [', ', ''],
+    // Not after a separator: prose, a possessive, a hyphenated surname, a dash with no space after it, nothing.
+    [' helps owners in Port Alder.', null], ["'s broker", null], ['-Smith, Broker', null], [' -Broker', null], ['', null], [null, null],
+  ];
+  for (const [rest, want] of cases) assert.equal(firstSegment(rest), want, String(rest));
 });
 
-test('titleWindow (R2-C8): conjunctions, "not", possessives, a closing parenthesis and a second comma end the window', () => {
-  const TITLE_WORDS = /\b(?:broker|owner|president|ceo)s?\b/i;
-  const prose = [
-    [', or her broker, can answer questions about your offer.', null],
-    [' (sales agent) and her broker review every offer.', ' (sales agent) '],
-    [', your agent, not the owner of the brokerage', null],
-    [', sales agent, and her managing broker review every offer with you.', ', sales agent, '],
-    [', sales agent, but the managing broker signs every contract.', ', sales agent, '],
-    [', sales agent, then the managing broker signs every contract.', ', sales agent, '],
-    [' (sales agent), with her broker on every call.', ' (sales agent), '],
-  ];
-  for (const [rest, want] of prose) {
-    const win = titleWindow(rest);
-    assert.equal(win, want, rest);
-    assert.ok(!TITLE_WORDS.test(win ?? ''), rest);
-  }
-  // Titles still in the window: after one separator, joined by "/" or a dash, or capitalised titles joined by "and"/"or".
-  assert.equal(titleWindow(', Broker'), ', Broker');
-  assert.equal(titleWindow(' | Owner'), ' | Owner');
-  assert.equal(titleWindow(', Broker/Owner'), ', Broker/Owner');
-  assert.equal(titleWindow(', Broker – Owner'), ', Broker – Owner');
-  // R3-C5: a designation (or any capitalised word) after a further comma keeps a title list going.
-  assert.equal(titleWindow(', Broker, REALTOR®'), ', Broker, REALTOR®');
-  assert.equal(titleWindow(', Founder and CEO'), ', Founder and CEO');
-  assert.equal(titleWindow(' | President or CEO'), ' | President or CEO');
-  // A comma segment of designations only does not close a `,` window: the title after it still counts.
-  assert.equal(titleWindow(', REALTOR®, Broker Associate'), ', REALTOR®, Broker Associate');
-  assert.equal(titleWindow(', ABR, CRS, Owner, with Tidewater.'), ', ABR, CRS, Owner, ');
-  // The closing parenthesis ends a `(` window only; an unclosed one runs on.
-  assert.equal(titleWindow(' (Broker), Owner'), ' (Broker), ');
-  assert.equal(titleWindow(' (Broker Owner'), ' (Broker Owner');
-});
-
-test('titleWindow (R3-C5): a title list after commas, and "and"/"or" before a prohibited label, stay in the window', () => {
-  const TX_LABELS = rule('TX', 'TX-LICENSE-TITLE').params.prohibited.filter((e) => e.license_types.includes('sales_agent')).map((e) => e.label);
-  assert.deepEqual(TX_LABELS, ['broker', 'owner', 'president', 'CEO']);
-  const kept = [
-    [', Founder, Broker', /Broker$/],
-    [', Sales Agent, Owner', /Owner$/],
-    [', Team Lead, Broker', /Broker$/],
-    [', sales agent and broker', /broker$/],
-    [', REALTOR® and broker', /broker$/],
-  ];
-  for (const [rest, label] of kept) {
-    const win = titleWindow(rest, [], TX_LABELS);
-    assert.equal(win, rest, rest);
-    assert.match(win, label, rest);
-  }
-  // A capitalised word or a designation after a further comma keeps the list going with no labels too.
-  assert.equal(titleWindow(', Founder, Broker'), ', Founder, Broker');
-  assert.equal(titleWindow(', Founder, Broker, with Tidewater.', [], TX_LABELS), ', Founder, Broker, ');
-  // Without the labels, "and" before a lower-case word still ends the window.
-  assert.equal(titleWindow(', sales agent and broker'), ', sales agent ');
-  // The round-2 (R2-C8) prose cases keep their windows with the labels passed.
-  const prose = [
-    [', sales agent, and her managing broker review every offer with you.', ', sales agent, '],
-    [', sales agent, then the managing broker signs every contract.', ', sales agent, '],
-    [', sales agent, but the managing broker signs every contract.', ', sales agent, '],
-    [', or her broker, can answer questions about your offer.', null],
-    [' (sales agent) and her broker review every offer.', ' (sales agent) '],
-    [' (sales agent), with her broker on every call.', ' (sales agent), '],
-    [', your agent, not the owner of the brokerage', null],
-    [', sales agent, and broker Nora Albright signs every contract.', ', sales agent, '],
-  ];
-  for (const [rest, want] of prose) assert.equal(titleWindow(rest, [], TX_LABELS), want, rest);
-  // Unchanged: the closing parenthesis, the 8-word cap.
-  assert.equal(titleWindow(' (Broker), Owner', [], TX_LABELS), ' (Broker), ');
-  const long = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'Owner'].join(' ');
-  assert.equal(titleWindow(`, ${long}`, [], TX_LABELS).trim(), ', one two three four five six seven eight');
-});
-
-test('TX titles (C7): prose after a sales agent\'s name is no title; a title after a separator still is', async () => {
-  const site = copyFixture(fixture('html/compliance/tx-good'));
-  const run = async (sentence) => {
-    const file = path.join(site, 'dist/index.html');
-    const html0 = fs.readFileSync(path.join(fixture('html/compliance/tx-good'), 'dist/index.html'), 'utf8');
-    const from = '<p>Maren Okafor helps Port Alder families buy and sell homes near the marsh.</p>';
-    assert.ok(html0.includes(from));
-    fs.writeFileSync(file, html0.replace(from, `<p>${sentence}</p>`));
+test('TX titles (rounds 2-4 table): the first segment and marked title parts block; any other label on a page naming the licensee asks', async () => {
+  const PROSE = '<p>Maren Okafor helps Port Alder families buy and sell homes near the marsh.</p>';
+  const tx = fixture('html/compliance/tx-good');
+  const html0 = fs.readFileSync(path.join(tx, 'dist/index.html'), 'utf8');
+  assert.ok(html0.includes(PROSE));
+  const site = copyFixture(tx);
+  const run = async (fragment) => {
+    fs.writeFileSync(path.join(site, 'dist/index.html'), html0.replace(PROSE, fragment));
     const r = await main(['check', path.join(site, 'dist'), '--site', TX, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
     const report = JSON.parse(r.stdout);
-    return { exit: r.exitCode, titles: report.findings.filter((f) => f.rule === 'TX-LICENSE-TITLE').map((f) => [f.location.page, f.evidence.label, f.evidence.source]) };
+    return { exit: r.exitCode, titles: report.findings.filter((f) => f.rule.startsWith('TX-LICENSE-TITLE')).map((f) => [f.rule, f.evidence.label, f.evidence.reading]).sort() };
   };
+  const B = 'TX-LICENSE-TITLE';
+  const C = 'TX-LICENSE-TITLE-UNMARKED';
+  const table = [
+    // The whole first segment after the name: blockers.
+    ['Maren Okafor, Broker', [[B, 'broker', 'unmarked']]],
+    ['Maren Okafor | Owner', [[B, 'owner', 'unmarked']]],
+    ['Maren Okafor, Broker/Owner', [[B, 'broker', 'unmarked'], [C, 'owner', 'unmarked']]],
+    // Any other label on the page: twin confirms (title lists, joins, prose, D-018's known cost).
+    ['Maren Okafor, Founder, Broker', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor, Sales Agent, Owner', [[C, 'owner', 'unmarked']]],
+    ['Maren Okafor, sales agent and broker', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor, Founder, Team Lead, and Owner', [[C, 'owner', 'unmarked']]],
+    ['Maren Okafor, Sales Agent, and Broker', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor, Sales Agent | Broker', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor, sales agent, and her managing broker review every offer with you.', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor, or her broker, can answer questions about your offer.', [[C, 'broker', 'unmarked']]],
+    ['Maren Okafor helps owners in Port Alder sell homes near the marsh, with support from her managing broker.', [[C, 'broker', 'unmarked'], [C, 'owner', 'unmarked']]],
+  ];
   try {
-    const prose = await run('Maren Okafor helps owners in Port Alder sell homes near the marsh, with support from her managing broker.');
-    assert.deepEqual([prose.exit, prose.titles], [0, []]);
-    const comma = await run('Maren Okafor, Broker');
-    assert.deepEqual([comma.exit, comma.titles], [1, [['/', 'broker', 'text']]]);
-    const bar = await run('Maren Okafor | Owner');
-    assert.deepEqual([bar.exit, bar.titles], [1, [['/', 'owner', 'text']]]);
-    // R2-C8: a conjunction and a possessive end the window, so the sales agent's broker is no title.
-    const conj = await run('Maren Okafor, sales agent, and her managing broker review every offer with you.');
-    assert.deepEqual([conj.exit, conj.titles], [0, []]);
-    const slash = await run('Maren Okafor, Broker/Owner');
-    assert.deepEqual([slash.exit, slash.titles], [1, [['/', 'owner', 'text'], ['/', 'broker', 'text']]]);
-    // R3-C5: a title list after commas, and "and" before a prohibited label, are still titles.
-    const list = await run('Maren Okafor, Founder, Broker');
-    assert.deepEqual([list.exit, list.titles], [1, [['/', 'broker', 'text']]]);
-    const owner = await run('Maren Okafor, Sales Agent, Owner');
-    assert.deepEqual([owner.exit, owner.titles], [1, [['/', 'owner', 'text']]]);
-    const and = await run('Maren Okafor, sales agent and broker');
-    assert.deepEqual([and.exit, and.titles], [1, [['/', 'broker', 'text']]]);
-    const or = await run('Maren Okafor, or her broker, can answer questions about your offer.');
-    assert.deepEqual([or.exit, or.titles], [0, []]);
+    for (const [sentence, want] of table) {
+      const r = await run(`<p>${sentence}</p>`);
+      assert.deepEqual([r.exit, r.titles], [1, want], sentence);
+    }
+    // The usual agent-card layout: the title in the next block is still on the page naming the licensee.
+    const card = await run('<h3>Maren Okafor</h3><p>Broker</p>');
+    assert.deepEqual([card.exit, card.titles], [1, [[C, 'broker', 'unmarked']]]);
+    // Image alt text is visible text; hidden text is not.
+    const alt = await run('<h3>Maren Okafor</h3><p><img src="/m.png" alt="Owner"><br>Port Alder</p><p hidden>Broker</p>');
+    assert.deepEqual([alt.exit, alt.titles], [1, [[C, 'owner', 'unmarked']]]);
+    // The same titles inside a marked title part: blockers, read from the mark.
+    for (const title of ['Broker', 'Owner', 'Founder, Broker', 'Sales Agent, Owner', 'sales agent and broker', 'Founder, Team Lead, and Owner', 'Sales Agent, and Broker', 'Sales Agent | Broker']) {
+      const label = /owner/i.test(title) ? 'owner' : 'broker';
+      const r = await run(`<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="title">${title}</span></p>`);
+      assert.deepEqual([r.exit, r.titles], [1, [[B, label, 'marked']]], title);
+    }
+    // A marked licensee part beyond the name is read the same.
+    const inName = await run('<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor, Founder and CEO</span></p>');
+    assert.deepEqual([inName.exit, inName.titles], [1, [[B, 'CEO', 'marked']]]);
+    // A sponsoring broker's label inside the marked brokerage part, and "Sponsored by", pass.
+    const sponsor = await run('<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="license-type">sales agent</span>. <span data-re-identity="brokerage">Sponsoring Broker: Tidewater Lane Realty LLC</span></p>');
+    assert.deepEqual([sponsor.exit, sponsor.titles], [0, []]);
+    const by = await run('<p>Maren Okafor, sales agent. Sponsored by Tidewater Lane Realty LLC.</p>');
+    assert.deepEqual([by.exit, by.titles], [0, []]);
+    // A title part with no licensee in its line has no owner to judge it, so its text stays on the page (fail closed).
+    const orphan = await run('<p>Maren Okafor <span data-re-identity="title">Broker</span></p>');
+    assert.deepEqual([orphan.exit, orphan.titles], [1, [[C, 'broker', 'unmarked']]]);
   } finally { removeCopy(site); }
 });
 
 test('NY license types: prohibited labels flag, plain "broker" only for an associate broker', async () => {
   const base = `${NY_NOTICE} ${NY_BROKER}`;
   const line = (nora, desmond) => `<p data-re-identity="line"><span data-re-identity="brokerage">Kestrel Falls Realty LLC</span>, <span data-re-identity="broker-phone">(518) 555-0130</span>. <span data-re-identity="licensee">Nora Albright</span>, <span data-re-identity="license-type">${nora}</span>; <span data-re-identity="licensee">Desmond Pike</span>, <span data-re-identity="license-type">${desmond}</span>.</p>`;
+  const nyIds = (r) => r.findings.map((f) => [f.rule, f.evidence.person, f.evidence.label, f.evidence.source, f.evidence.reading]);
   const good = await checkPages({ 'index.html': nyPage(base) + line('Associate Real Estate Broker', 'Licensed Real Estate Salesperson') }, NY);
   assert.deepEqual(good.ids, []);
   const bad = await checkPages({ 'index.html': nyPage(base) + line('Broker', 'Licensed Sales Agent') }, NY);
-  assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.person, f.evidence.label, f.evidence.source]), [
-    ['NY-LICENSE-TYPE', 'nora-albright', 'broker', 'markup'], ['NY-LICENSE-TYPE', 'desmond-pike', 'licensed sales agent', 'markup'],
+  assert.deepEqual(nyIds(bad), [
+    ['NY-LICENSE-TYPE', 'nora-albright', 'broker', 'markup', 'marked'], ['NY-LICENSE-TYPE', 'desmond-pike', 'licensed sales agent', 'markup', 'marked'],
   ]);
+  // ny-wrong-license-type's shape: Desmond Pike's marked label is Desmond Pike's blocker and gives Nora Albright on the same
+  // line no twin (each marked part is judged for its owner and taken out of the page text).
+  const shared = await checkPages({ 'index.html': nyPage(base) + line('Associate Real Estate Broker', 'Licensed Sales Agent') }, NY);
+  assert.deepEqual(nyIds(shared), [['NY-LICENSE-TYPE', 'desmond-pike', 'licensed sales agent', 'markup', 'marked']]);
   // Plain "broker" is prohibited for an associate; a salesperson's label is left to the broker's checklist.
   const salesperson = await checkPages({ 'index.html': nyPage(base) + line('Assoc. RE Broker', 'Broker') }, NY);
   assert.deepEqual(salesperson.ids, []);
+  // In prose: the first segment after Desmond Pike's name is Desmond Pike's blocker; Nora Albright, named on the same page,
+  // gets the twin for the label on the page (a forbidden neighbour on the page, D-020).
   const text = await checkPages({ 'index.html': nyPage(base), 'about/index.html': nyPage('Desmond Pike, sales associate, and Nora Albright, team lead.') }, NY);
-  assert.deepEqual(text.findings.map((f) => [f.evidence.person, f.evidence.source]), [['desmond-pike', 'text']]);
+  assert.deepEqual(nyIds(text), [
+    ['NY-LICENSE-TYPE', 'desmond-pike', 'sales associate', 'text', 'unmarked'], ['NY-LICENSE-TYPE-UNMARKED', 'nora-albright', 'sales associate', 'text', 'unmarked'],
+  ]);
+  // The same words as a marked label in prose: the twin.
+  const prose = await checkPages({ 'index.html': nyPage(base), 'about/index.html': nyPage('Desmond Pike works the upper valley as a Licensed Sales Agent.') }, NY);
+  assert.deepEqual(nyIds(prose), [['NY-LICENSE-TYPE-UNMARKED', 'desmond-pike', 'licensed sales agent', 'text', 'unmarked']]);
+  assert.equal(prose.findings[0].severity, 'confirm');
+  assert.equal(prose.exit, 1);
+  // A whole-label match on the page: plain "Broker" in the block under an associate broker's name.
+  const card = await checkPages({ 'index.html': nyPage(base), 'about/index.html': nyPage('') + '<h3>Nora Albright</h3><p>Broker</p>' }, NY);
+  assert.deepEqual(card.findings.map((f) => [f.rule, f.evidence.person, f.evidence.found]), [['NY-LICENSE-TYPE-UNMARKED', 'nora-albright', 'broker']]);
 
   const site = copyFixture(NY);
   try {

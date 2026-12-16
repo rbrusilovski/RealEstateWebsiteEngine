@@ -1,0 +1,7 @@
+# tx-good with Maren Okafor's title "Founder, Broker" in a marked data-re-identity="title" part of the homepage's
+# identity line (Stage 7 Step 7.8, D-020): a prohibited label inside a marked title part is the blocker
+# TX-LICENSE-TITLE, wherever it sits in the part. The stale-content warns are tx-good's (Step 5.4).
+site: harbor-solo-tx
+exit: 1
+rules: [TX-LICENSE-TITLE]
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]

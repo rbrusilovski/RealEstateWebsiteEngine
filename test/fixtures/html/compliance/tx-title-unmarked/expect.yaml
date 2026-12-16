@@ -1,0 +1,9 @@
+# tx-good with Maren Okafor's title written in prose on the homepage, "Maren Okafor, Founder, Broker, helps ...",
+# with no data-re-identity="title" mark (Stage 7 Step 7.8, D-018, D-020): "Broker" is not the whole first segment
+# after the name, so whether it is the licensee's title depends on the layout, and the run gives the confirm twin
+# TX-LICENSE-TITLE-UNMARKED (the known cost of the unmarked reading), never a silent pass. The other scope marks of
+# tx-good stay, so only the title is unmarked. The stale-content warns are tx-good's (Step 5.4).
+site: harbor-solo-tx
+exit: 1
+rules: [TX-LICENSE-TITLE-UNMARKED]
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]
