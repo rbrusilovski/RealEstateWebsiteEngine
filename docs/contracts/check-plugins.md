@@ -252,7 +252,8 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   in capital letters followed by `params.symbol` (`REALTOR-CASE`, `evidence.problem` `case` or `symbol`); the
   text before it must end with a member's or the brokerage's name (people's `full_name` and `display_name`,
   the brokerage's licensed and assumed names; case ignored) and one of `params.separators`
-  (`REALTOR-ADJACENT`, problem `no-name`, or `no-punctuation` for "Maren Okafor REALTOR®"); and no word may
+  (`REALTOR-ADJACENT`, problem `no-name`, or `no-punctuation` for "Maren Okafor REALTOR®", a name with no
+  punctuation ending within `SCAN_BACK_WORDS` = 12 words of the term, so a line lints in linear time); and no word may
   sit between the punctuation and the term other than an article or conjunction from
   `params.not_descriptors` (`REALTOR-DESCRIPTOR`, `evidence.descriptor`: the word before the term plus the
   capitalised words before it, at most three: "Top Chicago"). Lines of the definition footnote are exempt
