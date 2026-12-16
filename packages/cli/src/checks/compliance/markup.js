@@ -372,7 +372,7 @@ function isPageLandmark(el, body, chain) {
 
 /** Whether a node shows anything: visible non-blank text or `alt` text, outside hidden and never-text elements. */
 const shows = new WeakMap();
-function hasVisibleContent(node) {
+export function hasVisibleContent(node) {
   if (node.nodeName === '#text') return /\S/.test(node.value);
   if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return false;
   let v = shows.get(node);

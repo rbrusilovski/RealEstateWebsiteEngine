@@ -206,8 +206,19 @@ nearest common block.
   by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
   other listing and holds no marked listing. Growth goes through grouping blocks: a card's `li` or `figure` takes
   in the card around it and a "Recently sold" `section` heading over it, while a grid of cards for several listings
-  keeps one card per listing (review round 2, C4). A listing block reads wide, toward a sold claim, where a Reg Z
-  scope reads narrow; both fail closed (every mention counts, marked page or not). A `listing` page with no
+  keeps one card per listing (review round 2, C4). Growth is bounded at the card (review round 3, C8): once the
+  block is, or has taken in, a **card boundary** (`li`, `dd`, `article`, `section`, `aside`), it takes in a parent
+  only when that parent is itself an `li` or `dd` (an item wrapping an `article` and a badge is one card), or
+  when every visible child of the parent other than the one holding the block is heading-like (`h1`–`h6`,
+  `hgroup`, or a `header`, which below the page is never a page landmark). Before the first card boundary growth
+  is unchanged (through `figure` and generic `div`s). So an agent bio ("Maren has sold more than 200 homes") in a
+  section, article or paragraph beside a listing's card is not read into the card's block. A listing block reads
+  wide, toward a sold claim, where a Reg Z scope reads narrow; both fail closed (every mention counts, marked
+  page or not). **Known limit** (review round 3, C6/C17): a sold heading or badge that sits directly in a
+  page-wide block (`<main>`, or a lone container in it: `<main><div class="container"><h1>Recently sold</h1>`
+  over one card, or a lone card that is the whole content of `main`), or over a grid naming several listings, is
+  not read into the cards' blocks; a sold "ribbon" paragraph beside a card list (not a heading) is not either. Mark
+  such cards with `data-re-listing` (Phase 5 renders the marks); a heading-scope design is a follow-up. A `listing` page with no
   `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
   names no listing ("has sold homes here since 2014") is not a listing claim.
 - **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
@@ -397,7 +408,8 @@ rate, no trigger term and no APR in its visible text gives the acknowledgeable `
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
 `data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
 `locationOf` (start-tag line and column for findings), `isPageWide`, `blocksBelowPage` (the blocks at or above
-a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`. Constants:
+a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`, `hasVisibleContent`
+(whether a node shows visible text or `alt` text). Constants:
 `PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`. No rule logic lives here; plugins hold the rules.
 
 ## Which phase renders each mark
