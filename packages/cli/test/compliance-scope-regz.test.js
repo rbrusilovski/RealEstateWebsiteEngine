@@ -11,10 +11,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { pageFromHtml, scopeBlock, textRuns } from '../src/checks/compliance/markup.js';
+import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { regZ, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE } from '../src/checks/compliance/reg-z.js';
 import {
-  byId, checkVariant, VARIANTS, container, containerRow, noMain, wrap, skipLink, noLandmarks,
+  checkVariant, VARIANTS, container, containerRow, noMain, wrap, skipLink, noLandmarks,
 } from './helpers/scope-variants.js';
 import { REPO_ROOT } from '../../../test/helpers/paths.js';
 
@@ -26,38 +26,6 @@ of $2,388. 6.875% APR. The rate is fixed and will not increase.`;
 const ALL_MISSING = { missing: ['down_payment', 'repayment_terms', 'apr', 'rate_change'] };
 /** Add `data-re-ad="financing"` to the first start tag of an HTML snippet. */
 const ad = (html) => html.replace(/^<(\w+)/, '<$1 data-re-ad="financing"');
-
-// ---- scopeBlock (markup.js, retired in Step 7.9) still holds; the ad scope no longer reads it --------------
-
-test('scopeBlock: a line item stands for its list; a card item (heading, figure, img with alt text, article, two blocks) is its own scope (review round 2, C6; round 3, C9)', () => {
-  const items = {
-    inline: '<li id="x">Payment of <b>$1,850</b> a month</li>',
-    'single p': '<li id="x"><p>Payment of $1,850 a month</p></li>',
-    heading: '<li id="x"><h3>14 Heron Way</h3>Payment of $1,850 a month</li>',
-    figure: '<li id="x"><figure><img alt="Cottage"></figure><p>Payment of $1,850 a month</p></li>',
-    img: '<li id="x"><img alt="Cottage"> Payment of $1,850 a month</li>',
-    article: '<li id="x"><article><p>Payment of $1,850 a month</p></article></li>',
-    'two blocks': '<li id="x"><p>14 Heron Way</p><p>Payment of $1,850 a month</p></li>',
-    'one div': '<li id="x"><div>Payment of $1,850 a month</div></li>',
-    'label span and one div': '<li id="x"><span>Term</span><div>Payment of $1,850 a month</div></li>',
-    'one div of blocks': '<li id="x"><div><p>14 Heron Way</p><p>Payment of $1,850 a month</p></div></li>',
-    'decorative img': '<li id="x"><img src="/check.svg" alt=""> Payment of $1,850 a month</li>',
-    'presentation img': '<li id="x"><img src="/check.svg" alt="Check" role="presentation"> Payment of $1,850 a month</li>',
-    'aria-hidden img': '<li id="x"><img src="/check.svg" alt="Check" aria-hidden="true"> Payment of $1,850 a month</li>',
-    'img without alt': '<li id="x"><img src="/check.svg"> Payment of $1,850 a month</li>',
-  };
-  const want = {
-    inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'list',
-    'label span and one div': 'list', 'one div of blocks': 'x', 'decorative img': 'list', 'presentation img': 'list', 'aria-hidden img': 'list', 'img without alt': 'x',
-  };
-  for (const [label, li] of Object.entries(items)) {
-    const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list">${li.replace('<article>', '<article id="art">')}<li>Other</li></ul></main></body>`);
-    const run = textRuns(p).find((r) => r.text.includes('Payment'));
-    assert.equal(scopeBlock(run.block), byId(p, want[label]), label);
-  }
-  const dl = pageFromHtml('<body><main><p>Terms</p><dl id="dl"><dt>Payment</dt><dd id="dd"><h4>Monthly</h4><p>$1,850</p></dd></dl></main></body>');
-  assert.equal(scopeBlock(byId(dl, 'dd')), byId(dl, 'dd'), 'a card dd is its own scope');
-});
 
 // ---- c5: the payment and a full example two paragraphs apart in main -----------------------------------
 
