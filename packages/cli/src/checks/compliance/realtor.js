@@ -58,6 +58,12 @@ const attr = (el, name) => el.attrs?.find((a) => a.name === name)?.value;
 const TERM_RE = /(?<![\p{L}\p{N}])(realtors?)(?![\p{L}\p{N}])/giu;
 /** An occurrence that ends an organization's name ("National Association of REALTORS®") is not a use of the mark. */
 const ORG_NAME_RE = /\b(?:associations?|boards?) of\s*$/i;
+/** `ORG_NAME_RE` on the text before `s`, read on a bounded tail (the longest name, "associations of", and one more character for `\b`). */
+function endsWithOrgName(text, s) {
+  let p = s;
+  while (p > 0 && /\s/.test(text[p - 1])) p -= 1;
+  return ORG_NAME_RE.test(text.slice(Math.max(0, p - 16), p));
+}
 /** A token that is a domain, e-mail address or URL ("realtor.com", "maren@okafor.realtor"). */
 const DOMAINISH_RE = /^(?:[a-z][a-z0-9+.-]*:\/\/\S+|\S+@\S+|(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(?:\/\S*)?|(?:[\p{L}\p{N}-]+\.)*[\p{L}\p{N}-]+\.[a-z]{2,}(?:\/\S*)?)$/iu;
 
@@ -89,7 +95,7 @@ export function termOccurrences(line, { symbol = '®' } = {}) {
     const s = m.index;
     const e = s + m[0].length;
     if (inDomainOrEmail(text, s, e)) continue;
-    if (ORG_NAME_RE.test(text.slice(0, s))) continue;
+    if (endsWithOrgName(text, s)) continue;
     out.push({ index: s, end: e, written: m[0], symbol: text.startsWith(symbol, e) });
   }
   return out;
@@ -107,6 +113,38 @@ function endsWithName(text, names) {
 }
 
 /**
+ * `endsWithName(text.slice(from, to), names)`, read on a tail of the slice just long enough to hold the
+ * longest name and the character before it, so the cost does not grow with the slice.
+ */
+function endsWithNameIn(text, from, to, names, need = Math.max(0, ...names.map((n) => norm(n).length)) + 1) {
+  for (let span = 2 * need + 16; ; span *= 2) {
+    const start = Math.max(from, to - span);
+    const tail = text.slice(start, to);
+    if (start === from || norm(tail).replace(/[\s.,]+$/, '').length > need) return endsWithName(tail, names);
+  }
+}
+
+/** The last `n` whitespace-delimited words of `text.slice(from, to)`, in order, as `[start, end)` offsets. */
+function lastWords(text, from, to, n) {
+  const out = [];
+  let i = to;
+  while (out.length < n) {
+    while (i > from && /\s/.test(text[i - 1])) i -= 1;
+    if (i <= from) break;
+    const end = i;
+    while (i > from && !/\s/.test(text[i - 1])) i -= 1;
+    out.unshift([i, end]);
+  }
+  return out;
+}
+
+/**
+ * How many words before the term a member's name typed without punctuation may end ("Maren Okafor Top Port
+ * Alder REALTOR®" has three): the scan back stops here, so one long comma-free line costs linear time.
+ */
+export const SCAN_BACK_WORDS = 12;
+
+/**
  * The REALTOR® copy rules on one line of a member's page: case and ®, a member's or the brokerage's name
  * next to the term with punctuation ("Maren Okafor, REALTOR®"), and no descriptive words before it ("Top
  * Chicago REALTOR®"). Pure: no I/O, no rule registry.
@@ -119,25 +157,29 @@ export function lintRealtorLine(line, { names = [], symbol = '®', separators = 
   const sepRe = new RegExp(separators.map((s) => (s.trim() === s ? escapeRe(s) : `\\s${escapeRe(s.trim())}\\s`)).join('|'), 'g');
   const stop = new Set(notDescriptors.map(norm));
   const out = [];
+  // The separators are found once per line; each occurrence takes the last one that ends before it.
+  const allSeps = [...text.matchAll(sepRe)];
+  const need = Math.max(0, ...names.map((n) => norm(n).length)) + 1;
+  let next = 0;
   for (const o of termOccurrences(text, { symbol })) {
     const at = { written: o.written, shown: `${o.written}${o.symbol ? symbol : ''}`, index: o.index };
     if (o.written !== o.written.toUpperCase()) out.push({ rule: 'REALTOR-CASE', problem: 'case', ...at });
     else if (!o.symbol) out.push({ rule: 'REALTOR-CASE', problem: 'symbol', ...at });
-    const before = text.slice(0, o.index);
-    const seps = [...before.matchAll(sepRe)];
-    const last = seps.at(-1);
-    const head = last ? before.slice(0, last.index) : '';
-    const gap = (last ? before.slice(last.index + last[0].length) : before).trim();
-    const words = gap === '' ? [] : gap.split(/\s+/);
+    while (next < allSeps.length && allSeps[next].index + allSeps[next][0].length <= o.index) next += 1;
+    const crossing = next < allSeps.length && allSeps[next].index < o.index;
+    const last = crossing ? [...text.slice(0, o.index).matchAll(sepRe)].at(-1) : allSeps[next - 1];
+    const gapStart = last ? last.index + last[0].length : 0;
     // Words between the punctuation (or the line start) and the term: a name typed without punctuation,
-    // then descriptive words up to an article or conjunction.
+    // then descriptive words up to an article or conjunction. Only the last SCAN_BACK_WORDS + 1 words are
+    // read: the name must end within SCAN_BACK_WORDS words of the term.
+    const words = lastWords(text, gapStart, o.index, SCAN_BACK_WORDS + 1);
+    const wordText = words.map(([a, b]) => text.slice(a, b));
     let nameInGap = false;
     let descriptor = [];
-    for (let k = 0; k <= words.length; k += 1) {
-      const prefix = words.slice(0, words.length - k).join(' ');
-      if (prefix && endsWithName(prefix, names)) { nameInGap = true; descriptor = words.slice(words.length - k); break; }
+    for (let k = 0; k < words.length; k += 1) {
+      if (endsWithNameIn(text, gapStart, words[words.length - 1 - k][1], names, need)) { nameInGap = true; descriptor = wordText.slice(words.length - k); break; }
     }
-    if (!nameInGap) descriptor = words;
+    if (!nameInGap) descriptor = wordText;
     // The word right before the term, and the capitalised words before it ("Top Chicago"), up to three,
     // stopping at an article or conjunction ("Find a REALTOR®" has no descriptor).
     const run = [];
@@ -150,7 +192,7 @@ export function lintRealtorLine(line, { names = [], symbol = '®', separators = 
     }
     if (run.length > 0) out.push({ rule: 'REALTOR-DESCRIPTOR', problem: 'descriptor', descriptor: run.join(' '), ...at });
     if (nameInGap) out.push({ rule: 'REALTOR-ADJACENT', problem: 'no-punctuation', ...at });
-    else if (!(last && endsWithName(head, names))) out.push({ rule: 'REALTOR-ADJACENT', problem: 'no-name', ...at });
+    else if (!(last && endsWithNameIn(text, 0, last.index, names, need))) out.push({ rule: 'REALTOR-ADJACENT', problem: 'no-name', ...at });
   }
   return out;
 }

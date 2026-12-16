@@ -13,7 +13,7 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import {
   realtor, lintRealtorLine, termOccurrences, inDomainOrEmail, statesNamed, pageLicenseStates, blockRImages,
-  officialUploads, REALTOR_RULES, REALTOR_PLUGIN_ID, STATE_NAMES,
+  officialUploads, REALTOR_RULES, REALTOR_PLUGIN_ID, STATE_NAMES, SCAN_BACK_WORDS,
 } from '../src/checks/compliance/realtor.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { makePng } from '../../../test/fixtures/tools/make-png.js';
@@ -118,6 +118,33 @@ test('each misuse yields its rule', () => {
   const desc = lintRealtorLine('Maren Okafor, Top Port Alder REALTOR®', LINT).find((f) => f.rule === 'REALTOR-DESCRIPTOR');
   assert.equal(desc.descriptor, 'Top Port Alder');
   assert.equal(lintRealtorLine('Ask any realtor', LINT).find((f) => f.rule === 'REALTOR-DESCRIPTOR').descriptor, 'any');
+});
+
+test('C14: a long comma-free line lints in linear time; a name counts within SCAN_BACK_WORDS words of the term', () => {
+  // About 200 KB, no commas, several occurrences: well under a second (the quadratic scan-back took minutes).
+  const filler = Array.from({ length: 7000 }, (_, i) => `home${i % 89}`).join(' ');
+  const line = Array.from({ length: 5 }, () => `${filler} REALTOR®`).join(' ');
+  assert.ok(line.length > 200_000, `${line.length} bytes`);
+  const t0 = process.hrtime.bigint();
+  const found = lintRealtorLine(line, LINT);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 1000, `lintRealtorLine took ${ms} ms`);
+  assert.equal(found.length, 10);
+  assert.deepEqual(ids(found), ['REALTOR-ADJACENT', 'REALTOR-DESCRIPTOR']);
+  assert.equal(found.filter((f) => f.rule === 'REALTOR-ADJACENT' && f.problem === 'no-name').length, 5);
+  // The same occurrences each give the same findings as on a short line.
+  assert.deepEqual(lint('home3 home4 REALTOR®'), ['REALTOR-ADJACENT', 'REALTOR-DESCRIPTOR']);
+
+  // A name typed without punctuation up to SCAN_BACK_WORDS words before the term is found; one further is not.
+  assert.equal(SCAN_BACK_WORDS, 12);
+  const words = (n) => Array.from({ length: n }, () => 'x').join(' ');
+  const near = lintRealtorLine(`Maren Okafor ${words(SCAN_BACK_WORDS)} REALTOR®`, LINT);
+  assert.deepEqual(near.filter((f) => f.rule === 'REALTOR-ADJACENT').map((f) => f.problem), ['no-punctuation']);
+  const far = lintRealtorLine(`Maren Okafor ${words(SCAN_BACK_WORDS + 1)} REALTOR®`, LINT);
+  assert.deepEqual(far.filter((f) => f.rule === 'REALTOR-ADJACENT').map((f) => f.problem), ['no-name']);
+  // The name before the last separator is read as before, however long the gap after it.
+  assert.deepEqual(lint(`Maren Okafor, ${words(40)} REALTOR®`), ['REALTOR-DESCRIPTOR']);
+  assert.deepEqual(lint(`${words(40)} Maren Okafor, REALTOR®`), []);
 });
 
 test('e-mail addresses, domains and URLs in lower case are not flagged', () => {

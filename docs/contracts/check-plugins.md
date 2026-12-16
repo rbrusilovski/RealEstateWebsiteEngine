@@ -209,8 +209,11 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   them (no `license_types`, or one of their types) are matched (`labelMatches`: `word`, whole words
   anywhere, case ignored, plural "s" too; `whole`, a segment of the text split on `,` `;` `|` `/` `·` and
   brackets equal to the label) against their `role_title` (finding at `/role_title` of the people file,
-  root `site`), against the `license-type` parts the identity line ties to them and the visible text after
-  their name on every page the rule covers (`compliance-markup.md` § Required links, last paragraph; one
+  root `site`), against the `license-type` parts the identity line ties to them and the title window after
+  their name in the visible text of every page the rule covers (`titleWindow`: only where a separator
+  `,` `|` `/` `:` `(` `·` `–` `—` or ` - ` follows the name, up to the clause end `.` `;` or a further `|`,
+  the next person's name, the first lower-case prose word such as "with", "who" or "helps", or eight
+  words, so "Maren Okafor helps owners…" is no title; `compliance-markup.md` § Required links, last paragraph; one
   finding per page, person and label, `evidence: { state, person, license_types, label, match, found,
   source }`), and, with `check_site_url`, against the words of `site_url`'s host when every such person is
   of a covered type (finding at `/site_url`). TX: a `sales_agent` is not called broker, owner, president or
@@ -249,7 +252,8 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   in capital letters followed by `params.symbol` (`REALTOR-CASE`, `evidence.problem` `case` or `symbol`); the
   text before it must end with a member's or the brokerage's name (people's `full_name` and `display_name`,
   the brokerage's licensed and assumed names; case ignored) and one of `params.separators`
-  (`REALTOR-ADJACENT`, problem `no-name`, or `no-punctuation` for "Maren Okafor REALTOR®"); and no word may
+  (`REALTOR-ADJACENT`, problem `no-name`, or `no-punctuation` for "Maren Okafor REALTOR®", a name with no
+  punctuation ending within `SCAN_BACK_WORDS` = 12 words of the term, so a line lints in linear time); and no word may
   sit between the punctuation and the term other than an article or conjunction from
   `params.not_descriptors` (`REALTOR-DESCRIPTOR`, `evidence.descriptor`: the word before the term plus the
   capitalised words before it, at most three: "Top Chicago"). Lines of the definition footnote are exempt

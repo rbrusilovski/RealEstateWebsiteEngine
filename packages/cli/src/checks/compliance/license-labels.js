@@ -73,27 +73,66 @@ function markedLabels(page, person) {
   return out;
 }
 
+/** A title position: right after the name, a separator (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space). */
+const TITLE_SEPARATOR = /^\s*(?:[,|/:(·–—]|-(?=\s))/u;
+/** Where a title window ends: the end of the clause (`.` `;`), a further bar, or the end of the line. */
+const WINDOW_END = /[.;|\n]/;
+/** Lower-case words that start prose rather than continue a title ("…, sales agent with …", "…, who helps …"). */
+const PROSE_WORDS = new Set([
+  'with', 'at', 'for', 'in', 'of', 'from', 'to', 'by', 'on', 'near', 'about', 'across', 'since', 'serving',
+  'who', 'whom', 'whose', 'which', 'that', 'where', 'when',
+  'is', 'was', 'are', 'has', 'have', 'had', 'will', 'can', 'helps', 'help', 'works', 'work', 'sells', 'sell',
+]);
+/** The most words a title window holds after its separator. */
+export const TITLE_WINDOW_WORDS = 8;
+
+/**
+ * The title window after a licensee's name, or null when the name is not in a title position: the text
+ * must start with a separator (`TITLE_SEPARATOR`), and the window runs from there to the first of the end
+ * of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case prose word
+ * (`PROSE_WORDS`), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" gives ", Broker,";
+ * "Maren Okafor helps owners …" gives null.
+ * @param {string} rest the line after the name (brokerage and team names already taken out)
+ * @param {string[]} others the other people's names
+ */
+export function titleWindow(rest, others = []) {
+  const sep = TITLE_SEPARATOR.exec(rest);
+  if (!sep) return null;
+  let end = rest.length;
+  const stop = rest.slice(sep[0].length).search(WINDOW_END);
+  if (stop !== -1) end = sep[0].length + stop;
+  const lower = rest.toLowerCase();
+  for (const other of others) {
+    const j = lower.indexOf(other.toLowerCase(), sep[0].length);
+    if (j !== -1 && j < end) end = j;
+  }
+  const word = /[\p{L}\p{N}][\p{L}\p{N}'’&-]*/gu;
+  word.lastIndex = sep[0].length;
+  let count = 0;
+  for (let m = word.exec(rest); m && m.index < end; m = word.exec(rest)) {
+    if (PROSE_WORDS.has(m[0]) || count === TITLE_WINDOW_WORDS) { end = m.index; break; }
+    count += 1;
+  }
+  const text = rest.slice(0, end);
+  return text.slice(sep[0].length).trim() ? text : null;
+}
+
 /**
  * Label texts attached to a person in a page's visible text (every page, marked or not: fail closed): on
- * each line naming them, the text after their name up to the end of the clause (`.`, `;`, `|`) or the next
- * person's name, with the brokerage and team names taken out (so "Okafor Brokers LLC" is no title).
+ * each line naming them in a title position, the title window after their name (`titleWindow`), with the
+ * brokerage and team names taken out first (so "Okafor Brokers LLC" is no title). Prose that merely
+ * follows the name ("Maren Okafor helps owners …") is no label.
  */
 function textLabels(text, person, names, orgs) {
   const out = [];
+  const others = names.filter((other) => norm(other) !== norm(person.name));
   for (let line of text.split('\n')) {
     for (const o of orgs) line = line.replace(new RegExp(escape(o), 'giu'), ' ');
     const lower = line.toLowerCase();
     const name = person.name.toLowerCase();
     for (let i = lower.indexOf(name); i !== -1; i = lower.indexOf(name, i + name.length)) {
-      let rest = line.slice(i + name.length);
-      const stop = rest.search(/[.;|]/);
-      if (stop !== -1) rest = rest.slice(0, stop);
-      for (const other of names) {
-        if (norm(other) === norm(person.name)) continue;
-        const j = rest.toLowerCase().indexOf(other.toLowerCase());
-        if (j !== -1) rest = rest.slice(0, j);
-      }
-      if (rest.trim()) out.push({ text: rest, element: null });
+      const win = titleWindow(line.slice(i + name.length), others);
+      if (win) out.push({ text: win, element: null });
     }
   }
   return out;
