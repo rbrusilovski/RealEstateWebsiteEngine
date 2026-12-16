@@ -1,0 +1,10 @@
+# The Texas good page set for harbor-solo-tx (as consent-prechecked: no sold page) with the lead form's
+# data-re-consent-disclosure mark taken off (Phase 2 Stage 7 Step 7.7; D-017, D-018, A26), as on a hand-built
+# page. The SMS box sits in a <div> with its label, and the full disclosure (business, not a condition of
+# purchase, Privacy Policy and SMS Terms links) is a <p> nested beside it: on the page, but not in the box's run,
+# label or aria-describedby text. Whether it sits next to the box depends on a scope the page does not mark, so
+# the run exits 1 with only the confirm twin CONSENT-SMS-DISCLOSURE-UNMARKED, never a silent pass.
+site: harbor-solo-tx
+exit: 1
+rules:
+  - CONSENT-SMS-DISCLOSURE-UNMARKED
