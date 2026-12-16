@@ -14,7 +14,7 @@ import {
   requiredLinksPlugin, requiredLinkRequirements, targetProblem, hostOf, REQUIRED_LINK_RULES, LINK_PLACEMENTS, LINK_TARGETS,
 } from '../src/checks/compliance/required-links.js';
 import {
-  licenseLabels, licenseLabelRequirements, labelMatches, LICENSE_LABEL_RULES, LABEL_MATCHES,
+  licenseLabels, licenseLabelRequirements, labelMatches, titleWindow, LICENSE_LABEL_RULES, LABEL_MATCHES, TITLE_WINDOW_WORDS,
 } from '../src/checks/compliance/license-labels.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
@@ -261,7 +261,7 @@ test('TX titles: a sales agent called broker, owner, president or CEO on a page,
   assert.deepEqual(text.findings.map((f) => [f.rule, f.location.page, f.evidence.label, f.evidence.source]).sort(), [
     ['TX-LICENSE-TITLE', '/', 'broker', 'text'], ['TX-LICENSE-TITLE', '/about/', 'CEO', 'text'], ['TX-LICENSE-TITLE', '/about/', 'owner', 'text'],
   ]);
-  assert.match(text.findings.find((f) => f.location.page === '/').message, /labels TX licensee Maren Okafor with "broker" \(", Broker, with"\), which TX does not allow for a sales_agent licensee \(TX-LICENSE-TITLE\)/);
+  assert.match(text.findings.find((f) => f.location.page === '/').message, /labels TX licensee Maren Okafor with "broker" \(", Broker,"\), which TX does not allow for a sales_agent licensee \(TX-LICENSE-TITLE\)/);
 
   const markedPage = await checkPages({ 'index.html': `<p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span>, <span data-re-identity="license-type">President</span>, <span data-re-identity="brokerage">Tidewater Lane Realty LLC</span></p>${links}` }, TX);
   assert.deepEqual(markedPage.findings.map((f) => [f.evidence.label, f.evidence.source, f.location.line > 0]), [['president', 'markup', true]]);
@@ -286,6 +286,46 @@ test('TX titles: a sales agent called broker, owner, president or CEO on a page,
     editYaml(path.join(site, 'content/people/maren-okafor.md'), (doc) => { doc.setIn(['licenses', 0, 'type'], 'broker'); });
     const b = await checkPages({ 'index.html': `<p>Maren Okafor, Broker, with Tidewater Brokers LLC.</p>${links}` }, site);
     assert.deepEqual(b.ids, []);
+  } finally { removeCopy(site); }
+});
+
+test('titleWindow: a title follows the name after a separator, up to the clause end, the next name, prose or a word cap', () => {
+  assert.equal(titleWindow(', Broker, with Tidewater.'), ', Broker, ');
+  assert.equal(titleWindow(' | Owner'), ' | Owner');
+  assert.equal(titleWindow(' - Owner and CEO.'), ' - Owner and CEO');
+  assert.equal(titleWindow(' (Broker) at Tidewater'), ' (Broker) ');
+  assert.equal(titleWindow(', sales associate, and Nora Albright, team lead.', ['Nora Albright']), ', sales associate, and ');
+  assert.equal(titleWindow(' | Sold homes | Owner'), ' | Sold homes ');
+  // Not a title position: prose straight after the name, a possessive, a hyphenated surname, an empty window.
+  assert.equal(titleWindow(' helps owners in Port Alder sell homes near the marsh, with support from her managing broker.'), null);
+  assert.equal(titleWindow("'s broker"), null);
+  assert.equal(titleWindow('-Smith, Broker'), null);
+  assert.equal(titleWindow(', who reports to her broker.'), null);
+  assert.equal(titleWindow(', .'), null);
+  const long = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'Owner'].join(' ');
+  assert.equal(TITLE_WINDOW_WORDS, 8);
+  assert.equal(titleWindow(`, ${long}`).trim(), ', one two three four five six seven eight');
+});
+
+test('TX titles (C7): prose after a sales agent\'s name is no title; a title after a separator still is', async () => {
+  const site = copyFixture(fixture('html/compliance/tx-good'));
+  const run = async (sentence) => {
+    const file = path.join(site, 'dist/index.html');
+    const html0 = fs.readFileSync(path.join(fixture('html/compliance/tx-good'), 'dist/index.html'), 'utf8');
+    const from = '<p>Maren Okafor helps Port Alder families buy and sell homes near the marsh.</p>';
+    assert.ok(html0.includes(from));
+    fs.writeFileSync(file, html0.replace(from, `<p>${sentence}</p>`));
+    const r = await main(['check', path.join(site, 'dist'), '--site', TX, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
+    const report = JSON.parse(r.stdout);
+    return { exit: r.exitCode, titles: report.findings.filter((f) => f.rule === 'TX-LICENSE-TITLE').map((f) => [f.location.page, f.evidence.label, f.evidence.source]) };
+  };
+  try {
+    const prose = await run('Maren Okafor helps owners in Port Alder sell homes near the marsh, with support from her managing broker.');
+    assert.deepEqual([prose.exit, prose.titles], [0, []]);
+    const comma = await run('Maren Okafor, Broker');
+    assert.deepEqual([comma.exit, comma.titles], [1, [['/', 'broker', 'text']]]);
+    const bar = await run('Maren Okafor | Owner');
+    assert.deepEqual([bar.exit, bar.titles], [1, [['/', 'owner', 'text']]]);
   } finally { removeCopy(site); }
 });
 
