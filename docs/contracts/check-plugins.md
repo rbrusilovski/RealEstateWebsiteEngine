@@ -288,8 +288,10 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   phrase, located at the page with an excerpt of the first line, keyed by the phrase; `evidence: { term,
   phrase, occurrences, page_kind }`. `lintFreeClaims(text, params)` is the pure matcher.
 - `compliance.reg-z` (`reg-z.js`, Step 4.3; no required input, command `check`; tags compliance, reg-z; rules
-  `REGZ-TRIGGER`, blocker, and `REGZ-TERM-MENTION`, confirm, in `data/compliance/reg-z-triggers.yaml`; both
-  read the params of `REGZ-TRIGGER`). It reads each page's runs of visible
+  `REGZ-TRIGGER`, blocker, `REGZ-TERM-MENTION`, confirm, and `REGZ-RATE-NO-APR`, confirm, in
+  `data/compliance/reg-z-triggers.yaml`; the first two read the params of `REGZ-TRIGGER`, the third has its own
+  `rate_statements` and `rate_exclusions` and reads the APR and rate-change templates of `REGZ-TRIGGER`). It
+  reads each page's runs of visible
   text (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden
   elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
   `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
@@ -307,6 +309,15 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   acknowledge as market commentary), else `REGZ-TRIGGER`; located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
   { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
   `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
+  A run that states a rate (`lintRate(text, params)` over the `REGZ-RATE-NO-APR` params: a `rate_statements`
+  template, "Rates from 6.25%", "6.25% interest rate", "5.99% financing", less a match whose whole word right
+  before is in `rate_exclusions`, "cap rates from 5.5%"; overlapping matches count once) joins the same scopes.
+  A scope whose runs hold no trigger term but a rate gives `REGZ-RATE-NO-APR` when its visible text has no APR
+  template (12 CFR §1026.24(c)): one finding per scope, after `REGZ-TRIGGER` and `REGZ-TERM-MENTION` (a scope
+  with a trigger term gives only that trigger's finding, which already lists `apr` when missing); located like
+  the others, keyed by the first rate phrase; `evidence: { rates: [phrase], missing, scope, page_kind }`
+  (`missing` is `apr`, plus `rate_change` when no rate-change template is there; a scope with the APR and no
+  rate-change wording gives no finding).
 - `compliance.eho` (`eho.js`, Step 4.4; no required input, command `check`; tags compliance, eho; rule
   `EHO-STATEMENT` in `data/compliance/federal.yaml`, warn). Every built page whose kind the rule covers
   shows the Equal Housing Opportunity statement: a visible `data-re-eho` element holding one of

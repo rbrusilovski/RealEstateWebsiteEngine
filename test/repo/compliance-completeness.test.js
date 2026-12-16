@@ -90,7 +90,7 @@ const CHECK_AREAS = [
   { area: 'altered-image check (blocker in CA, warn elsewhere)', plugin: 'compliance.altered-images', file: 'altered-images.js', rules: ['CA-ALTERED-IMAGE', 'ALTERED-IMAGE'] },
   { area: 'IDX/MLS display check', plugin: 'compliance.idx', file: 'idx.js', rules: ['IDX-DISCLAIMER', 'IDX-MLS-ICON', 'IDX-LISTING-FIRM', 'IDX-COPYRIGHT', 'IDX-NO-CONFIDENTIAL', 'IDX-NO-COMPENSATION'] },
   { area: 'staleness check (listing status, statistics)', plugin: 'compliance.staleness', file: 'staleness.js', rules: ['TX-LISTING-STATUS-STALE', 'LISTING-STATUS-STALE', 'STAT-STALE'] },
-  { area: 'Reg Z trigger check', plugin: 'compliance.reg-z', file: 'reg-z.js', rules: ['REGZ-TRIGGER', 'REGZ-TERM-MENTION'] },
+  { area: 'Reg Z trigger check', plugin: 'compliance.reg-z', file: 'reg-z.js', rules: ['REGZ-TRIGGER', 'REGZ-TERM-MENTION', 'REGZ-RATE-NO-APR'] },
   { area: 'EHO statement presence', plugin: 'compliance.eho', file: 'eho.js', rules: ['EHO-STATEMENT'] },
   { area: 'team-name validation per state (intake validate)', plugin: 'compliance.team-name', file: 'team-name.js', rules: ['CA-TEAM-NAME', 'TX-TEAM-NAME', 'FL-TEAM-NAME', 'NY-TEAM-NAME', 'WA-TEAM-NAME'] },
 ];

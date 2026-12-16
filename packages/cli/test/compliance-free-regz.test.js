@@ -12,7 +12,8 @@ import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import { freeClaims, lintFreeClaims, FREE_CLAIMS_PLUGIN_ID, FREE_CLAIMS_RULE } from '../src/checks/compliance/free-claims.js';
 import {
-  regZ, lintRegZ, templatePattern, textRuns, adScope, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_DISCLOSURES,
+  regZ, lintRegZ, lintRate, templatePattern, textRuns, adScope, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE,
+  REGZ_DISCLOSURES,
 } from '../src/checks/compliance/reg-z.js';
 import { pageFromHtml } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
@@ -21,7 +22,7 @@ import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
 const TX = fixture('clients/harbor-solo-tx'); // a REALTOR® member
 const FL = fixture('clients/palmetto-team-fl'); // not a member
-const OURS = new Set([FREE_CLAIMS_RULE, REGZ_RULE, REGZ_TERM_RULE]);
+const OURS = new Set([FREE_CLAIMS_RULE, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE]);
 const ids = (findings) => [...new Set(findings.map((f) => f.rule))].sort();
 const load = (f) => parseYaml(fs.readFileSync(path.join(REPO_ROOT, 'data/compliance', f), 'utf8'));
 const NAR = load('nar-code.yaml');
@@ -29,6 +30,7 @@ const REGZ = load('reg-z-triggers.yaml');
 const FREE = NAR.rules.find((r) => r.id === FREE_CLAIMS_RULE);
 const TRIGGER = REGZ.rules.find((r) => r.id === REGZ_RULE);
 const TERM = REGZ.rules.find((r) => r.id === REGZ_TERM_RULE);
+const RATE = REGZ.rules.find((r) => r.id === REGZ_RATE_RULE);
 const free = (text) => lintFreeClaims(text, FREE.params).map((m) => m.phrase);
 
 const FULL_TERMS = 'Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments of $2,388. 6.875% APR. The rate is fixed and will not increase.';
@@ -62,8 +64,9 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
   assert.equal(FREE.sources[0].evidence_label, 'P');
   for (const p of ['free', 'no cost to you', 'seller pays']) assert.ok(FREE.params.phrases.includes(p), p);
   for (const g of ['toll-free', 'feel free', 'carefree', 'free of', 'freeway']) assert.ok(FREE.params.guards.includes(g), g);
-  // version 2 since Step 6.4 (knowledge paths); 3 since review round 1 C1 (REGZ-TERM-MENTION)
-  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 3]);
+  // version 2 since Step 6.4 (knowledge paths); 3 since review round 1 C1 (REGZ-TERM-MENTION); 4 since the
+  // round-2 rate research (REGZ-RATE-NO-APR, D-014)
+  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 4]);
   assert.deepEqual([TRIGGER.check, TRIGGER.severity, TRIGGER.confidence, TRIGGER.non_suppressible], [REGZ_PLUGIN_ID, 'blocker', 'primary', true]);
   assert.deepEqual([TERM.check, TERM.severity, TERM.confidence, TERM.non_suppressible, TERM.params], [REGZ_PLUGIN_ID, 'confirm', 'primary', true, undefined],
     'a term stated alone is acknowledgeable; it reads the templates of REGZ-TRIGGER');
@@ -78,10 +81,13 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
 test('both plugins are registered for check only, need no input, and own their rules', () => {
   const ids = defaultPlugins.map((p) => p.id);
   assert.ok(ids.includes(FREE_CLAIMS_PLUGIN_ID) && ids.includes(REGZ_PLUGIN_ID));
-  for (const [p, rules] of [[freeClaims, [FREE_CLAIMS_RULE]], [regZ, [REGZ_RULE, REGZ_TERM_RULE]]]) {
+  for (const [p, rules, withParams] of [
+    [freeClaims, [FREE_CLAIMS_RULE], [FREE_CLAIMS_RULE]],
+    [regZ, [REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE], [REGZ_RULE, REGZ_RATE_RULE]],
+  ]) {
     assert.deepEqual([p.inputs, p.commands, p.rules], [[], ['check'], rules]);
-    assert.deepEqual(Object.keys(p.paramsSchemas), [rules[0]], 'only the first rule has params');
-    assert.equal(typeof p.paramsSchemas[rules[0]], 'function');
+    assert.deepEqual(Object.keys(p.paramsSchemas), withParams, 'REGZ-TERM-MENTION reads the params of REGZ-TRIGGER');
+    for (const id of withParams) assert.equal(typeof p.paramsSchemas[id], 'function');
   }
 });
 
@@ -312,4 +318,108 @@ test('a compliant ad listed as bullet points passes; the same list without its A
   // this wording shows only its term: an acknowledgeable REGZ-TERM-MENTION, not a blocker.
   const plain = await checkHome(bulletedBare(['$1,850 a month', '20% down', '30-year term', '6.9% APR, may increase']));
   assert.deepEqual([plain.exit, plain.findings.map((f) => [f.rule, f.evidence.missing])], [1, [[REGZ_TERM_RULE, ['down_payment', 'repayment_terms']]]]);
+});
+
+// ---- round-2 research: a rate stated alone needs the APR (12 CFR §1026.24(c)) --------------------------
+
+const rates = (text) => lintRate(text, RATE.params).map((m) => m.phrase);
+
+test('REGZ-RATE-NO-APR (reg-z-triggers.yaml version 4): confirm, primary, all pages, own params and §1026.24(c) sources', () => {
+  assert.deepEqual([RATE.check, RATE.severity, RATE.confidence, RATE.non_suppressible, RATE.applies_to],
+    [REGZ_PLUGIN_ID, 'confirm', 'primary', true, { pages: ['all'] }], 'acknowledgeable: commentary is not an ad (comment 2(a)(2)-1.ii.E)');
+  assert.deepEqual(Object.keys(RATE.params), ['rate_statements', 'rate_exclusions']);
+  assert.deepEqual([RATE.sources[0].url, RATE.sources[0].evidence_label, RATE.sources[0].locator.startsWith('§1026.24(c)')],
+    ['https://www.consumerfinance.gov/rules-policy/regulations/1026/24/', 'P', true]);
+  assert.deepEqual(RATE.knowledge, ['knowledge/compliance/overview.md']);
+  for (const t of ['#% interest rate', 'rates from #%', 'rates as low as #%', '#% fixed', 'fixed at #%', '#% financing', 'bought down to #%']) {
+    assert.ok(RATE.params.rate_statements.includes(t), t);
+  }
+  for (const bare of ['#% rate', 'rate of #%', '#% interest']) assert.ok(!RATE.params.rate_statements.includes(bare), bare);
+  for (const triggers of Object.values(TRIGGER.params.triggers)) assert.ok(!triggers.some((t) => /\brates?\b/.test(t)), 'a rate is not a §1026.24(d)(1) trigger');
+});
+
+test('lintRate: stated rates of finance charge match, overlapping templates once, as written', () => {
+  assert.deepEqual(rates('Rates from 6.25% this week.'), ['Rates from 6.25%']);
+  assert.deepEqual(rates('A 6.25% interest rate on a 30-year fixed.'), ['6.25% interest rate']);
+  assert.deepEqual(rates('A 30-year fixed at 6.25%.'), ['fixed at 6.25%']);
+  assert.deepEqual(rates('5/1 ARM: 5.5% intro rate.'), ['5.5% intro rate']);
+  assert.deepEqual(rates('Seller credit: bought down to 4.99%!'), ['bought down to 4.99%']);
+  assert.deepEqual(rates('Mortgage rates as low as 5.875 %.'), ['Mortgage rates as low as 5.875 %']);
+  assert.deepEqual(rates('Interest rates from 6% and 5.99% financing.'), ['Interest rates from 6%', '5.99% financing']);
+  assert.deepEqual(rates('Financing at 6.1% interest.'), ['Financing at 6.1%']);
+  const [m] = lintRate('Ask about RATES FROM 6.25%', RATE.params);
+  assert.deepEqual([m.template, m.phrase, m.index], ['rates from #%', 'RATES FROM 6.25%', 10]);
+});
+
+test('lintRate: cap, vacancy, tax, commission, appreciation and other non-credit rates and percentages do not match', () => {
+  for (const t of [
+    'Cap rates from 5.5% on duplexes.', 'Vacancy rate of 4%.', 'Vacancy rates as low as 3%.', 'Property tax rate of 1.1%.',
+    'A 3% commission.', 'Prices are 5% down from last year.', 'Occupancy rates as low as 90%.', 'Buyer agent compensation: 2.5%.',
+    'A 3% rate of appreciation.', 'Appreciation rates from 4% a year.', 'We own a 50% interest in the lot.', 'Rental rates from 2% higher.',
+    'Listed at $420,000.', 'Rent: $2,000 per month.', 'HOA dues $250 per month.', 'Serving Port Alder buyers for 20 years.', '',
+  ]) assert.deepEqual(rates(t), [], t);
+});
+
+const RATE_ACK = { rule: REGZ_RATE_RULE, by: 'Fixture Broker', role: 'broker', date: '2026-12-15', note: 'Market commentary, not an ad for credit.', target: '/posts/market-update/' };
+
+test('check: a rate alone on a home page is REGZ-RATE-NO-APR (confirm, exit 1); with the APR in its block it passes', async () => {
+  const bad = await checkHome('<section><h2>Financing</h2><p>Rates from 6.25% on our featured homes.</p></section>');
+  assert.equal(bad.exit, 1);
+  assert.deepEqual(bad.findings.map((f) => [f.rule, f.severity, f.status]), [[REGZ_RATE_RULE, 'confirm', 'open']]);
+  const [f] = bad.findings;
+  assert.match(f.message, /^The page \/ states "Rates from 6\.25%", a rate, without the "annual percentage rate" \(APR\) in the same block: .*\(12 CFR §1026\.24\(c\)\); if it is market commentary, the broker of record can acknowledge it\.$/);
+  assert.deepEqual(f.evidence, { rates: ['Rates from 6.25%'], missing: ['apr', 'rate_change'], scope: 'section', page_kind: 'home' });
+  assert.equal(f.location.excerpt, 'Rates from 6.25% on our featured homes.');
+  const fixed = await checkHome('<section><p>Today: 6.25% interest rate, fixed rate loans only.</p></section>');
+  assert.deepEqual(fixed.findings.map((x) => [x.rule, x.evidence.missing]), [[REGZ_RATE_RULE, ['apr']]], 'the may-increase fact is not asked for when stated');
+  const ok = await checkHome('<section><p>Rates from 6.25% (6.41% APR); the rate is fixed and will not increase.</p></section>');
+  assert.deepEqual([ok.exit, ok.findings], [0, []]);
+  const aprOnly = await checkHome('<section><p>Rates from 6.25%, 6.41% APR.</p></section>');
+  assert.deepEqual([aprOnly.exit, aprOnly.findings], [0, []], 'an APR with no rate-change fact gives no finding: the fact is required only when true');
+  const sibling = await checkHome('<section><p>Rates from 6.25%.</p></section><section><p>6.41% APR, fixed.</p></section>');
+  assert.deepEqual(sibling.findings.map((x) => [x.rule, x.evidence.scope]), [[REGZ_RATE_RULE, 'section']], 'a sibling block\'s APR does not count');
+  const guards = await checkHome('<section><p>Cap rates from 5.5%; property tax rate of 1.1%; a 3% commission.</p></section>');
+  assert.deepEqual([guards.exit, guards.findings], [0, []]);
+});
+
+test('check: one finding per scope, REGZ-TRIGGER before REGZ-TERM-MENTION before REGZ-RATE-NO-APR', async () => {
+  const term = await checkHome('<section><p>Rates from 6.25% on a 30-year fixed.</p></section>');
+  assert.deepEqual(term.findings.map((f) => [f.rule, f.severity]), [[REGZ_TERM_RULE, 'confirm']]);
+  assert.ok(term.findings[0].evidence.missing.includes('apr'), 'the term finding already asks for the APR');
+  const pay = await checkHome('<section><p>Rates from 6.25%, payments of $1,850.</p></section>');
+  assert.deepEqual([pay.exit, pay.findings.map((f) => [f.rule, f.severity])], [1, [[REGZ_RULE, 'blocker']]]);
+  const split = await checkHome('<section><p>Rates from 6.25%.</p><p>Own it for a payment of $1,850 a month.</p></section>');
+  assert.deepEqual(split.findings.map((f) => f.rule), [REGZ_RULE], 'a rate run and a payment run in one scope: the blocker only');
+  const full = await checkHome(`<section><p>Rates from 6.25%.</p><p>${FULL_TERMS}</p></section>`);
+  assert.deepEqual([full.exit, full.findings], [0, []], 'a full example with its APR covers the rate in the same scope');
+});
+
+test('check: a rate on a post or listing page is held for the broker; a page-targeted acknowledgment clears it, not a blocker', async () => {
+  const para = 'Mortgage rates as low as 5.875% this week, the lowest since spring.';
+  const before = await checkPost(para);
+  for (const r of [before.only, before.full]) {
+    assert.equal(r.exit, 1);
+    assert.deepEqual(r.findings.map((f) => [f.rule, f.severity, f.status, f.location.page, f.evidence.page_kind]),
+      [[REGZ_RATE_RULE, 'confirm', 'open', '/posts/market-update/', 'post']]);
+  }
+  const after = await checkPost(para, [RATE_ACK]);
+  for (const r of [after.only, after.full]) {
+    assert.equal(r.exit, 0);
+    assert.deepEqual(r.findings.map((x) => [x.rule, x.status]), [[REGZ_RATE_RULE, 'acknowledged']]);
+    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'ACK-UNUSED'), []);
+  }
+  const pay = await checkPost('Rates from 6.25%, payments of $1,850.', [RATE_ACK, { ...RATE_ACK, rule: REGZ_RULE }]);
+  assert.deepEqual([pay.only.exit, pay.only.findings.map((f) => [f.rule, f.status])], [1, [[REGZ_RULE, 'open']]]);
+  const listing = await checkHome('<article><h2>14 Heron Way</h2><p>Listed at $420,000. 5.99% financing available.</p></article>');
+  assert.deepEqual(listing.findings.map((f) => [f.rule, f.evidence.rates]), [[REGZ_RATE_RULE, ['5.99% financing']]]);
+});
+
+test('MARKET keeps its single REGZ-TERM-MENTION; regz-payment-no-terms and the good fixtures give no REGZ-RATE-NO-APR', async () => {
+  const market = await checkPost(MARKET);
+  assert.deepEqual(market.only.findings.map((f) => f.rule), [REGZ_TERM_RULE]);
+  for (const [name, site] of [['regz-payment-no-terms', 'harbor-solo-tx'], ['idx-compensation-shown', null], ['tx-good', 'harbor-solo-tx']]) {
+    const args = ['check', fixture(`html/compliance/${name}/dist`), ...(site ? ['--site', fixture(`clients/${site}`)] : []), '--format', 'json'];
+    const r = await main(args, { env: ENV, cwd: REPO_ROOT });
+    assert.deepEqual(JSON.parse(r.stdout).findings.filter((f) => f.rule === REGZ_RATE_RULE), [], name);
+  }
 });

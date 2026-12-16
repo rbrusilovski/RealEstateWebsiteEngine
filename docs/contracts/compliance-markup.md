@@ -385,7 +385,10 @@ Hidden text never discloses. Put a payment or rate example and its disclosures i
 `aside`, `figure` or `table`, in one list of line items (`ul`, `ol`, `dl`: its items are read together, so terms
 listed as bullet points count), in one card item, or in one `div` with no grouping block between. A scope whose only trigger is a term of
 repayment ("30-year fixed" in market commentary) gives the acknowledgeable `REGZ-TERM-MENTION` (confirm)
-instead of the `REGZ-TRIGGER` blocker.
+instead of the `REGZ-TRIGGER` blocker. A stated rate ("Rates from 6.25%") uses the same scope: a scope with a
+rate, no trigger term and no APR in its visible text gives the acknowledgeable `REGZ-RATE-NO-APR` (confirm,
+§1026.24(c)). Each scope gives at most one Reg Z finding, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`,
+`REGZ-RATE-NO-APR`. Put a rate and its APR in one scope, as for a payment example.
 
 ## Helper API
 

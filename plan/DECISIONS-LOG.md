@@ -66,3 +66,16 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
 - **D-011 — 2026-12-15 — IDX rules defined once.** Step 5.1's builder stopped: the plan put the same IDX rule ids in two MLS profiles, but rule ids are unique across all data (`DATA-DUPLICATE-ID`). Options were (A) rules in `_strict-default.yaml` only with per-profile header values, (B) per-MLS rule ids, (C) load only the selected profile's rules. Chose A: no loader or contract change, the plugin needs no edit per new MLS, and every profile gets the strict default's severity (the more conservative call). Plan revision logged in `plan/phase2/PLAN.md`.
 - **D-012 — 2026-12-15 — TX listing-status rule gets its own id.** Step 5.4's builder stopped: the plan defined `LISTING-STATUS-STALE` in both `states/TX.yaml` and a general file (`DATA-DUPLICATE-ID`). Chose the state-prefixed pattern Step 5.3 used for CA (`TX-LISTING-STATUS-STALE` in TX.yaml, general rule with `exclude_states: [TX]`): it keeps the TX rule cited to TX law in the TX file and keeps the state-prefix convention; only expected rule ids change. Plan revision logged in `plan/phase2/PLAN.md`.
 - **D-013 — 2026-12-16 — Ricky approved parallel execution of independent steps and review fixes.** Ricky's message (00:36 UTC, answering the coordinator's offer: "yes, implement this") replaces one-step-at-a-time execution. Independent board steps (no shared files, no dependency on another's output) run at the same time, each with its own coding subagent in a separate git worktree off the phase branch; each is merged back and its own test plus the full suite run on the merged result before `[x]`. Review fix lists are split into groups touching different files, one subagent per group at once; merge, full suite once, then the next round. Every gate stays. Dated amendment added at the top of the planning standard's Executing section (`process/SPEC-planning-standard.md`). First applied to the open round-1 fixes (items 3–7).
+- **D-014 — 2026-12-16 — phase 2 — Reg Z rate statements are held for the broker, not blocked.** Issue research
+  loop on the round-2 research request (C1, pre-existing; `process/phases/phase-2/round-2/research-regz-rate/`
+  findings and implementer verdict "Valid"). 12 CFR §1026.24(c) requires a stated rate of finance charge in an
+  ad to be stated as an APR; a rate is not a §1026.24(d) trigger, and comment 2(a)(2)-1.ii.E makes
+  market-research or educational material that does not solicit business a non-ad, which the text alone cannot
+  tell from an ad. Conservative call: new rule `REGZ-RATE-NO-APR`, severity `confirm` (acknowledgeable;
+  `confidence: primary`), every page kind, one finding per block after `REGZ-TRIGGER` and `REGZ-TERM-MENTION`,
+  so no existing blocker changes and market commentary is never an unacknowledgeable false positive; a confirm
+  still fails `check` until the broker of record acknowledges it. A blocker, or a blocker narrowed by page kind
+  or by offer wording, was rejected for now. The rule cites the CFPB primary sources directly; the niche report
+  (§4.9 finding), N49's wording ("MUST block mortgage payment/rate examples") and the roadmap are left as they
+  are: whether N49 should read "block or hold for confirmation", and whether the niche report gains a §1026.24(c)
+  finding, is the owner's decision.

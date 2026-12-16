@@ -1,6 +1,6 @@
 ---
 title: How the engine handles compliance
-summary: "What the compliance layer checks, where its rules live, what each severity and confidence means, how unsupported states are handled, and the Regulation Z mortgage-term rule, which has no topic file of its own."
+summary: "What the compliance layer checks, where its rules live, what each severity and confidence means, how unsupported states are handled, and the Regulation Z mortgage-term and rate rules, which have no topic file of their own."
 sources:
   - title: "HUD, Advertising and marketing (Fair Housing Act)"
     url: https://hud.gov/program_offices/fair_housing_equal_opp/advertising_and_marketing
@@ -14,12 +14,28 @@ sources:
     url: https://www.consumerfinance.gov/rules-policy/regulations/1026/24/
     evidence_label: P
     retrieved: 2026-12-15
+    locator: "§1026.24(c), (d), (f)(2)"
+  - title: "CFPB, Official Interpretation of Regulation Z §1026.24"
+    url: https://www.consumerfinance.gov/rules-policy/regulations/1026/Interp-24
+    evidence_label: P
+    retrieved: 2026-12-15
+    locator: "comments 24(c)-1, 24(c)-2"
+  - title: "CFPB, Official Interpretation of Regulation Z §1026.2"
+    url: https://www.consumerfinance.gov/rules-policy/regulations/1026/interp-2/
+    evidence_label: P
+    retrieved: 2026-12-15
+    locator: "comments 2(a)(2)-1.ii.E, 2(a)(2)-2"
+  - title: "12 CFR §1014.3 (Regulation N), prohibited representations"
+    url: https://www.law.cornell.edu/cfr/text/12/1014.3
+    evidence_label: P
+    retrieved: 2026-12-15
 last_checked: 2026-12-15
 confidence: primary
-verify_note: "Re-read niche report §4.10 (how a site generator should handle state variation), §4.9 (Regulation Z §1026.24(d)) and §8 (consolidated checklist), and the CFPB page above; confirm the Reg Z trigger terms and required disclosures still match."
+verify_note: "Re-read niche report §4.10 (how a site generator should handle state variation), §4.9 (Regulation Z §1026.24(d)) and §8 (consolidated checklist), §1026.24(c) and (d) on the CFPB page and comments 24(c)-1, 2(a)(2)-1 and 2(a)(2)-2 in the official interpretations above; confirm the Reg Z trigger terms, the rate rule and the required disclosures still match."
 rule_ids:
   - REGZ-TRIGGER
   - REGZ-TERM-MENTION
+  - REGZ-RATE-NO-APR
 ---
 # How the engine handles compliance
 
@@ -83,12 +99,32 @@ advertising rules (license disclosures, team names, required notices) before lau
 down payment, the number of payments or period of repayment, the amount of a payment, or the amount of a
 finance charge) must also state the down payment, the terms of repayment and the "annual percentage
 rate", using that term and noting whether it may increase (12 CFR §1026.24(d), [P]). The engine blocks a
-mortgage payment or rate example unless all the required terms are supplied.
+payment, down-payment or finance-charge example unless all the required terms are in the same block, also
+when a rate is stated with it; a term of repayment stated alone is held as a confirm (below).
 
 `REGZ-TERM-MENTION`: a term of repayment stated alone ("30-year fixed", "360 monthly payments"), with no
 down payment, payment amount or finance charge in the same block, may be market commentary ("the 30-year
 fixed averaged 6.5% this month") rather than an ad for credit. The engine holds it for the broker of
 record (severity confirm): add the disclosures if the text advertises a loan, or acknowledge it in
 `site.yaml` if it is commentary.
+
+`REGZ-RATE-NO-APR`: an ad for credit that states a rate ("Rates from 6.25%", "6.25% interest rate", "5.99%
+financing") must state it as an "annual percentage rate", using that term ("APR" is allowed), and say if it
+may increase; a simple interest rate may appear only with, and no more conspicuously than, the APR (12 CFR
+§1026.24(c), comments 24(c)-1 and 24(c)-2, [P]). A rate is not a §1026.24(d) trigger term, so a rate alone
+does not call for the down payment or the terms of repayment. An adjustable, intro or discounted rate in a
+dwelling-secured ad also needs each rate and how long it applies (§1026.24(f)(2)). Everyone who advertises
+credit must comply, real estate agents and builders too, not only lenders (comment 2(a)(2)-2), but
+market-research or educational material that does not solicit business is not an ad (comment
+2(a)(2)-1.ii.E). The engine cannot tell the two apart from the text, so a rate with no trigger term and no
+APR in its block is held for the broker of record (severity confirm, every page kind): state the APR next to
+the rate ("6.25% interest rate, 6.41% APR") if the text advertises a loan, or acknowledge it in `site.yaml`
+`compliance.acknowledged` if it is commentary. Give the acknowledgment a `target` naming the page: one without
+a target covers every finding of the rule on the site, including a later real rate ad. Cap, vacancy, tax and
+similar rates are not read as rates of finance charge. A rate stated with a trigger term gives that trigger's
+finding (`REGZ-TRIGGER` or `REGZ-TERM-MENTION`, which already ask for the APR), one finding per block.
+
+Regulation N (12 CFR §1014.3, [P]) separately bars misrepresenting any mortgage rate, or using "fixed" for a
+rate or payment that can change; it needs no check of its own here.
 
 State NMLS-ID advertising rules vary and are not encoded.

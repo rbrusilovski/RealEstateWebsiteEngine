@@ -21,8 +21,9 @@ plus kind-specific top-level keys and an optional `rules` list. Validate with `r
   `STAT-STALE` by `compliance.staleness` on every site's content.
 - `compliance/reg-z-triggers.yaml`: the Regulation Z mortgage-ad rules (kind `rules`) checked by
   `compliance.reg-z` (Phase 2): `REGZ-TRIGGER` (blocker: a payment, down-payment or finance-charge example
-  without its disclosures) and `REGZ-TERM-MENTION` (confirm: a term of repayment stated alone, which may be
-  market commentary).
+  without its disclosures), `REGZ-TERM-MENTION` (confirm: a term of repayment stated alone, which may be
+  market commentary) and `REGZ-RATE-NO-APR` (confirm: a rate stated with no trigger term and no APR in its
+  block, 12 CFR §1026.24(c); commentary is acknowledgeable).
 - `compliance/consent.yaml`: the SMS consent markup rules `CONSENT-*` (kind `rules`) checked by
   `compliance.consent` on lead forms that collect a phone number, and the checklist-only 10DLC wording rule
   (Phase 2). `compliance/federal.yaml` also holds `EHO-STATEMENT` (checked by `compliance.eho`) and the

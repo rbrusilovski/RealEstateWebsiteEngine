@@ -342,6 +342,13 @@ for (const [label, variant] of VARIANTS) {
     assert.deepEqual(regz.map((f) => [f.location.page, f.evidence.scope, f.evidence.triggers.map((t) => t.phrase)]), [['/', 'section', ['payment of $1,850']]]);
   });
 
+  test(`regz-rate-no-apr (${label}): still exits 1 with only REGZ-RATE-NO-APR, for the rate without its APR`, async () => {
+    const r = await checkVariant('regz-rate-no-apr', 'harbor-solo-tx', variant);
+    assert.deepEqual([r.exit, r.rules], [1, ['REGZ-RATE-NO-APR']]);
+    const rate = r.report.findings.filter((f) => f.rule === 'REGZ-RATE-NO-APR');
+    assert.deepEqual(rate.map((f) => [f.location.page, f.evidence.scope, f.evidence.rates]), [['/', 'section', ['Rates from 6.25%']]]);
+  });
+
   test(`tx-good with a "Sold" nav link and "New: 412 Heron Way." (${label}): no NAR-12-7; a real sold claim still is`, async () => {
     const edit = (para) => ({
       'index.html': (h) => h.replace('<nav><a href="/contact/">Contact</a></nav>', '<nav><a href="/contact/">Contact</a> <a href="/sold/">Sold</a></nav>')

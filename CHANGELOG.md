@@ -222,6 +222,11 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   `)` closing a `(` separator and at a second `,`, so "Maren Okafor, sales agent, and her managing broker review
   every offer" is no longer a `TX-LICENSE-TITLE` blocker; "Broker", "Owner", "Broker/Owner", "Owner and CEO" and
   "REALTOR®, Broker Associate" still are.
+- Review round 2 research (Reg Z rates): a rate stated with no trigger term and no APR in its block ("Rates from
+  6.25%", "6.25% interest rate", "5.99% financing") gives the new `REGZ-RATE-NO-APR` (confirm, all page kinds,
+  12 CFR §1026.24(c); `reg-z-triggers` 4), which the broker can acknowledge as market commentary; cap, vacancy,
+  tax and similar rates are not read as rates. A rate next to a trigger term keeps that trigger's finding, so no
+  blocker changes (D-014). New golden fixture `regz-rate-no-apr`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
