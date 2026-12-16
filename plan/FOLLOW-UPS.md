@@ -26,6 +26,7 @@ when it is handled; never delete one.
   prominence, Block R size and isolation, NY housing-notice placement "above the fold"), reading their `params`
   from `data/compliance/`, so those rules leave "Rules to confirm" and are checked on computed styles
   (`docs/contracts/check-plugins.md`, reserved producer ids) (from Phase 2 Steps 2.4, 3.4, 3.5, 4.2; step 6.6)
+- (round 3 C3) a `deferred` `browser.prominence` rule for §1026.24(c)/(f) prominence and proximity: a rate no more conspicuous than the APR (comment 24(f)-2).
 
 ## For Phase 6 (from Phase 2)
 - Register the check producer `compliance.legal-pages` for the later-phase rule `NAR-12-11` (privacy statement on
@@ -47,14 +48,33 @@ when it is handled; never delete one.
 ## From Phase 2 review round 2 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-2/judgment.md)
 
 - [x] C1 (wording): `knowledge/compliance/overview.md` Reg Z paragraph: a payment, down payment or finance charge example blocks; a term stated alone is held as confirm (`REGZ-TERM-MENTION`, all page kinds). (done in Phase 2, research loop commit 4c2d0ba, D-014: the `REGZ-TRIGGER` paragraph now says the engine blocks a payment, down-payment or finance-charge example unless all required terms are in the same block, also with a rate, and that a term of repayment stated alone is held as a confirm)
-- [x] C1 (pre-existing): a stated rate alone ("Rates from 6.25%") gives no Reg Z finding; research request in round 2 (see DECISIONS-LOG). (done in Phase 2, research loop commit 4c2d0ba, D-014: new rule `REGZ-RATE-NO-APR` in `reg-z-triggers.yaml` version 4, confirm on every page kind (12 CFR §1026.24(c)), for a rate with no trigger term and no APR in its block; golden fixture `regz-rate-no-apr`; the niche report, N49 wording and roadmap are left to the owner)
+- [x] C1 (pre-existing): a stated rate alone ("Rates from 6.25%") gives no Reg Z finding; research request in round 2 (see DECISIONS-LOG). (done in Phase 2, research loop commit 4c2d0ba, D-014: new rule `REGZ-RATE-NO-APR` in `reg-z-triggers.yaml` version 4, confirm on every page kind (12 CFR §1026.24(c)), for a rate with no trigger term and no APR in its block; golden fixture `regz-rate-no-apr`; the niche report, N49 wording and roadmap: decided in D-014/D-015; wording questions queued)
 - [ ] C3: `broker-checklist.js` imports `STATE_SUPPORT_RULES` / `STATE_SUPPORT_PLUGIN_ID` and an exported fallback warning from `state-support.js`; state and segment support obtained one way; `runner.js` stays generic.
 - [ ] C9 (C14 duplicate): check `report.md`, `report.json` and `broker-checklist.md` with `assertWritableTarget` before any write (CLI and MCP `check`); drop the `broker-checklist.md` exemption in the C13 test.
 - [ ] C10: broker checklist "Not checked" text says "only federal, national and the supported states' rules are" when a supported license state exists.
 - [ ] C11: bound `endsWithNameIn`'s backward skip and cache it per separator; compute whitespace-token bounds once per line for `tokenAround` (pre-existing part); qualify the "linear time" claims in CHANGELOG and `realtor.js`; timing tests for a ~200 KB `realtor-` token and a dot run before a comma.
-- [ ] C13: make `isPageWide` O(1) per call (cache root or page-wide flag per element).
+- [x] C13: make `isPageWide` O(1) per call (cache root or page-wide flag per element). (done in Phase 2, aa93db8)
 - [ ] C15: test the no-follow helper's race path (mock `fs.renameSync`), temp-file cleanup after a failed rename and the non-regular `kindOf` branch.
 - [ ] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence.
 
+## From Phase 2 review round 3 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-3/judgment.md)
+
+- [ ] C6/C17 (nit, pre-existing): a sold heading over a grid naming several listings, or directly in a page-wide block (also `<main><div class="container"><h1>Recently sold</h1>` with one card, and a lone card that is main's whole content), is not read into the cards' blocks. Such a heading should count for every card under it, but it needs an outline/heading-scope design that does not make a hero `h1` with "sold" a non-suppressible blocker (one option: a separate confirm-level rule for heading-derived sold claims). Probes `c6a`, `c6b`, `c6b2`, `c6c`, `c17`, `j_c2`, guard `j_fp_cont_divcard` (round-3 review files). Related: in `c6a` the closed card gets a false `LISTING-STATUS-LABEL`.
+- [ ] Fix 2 out of scope: a sold "ribbon" paragraph beside a card list (not a heading), and bio "sold" text in a shared plain-`div` wrapper with no card element (false `NAR-12-7`).
+- [ ] C11 (nit): add `rates: #%`, `rate: #%`, `rates at #%`, `rate at #%`, `interest rates at #%`, `arm(s) at #%`, guarded by `rate_exclusions` ("tax rate: 1.1%", "vacancy rate: 3%"), with a phrasing table test.
+- [ ] C15 (nit): bound `NUM`'s group repetition (`\d{1,3}(?:,\d{3}){1,5}(?:\.\d+)?`) or add `(?<!\d,)` before a placeholder; timing test with a 200 KB `1,111,…` run through `lintRegZ` and `lintRate`, each under 1 s.
+- [ ] Fix 1 out of scope (pre-existing): ", Sales Agent | Broker" ends the title window at the bar, so a title after a bar inside a comma window is not read.
+- [ ] Fix 3 out of scope: a no-main page shell whose header or footer is not a landmark element, or with a sibling larger than the shell; also a shell nested in one body child (`<body><div id="app">shell + off-canvas nav</div>`).
+- [ ] Fix 5 out of scope (legal reading): whether "100% financing" / "no money down" copy is a §1026.24(d) down-payment trigger for `REGZ-TRIGGER`.
+- [ ] `knowledge/compliance/overview.md` gives "5.99% financing" as a rate-statement example; after fix 5 the engine flags "financing at 5.99%" but not that word order. Reword the example or add the template back with a guard.
+
+### From the Reg Z research loop (D-014; round 3 C3)
+- [ ] §1026.24(f)(3) payment disclosures (each payment; taxes-and-insurance statement).
+- [ ] §1026.24(i)(1) "fixed" in variable-rate ads.
+- [ ] `disclosures.rate_change` accepting "adjustable"/"variable" without a may-increase statement.
+- [ ] Require a page `target` on Reg Z confirm acknowledgments.
+
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).
+- [ ] Niche report §4.9: should it gain a §1026.24(c) [P] finding (a stated rate must be stated as an APR)? (D-015, round 3 C2)
+- [ ] N49: should a stated rate be a blocker on any page kind, instead of the confirm `REGZ-RATE-NO-APR` that holds the site until the broker acknowledges it? (D-015, round 3 C2)

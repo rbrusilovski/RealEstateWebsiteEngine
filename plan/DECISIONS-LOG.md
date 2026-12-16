@@ -77,5 +77,19 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
   still fails `check` until the broker of record acknowledges it. A blocker, or a blocker narrowed by page kind
   or by offer wording, was rejected for now. The rule cites the CFPB primary sources directly; the niche report
   (§4.9 finding), N49's wording ("MUST block mortgage payment/rate examples") and the roadmap are left as they
-  are: whether N49 should read "block or hold for confirmation", and whether the niche report gains a §1026.24(c)
-  finding, is the owner's decision.
+  are; the wording questions are queued for Ricky (D-015).
+- **D-015 — 2026-12-16 — phase 2 — N49 is met for a rate stated alone by a confirm that holds the site.** Review
+  round 3 C2 (should-fix, upheld): D-014 left the N49 reading open. The call: N49's "MUST block … rate examples"
+  is met for a rate stated alone by `REGZ-RATE-NO-APR`, a `confirm` that fails `check` (exit 1) until the broker
+  of record acknowledges it (roadmap §0). A blocker is rejected because comment 2(a)(2)-1.ii.E makes rate
+  commentary that does not solicit business a non-ad, which text cannot tell apart, and a blocker cannot be
+  acknowledged. Severity and confidence unchanged. A3 reading for research-loop facts: a research-loop record
+  whose sources carry `evidence_label: P` is the [P] trace for a fact the niche report does not quote (here
+  `round-2/research-regz-rate/findings.md`; the CFPB §1026.24 page is the niche §4.9 [P] URL). `niche.md`, N49 and
+  the roadmap are unchanged; two wording questions are queued under "Open questions for Ricky" in FOLLOW-UPS.md.
+- **D-016 — 2026-12-16 — phase 2 — a lone list or paragraph that holds the whole body stays page-wide.** Round 3
+  fix 3 (C12) said a lone line block is never a wrapper. Taken literally it breaks round-1 fix C1's assertion
+  that `<body><ul><li>…</li></ul></body>` scopes each item on its own, and would make the whole list one Reg Z
+  scope (looser). Conservative call: a lone `ul`/`ol`/`dl`/`p`/`blockquote` is not a wrapper anywhere below
+  `<body>`, but one directly under `<body>` stays page-wide, so the judged shape (`c12`, a list inside main's
+  container) is fixed and no existing test is weakened. Round 4 reviewers check this reading.

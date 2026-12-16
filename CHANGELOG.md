@@ -227,6 +227,26 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   12 CFR §1026.24(c); `reg-z-triggers` 4), which the broker can acknowledge as market commentary; cap, vacancy,
   tax and similar rates are not read as rates. A rate next to a trigger term keeps that trigger's finding, so no
   blocker changes (D-014). New golden fixture `regz-rate-no-apr`.
+- Review round 3, C5: the TX title window again reads a list of titles after a further comma ("Maren Okafor,
+  Founder, Broker", "…, Sales Agent, Owner") and joins "and"/"or" before a prohibited label ("…, sales agent and
+  broker"), while round 2's prose cases ("…, sales agent, and her managing broker review…") stay clean.
+- Review round 3, C8 (and C16): listing blocks stop growing at the card (`li`, `dd`, `article`, `section`,
+  `aside`); past it they take in only an item around the card or a block whose other children are headings, so
+  an agent bio's "sold" beside a listing card no longer gives `NAR-12-7`. The grid test proves one block per card.
+- Review round 3, C7 and C12: on a page with no `main`, the one page shell (its own header and footer, more than
+  half the text) beside an off-canvas nav or sidebar is the root wrapper again, so `FL-IDENTITY` no longer fails
+  open; the no-op page-landmark rule is removed. A lone list, `p` or `blockquote` below `<body>` is no longer a
+  page-wide wrapper (one directly under `<body>` still is, D-016).
+- Review round 3, C9 and C14: a decorative icon (`alt=""`, `role="presentation"`/`"none"`, `aria-hidden`) or a
+  single block holding no blocks no longer splits a list item from its list, so a fully disclosed terms list gives
+  no `REGZ-TRIGGER`. `isLineItem` is cached per item (an 8,000-paragraph item: 24 s to about 30 ms).
+- Review round 3, C10 (and C18): `REGZ-RATE-NO-APR` no longer fires on fee, commission, escalation or
+  loan-to-value copy ("a 1.5% fixed fee", "commission is fixed at 2.5%", "100% financing"): the loose templates
+  `#% fixed`, `fixed at #%` and `#% financing` are replaced by `rate (is) fixed at #%`, `rates fixed at #%` and
+  `#% fixed for # years`; `rate_exclusions` gains fee, fees, price and dues and matches plurals;
+  `reg-z-triggers` 5. New tests cover an APR stated elsewhere in the block and the MCP lookups.
+- Review round 3, C2: D-015 records that N49 is met for a rate stated alone by the `REGZ-RATE-NO-APR` confirm,
+  which holds the site until the broker acknowledges it; two wording questions are queued for the owner.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
