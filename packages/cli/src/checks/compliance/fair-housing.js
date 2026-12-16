@@ -31,13 +31,19 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Space and hyphen runs inside a phrase match any run of white space or hyphens. */
 const SEP = '[\\s\\-\\u2010\\u2011\\u2013\\u2014]+';
 
+/** Matches nothing: the pattern of a phrase with no word parts (R5-C13). */
+const NEVER = '(?!)';
+
 /**
- * A whole-word, case- and accent-insensitive pattern for a term or guard phrase.
+ * A whole-word, case- and accent-insensitive pattern for a term or guard phrase. A phrase with no word parts (only
+ * white space and hyphens or dashes, such as a full name "-") matches nothing: never the empty string, which would
+ * match everywhere and stall a loop over its matches (R5-C13).
  * @param {string} phrase
  * @returns {RegExp}
  */
 export function phrasePattern(phrase) {
   const parts = fold(phrase).trim().split(/[\s\-‐‑–—]+/).filter(Boolean).map(escapeRe);
+  if (parts.length === 0) return new RegExp(NEVER, 'gu');
   return new RegExp(`(?<![\\p{L}\\p{N}])${parts.join(SEP)}(?![\\p{L}\\p{N}])`, 'gu');
 }
 

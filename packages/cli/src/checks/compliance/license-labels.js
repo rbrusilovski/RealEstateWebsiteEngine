@@ -79,9 +79,9 @@ const LABEL_PARTS = new Set(['licensee', 'license-type', 'title']);
  * its identity line, else the first one after it; a `licensee` part naming the person gives its text beyond the
  * name), and `out` the elements whose text the page rule takes out: every marked part other than `licensee`,
  * `license-type` and `title`, every `licensee` part naming one of the site's people, and every `license-type` or
- * `title` part with an owner in its line, whoever that owner is. A `licensee` part naming no one the site knows and
- * a `license-type` or `title` part with no `licensee` in its line have no owner to judge them, so their text stays
- * in the page rule's text (fail closed).
+ * `title` part whose owner names one of them. A `licensee` part naming no one the site knows, a `license-type` or
+ * `title` part owned by such a part, and one with no `licensee` in its line have no person to judge them, so their
+ * text stays in the page rule's text (fail closed, R5-C14).
  * @param {any} page
  * @param {Array<{ name: string }>} people every person of the site with a name
  * @returns {{ owned: Array<{ person: any, part: string, text: string, element: any }>, out: Set<any> }}
@@ -106,8 +106,10 @@ function markedLabels(page, people) {
       for (const t of line.parts[part] ?? []) {
         const before = licensees.filter((p) => offset(p.element) < offset(t.element));
         const owner = before.length > 0 ? before[before.length - 1] : licensees[0];
-        out.add(t.element);
+        // Taken out of the page text only when its owner names one of the site's people, who then judge it; an owner
+        // naming no one leaves the text on the page, like the unknown licensee part itself (fail closed, R5-C14).
         for (const person of people.filter((p) => namesPerson(owner.text, p.name))) {
+          out.add(t.element);
           owned.push({ person, part, text: t.text, element: t.element });
         }
       }
@@ -155,8 +157,8 @@ function firstSegments(text, person) {
   for (const line of text.split('\n')) {
     const folded = fold(line);
     const src = folded.length === line.length ? line : folded;
-    re.lastIndex = 0;
-    for (let m = re.exec(folded); m; m = re.exec(folded)) {
+    // matchAll steps past a zero-length match, so no name pattern can stall here (R5-C13).
+    for (const m of folded.matchAll(re)) {
       const seg = firstSegment(src.slice(m.index + m[0].length));
       if (seg) out.push(seg);
     }

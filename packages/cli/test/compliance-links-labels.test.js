@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { execFile } from 'node:child_process';
 import { parse as parseYaml } from 'yaml';
 import { main } from '../src/main.js';
 import {
@@ -390,6 +391,16 @@ test('TX titles (rounds 2-4 table): the first segment and marked title parts blo
     // A title part with no licensee in its line has no owner to judge it, so its text stays on the page (fail closed).
     const orphan = await run('<p>Maren Okafor <span data-re-identity="title">Broker</span></p>');
     assert.deepEqual([orphan.exit, orphan.titles], [1, [[C, 'broker', 'unmarked']]]);
+    // R5-C14: a title or license-type part whose owner licensee part names no one the site knows ("Maren" alone) is
+    // judged for no one, so its text stays on the page (fail closed): the twin, as for the same line unmarked.
+    const unmarkedShort = await run('<h2>Maren Okafor</h2><p>Maren · Broker</p>');
+    assert.deepEqual([unmarkedShort.exit, unmarkedShort.titles], [1, [[C, 'broker', 'unmarked']]]);
+    for (const part of ['title', 'license-type']) {
+      const unknown = await run(`<h2>Maren Okafor</h2><p data-re-identity="line"><span data-re-identity="licensee">Maren</span> · <span data-re-identity="${part}">Broker</span></p>`);
+      assert.deepEqual([unknown.exit, unknown.titles], [1, [[C, 'broker', 'unmarked']]], part);
+      const knownOwner = await run(`<h2>Maren Okafor</h2><p data-re-identity="line"><span data-re-identity="licensee">Maren Okafor</span> · <span data-re-identity="${part}">Broker</span></p>`);
+      assert.deepEqual([knownOwner.exit, knownOwner.titles], [1, [[B, 'broker', 'marked']]], part);
+    }
   } finally { removeCopy(site); }
 });
 
@@ -431,6 +442,45 @@ test('NY license types: prohibited labels flag, plain "broker" only for an assoc
     const r = await checkPages({ 'index.html': nyPage(base) }, site);
     assert.deepEqual(r.findings.map((f) => [f.location.field, f.evidence.label]), [['/role_title', 'sales associate']]);
   } finally { removeCopy(site); }
+});
+
+// R5-C13: a person whose full name folds to separators only has no word to match; the check must not hang on the
+// empty match (firstSegments looped on it) and must report no title for that person. Each check runs in a child
+// process with a time limit, so a regression fails this test instead of hanging the suite.
+test('TX and NY titles: a full name with no word parts ("-", "–", "- -") names no one and cannot hang check', async () => {
+  const BIN = path.join(REPO_ROOT, 'packages/cli/bin/re-engine.js');
+  const spawnCheck = (dist, site) => new Promise((resolve) => {
+    execFile(process.execPath, [BIN, 'check', dist, '--site', site, '--format', 'json'], {
+      cwd: REPO_ROOT, env: { ...process.env, ...ENV }, encoding: 'utf8', timeout: 20_000, killSignal: 'SIGKILL', maxBuffer: 1 << 26,
+    }, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
+  });
+  const findingsOf = (r, what) => {
+    assert.equal(r.error?.killed ?? false, false, `${what}: check did not finish within 20 s`);
+    assert.ok([undefined, 1].includes(r.error?.code), `${what}: ${r.stderr}`);
+    return JSON.parse(r.stdout).findings.filter((f) => IDS.has(f.rule));
+  };
+  const nyDist = fs.mkdtempSync(path.join(os.tmpdir(), 're-links-'));
+  const copies = [];
+  try {
+    fs.mkdirSync(path.join(nyDist, 'about'));
+    fs.writeFileSync(path.join(nyDist, 'index.html'), html(nyPage(`${NY_NOTICE} ${NY_BROKER}`)));
+    fs.writeFileSync(path.join(nyDist, 'about/index.html'), html(nyPage('Desmond Pike - sales associate - Broker - and a team lead.')));
+    // One name at a time, its TX and NY checks side by side (two child processes at most).
+    for (const name of ['-', '–', '- -']) {
+      const tx = copyFixture(TX);
+      const ny = copyFixture(NY);
+      copies.push(tx, ny);
+      editYaml(path.join(tx, 'content/people/maren-okafor.md'), (doc) => { doc.set('full_name', name); });
+      editYaml(path.join(ny, 'content/people/desmond-pike.md'), (doc) => { doc.set('full_name', name); });
+      const [t, n] = await Promise.all([spawnCheck(fixture('html/compliance/tx-good/dist'), tx), spawnCheck(nyDist, ny)]);
+      const own = (r, what, person) => findingsOf(r, what).filter((f) => f.evidence?.person === person && f.location?.root === 'dist');
+      assert.deepEqual(own(t, `TX "${name}"`, 'maren-okafor'), [], `TX "${name}"`);
+      assert.deepEqual(own(n, `NY "${name}"`, 'desmond-pike'), [], `NY "${name}"`);
+    }
+  } finally {
+    for (const c of copies) removeCopy(c);
+    fs.rmSync(nyDist, { recursive: true, force: true });
+  }
 });
 
 test('scope: NY checklist and placement rules are listed for NY sites only; a TX site gets no NY finding; skipped without --site', async () => {

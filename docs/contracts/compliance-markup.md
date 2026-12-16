@@ -179,7 +179,9 @@ them (`labelMatches`, the rule's `params.prohibited`):
   no twin), when the page has no blocker for that person and label; one per person and label per page, located at
   the page, `evidence.reading: 'unmarked'`. Fail closed: a `license-type` or `title` part with no marked
   `licensee` in its line, and a `licensee` part naming none of the site's people, have no owner to judge them, so
-  their text stays in the page text the twin reads. So "Maren Okafor, Founder, Broker" in prose and
+  their text stays in the page text the twin reads. So does a `license-type` or `title` part whose owning
+  `licensee` part names none of them ("Maren · Broker" marked, with licensee part "Maren"): a marked `license-type`
+  or `title` part is taken out only when its owner names one of the site's people. So "Maren Okafor, Founder, Broker" in prose and
   "<h3>Maren Okafor</h3><p>Broker</p>" ask; "Sponsoring Broker: Tidewater Lane Realty LLC" inside the marked
   `brokerage` part and "Sponsored by Tidewater Lane Realty LLC" pass. Known cost (D-018, D-020): a label word in prose on such a page ("Maren Okafor helps owners ...") is a
   confirm.
