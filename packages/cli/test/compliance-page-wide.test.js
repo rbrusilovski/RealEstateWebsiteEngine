@@ -83,10 +83,15 @@ test('isPageWide: html, body, main, role=main, their ancestors, ancestors of pag
   </div></div><script>var a = 1;</script></body></html>`);
   for (const id of ['app', 'page']) assert.equal(isPageWide(byId(p, id)), true, id);
   for (const id of ['head', 'nav', 'content', 'sec', 'p1', 'art', 'ah', 'foot', 'fnav', 'fp']) assert.equal(isPageWide(byId(p, id)), false, id);
-  // A page landmark makes its ancestors page-wide, not itself; a nav inside the page footer is not a page landmark.
+  // A page landmark is not page-wide itself; a nav inside the page footer is not a page landmark. A nav in a
+  // div beside other page content is not at the page's top, so it does not make that div page-wide (review
+  // round 2, C7); as the root wrapper (its sibling is small) the div is page-wide.
   const lone = pageFromHtml('<body><div id="w"><nav id="n">Menu</nav><p>a</p></div><p>b</p></body>');
-  assert.equal(isPageWide(byId(lone, 'w')), true);
+  assert.equal(isPageWide(byId(lone, 'w')), false);
   assert.equal(isPageWide(byId(lone, 'n')), false);
+  const root = pageFromHtml('<body><div id="w"><nav id="n">Menu</nav><p>Homes along the marsh, street by street.</p></div><p>b</p></body>');
+  assert.equal(isPageWide(byId(root, 'w')), true);
+  assert.equal(isPageWide(byId(root, 'n')), false);
   const role = pageFromHtml('<body><div id="r" role="main"><div id="inner"><p>a</p></div></div><div id="side"><div id="m"><main>m</main></div></div><p>tail</p></body>');
   // The lone wrapper inside role=main holds its whole content (review round 2, C5).
   for (const [id, want] of [['r', true], ['inner', true], ['side', true], ['m', true]]) assert.equal(isPageWide(byId(role, id)), want, id);
@@ -143,6 +148,19 @@ test('isPageWide: with no main, the wrapper below <body> may have small siblings
   // The far brokerage name and the phone link in the content meet only at the wrapper, so they are not adjacent.
   const far = pageFromHtml(`<body><a href="#c">Skip to content</a><div class="page"><div><p id="tel"><a href="tel:5125550100">Call</a></p></div><div><p id="name">Harbor Realty LLC</p></div></div></body>`);
   assert.equal(adjacent(byId(far, 'tel'), byId(far, 'name')), false);
+});
+
+test('isPageWide: a header, footer or nav is a page landmark only under <body> or the root wrapper chain (review round 2, C7)', () => {
+  // No main: a card's own header and a testimonial's footer do not make the card (or the content) page-wide.
+  const p = pageFromHtml(`<body><div id="content"><div id="card"><header><h2>Financing example</h2></header><p>a</p><p>b</p></div>
+    <div id="quote-card"><blockquote><p>They found us a house.</p><footer>— Jo</footer></blockquote><p>c</p></div>
+    <ul id="list"><li><header>h</header><p>d</p></li></ul><figure id="fig"><img alt="x"><figcaption><nav>n</nav></figcaption></figure>
+    <form id="form"><header>Write to us</header><textarea></textarea></form></div><p>${'Long text outside the content. '.repeat(5)}</p></body>`);
+  for (const id of ['content', 'card', 'quote-card', 'list', 'fig', 'form']) assert.equal(isPageWide(byId(p, id)), false, id);
+  // At the page's top (under <body> or a root wrapper) a landmark bounds the content but is not page-wide itself.
+  const top = pageFromHtml('<body><a href="#c">Skip to content</a><div id="page"><header id="h">Brand <nav id="n">Menu</nav></header><div id="mid"><p>Our homes along the marsh, street by street.</p></div><footer id="f">f</footer></div></body>');
+  assert.equal(isPageWide(byId(top, 'page')), true);
+  for (const id of ['h', 'n', 'mid', 'f']) assert.equal(isPageWide(byId(top, id)), false, id);
 });
 
 test('adjacent: a root wrapper is page-wide, so things on either side of it are not adjacent', () => {
@@ -223,6 +241,23 @@ of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>
     });
     assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
     assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  });
+}
+
+// ---- review round 2, C7: a card's own header is not a page landmark ------------------------------------
+
+const CARD = `<div class="card"><header><h2>Financing example</h2></header>
+<p>14 Heron Way, Port Alder: own it for a payment of $2,388 a month.</p>
+<p>Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments
+of $2,388. 6.875% APR. The rate is fixed and will not increase.</p></div>
+`;
+for (const [label, variant] of [['as built', (h) => h], ['no main', noMain], ['wrapper div and no main', (h) => wrap(noMain(h))], ['skip link and no landmarks', (h) => skipLink(noLandmarks(h))]]) {
+  test(`a fully disclosed financing card with its own <header> (${label}): no REGZ-TRIGGER`, async () => {
+    const r = await checkVariant('regz-payment-no-terms', 'harbor-solo-tx', variant, {
+      'index.html': (h) => h.replace(/<section>[\s\S]*<\/section>\n/, CARD),
+    });
+    assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+    assert.deepEqual([r.exit, r.rules], [0, []]);
   });
 }
 

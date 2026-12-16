@@ -331,9 +331,11 @@ makes the whole page one block. An element is page-wide when it is:
 - `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
 - an ancestor of a `main` element or of an element with `role="main"`;
 - an ancestor of a **page landmark**: a `header`, `footer` or `nav` (or an element with the ARIA role
-  `banner`, `contentinfo` or `navigation`) that sits inside no `article`, `aside`, `main`, `nav`, `section`,
-  `header`, `footer` or `role="main"` element. The landmark itself is not page-wide (a page footer stays one
-  block), and a `nav` inside the page header or footer is part of that landmark, not a landmark of its own;
+  `banner`, `contentinfo` or `navigation`) whose parent is `<body>` or an element on the root wrapper chain
+  (below). The landmark itself is not page-wide (a page footer stays one block). A `nav` inside the page header
+  or footer is part of that landmark, and a card's own `header`, a `blockquote`'s `footer` or a `header` inside
+  an `li`, `figure` or `form` is part of its block: none of them makes its ancestors page-wide (review round 2,
+  C7);
 - a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
   (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
   neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
@@ -341,14 +343,15 @@ makes the whole page one block. An element is page-wide when it is:
   `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
   `article` in `main` stays narrower than the page.
 
-On a page with no `main` and no `role="main"`, the lone wrappers below `<body>` (the **root wrapper chain**)
-may have small visible siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href="#..."`,
+The **root wrapper chain** is the chain of lone wrappers from `<body>` down, stopping at a `main` or
+`role="main"` element. On a page with no `main` and no `role="main"`, the wrappers on it may have small visible
+siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href="#..."`,
 or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
 cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
 visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
 text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). Such
 a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
-holds a landmark or is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
+is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
 is resolved once per page; `isPageWide` then answers in constant time.
 
 `nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common

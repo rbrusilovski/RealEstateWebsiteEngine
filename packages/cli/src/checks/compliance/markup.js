@@ -36,10 +36,9 @@ const LINE_BLOCKS = new Set([
   'address', 'blockquote', 'caption', 'dl', 'dt', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hgroup', 'ol',
   'p', 'pre', 'summary', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
 ]);
-/** Page landmarks: a header, footer or nav (or the ARIA role) outside every sectioning element and other landmark. */
+/** Landmarks: a header, footer or nav (or the ARIA role); a page landmark is one at the page's top (`isPageLandmark`). */
 const LANDMARK_TAGS = new Set(['header', 'footer', 'nav']);
 const LANDMARK_ROLES = new Set(['banner', 'contentinfo', 'navigation']);
-const LANDMARK_BOUNDS = new Set(['article', 'aside', 'main', 'nav', 'section', 'header', 'footer']);
 
 // URL-path heuristics, first match wins (contract § Page kinds). The path is lower-cased first.
 const END = '(?:/(?:index\\.html?)?|\\.html?)?$';
@@ -360,12 +359,15 @@ export function nearestCommonBlock(a, b) {
 const roleOf = (el) => lower(attr(el, 'role'));
 const isMainEl = (el) => el.tagName === 'main' || roleOf(el) === 'main';
 
-function isPageLandmark(el) {
-  if (!LANDMARK_TAGS.has(el.tagName) && !LANDMARK_ROLES.has(roleOf(el))) return false;
-  for (let n = el.parentNode; n && n.tagName; n = n.parentNode) {
-    if (LANDMARK_BOUNDS.has(n.tagName) || roleOf(n) === 'main' || LANDMARK_ROLES.has(roleOf(n))) return false;
-  }
-  return true;
+/**
+ * A page landmark: a `header`, `footer` or `nav` (or the ARIA role `banner`, `contentinfo`, `navigation`) whose
+ * parent is `<body>` or on the root wrapper chain (`chain`, from `pageWideSet`). A card's `header`, a quote's
+ * `footer` or a `nav` inside the page header is part of its own block, not a page landmark (review round 2, C7).
+ */
+function isPageLandmark(el, body, chain) {
+  if (!isLandmarkTag(el)) return false;
+  const parent = el.parentNode;
+  return !!parent && (parent === body || chain.has(parent));
 }
 
 /** Whether a node shows anything: visible non-blank text or `alt` text, outside hidden and never-text elements. */
@@ -467,7 +469,7 @@ function pageWideSet(root) {
   const above = (el, self) => { for (let n = self ? el : el.parentNode; n && n.tagName; n = n.parentNode) set.add(n); };
   for (const el of all) {
     if (isMainEl(el)) above(el, true);
-    else if (isPageLandmark(el)) above(el, false);
+    else if (isPageLandmark(el, body, chain)) above(el, false);
   }
   for (const n of chain) set.add(n);
   // A lone wrapper holds the whole visible content of a page-wide element (`<main><div class="container">
@@ -486,14 +488,14 @@ function pageWideSet(root) {
 /**
  * Whether an element is page-wide, too wide to make two things in it adjacent (contract § Adjacency and block
  * scope): `html`, `body`, `main` or an element with `role="main"`; any element containing one of those or a page
- * landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`, outside every
- * `article`, `aside`, `main`, `nav`, `section` and other landmark); and any lone wrapper: an element, neither a
- * grouping block nor a landmark, that holds the whole visible content of `<body>` or of a page-wide element
- * (`<div id="app">`, `<main><div class="container"><div class="row">` ...), down every chain of them. On a page
- * with no `main` or `role="main"`, the wrappers below `<body>` may have small visible siblings (a skip link to an
- * in-page anchor, a cookie or announcement bar, a `dialog` / `role="dialog"` / `alertdialog`, or a node with at
- * most a tenth of the body's visible text) and must hold more than half of the body's visible text.
- * O(1) per call once the page is resolved.
+ * landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`, whose parent
+ * is `<body>` or on the root wrapper chain: the lone wrappers from `<body>` down to a main); and any lone wrapper:
+ * an element, neither a grouping block nor a landmark, that holds the whole visible content of `<body>` or of a
+ * page-wide element (`<div id="app">`, `<main><div class="container"><div class="row">` ...), down every chain
+ * of them. On a page with no `main` or `role="main"`, the wrappers below `<body>` may have small visible siblings
+ * (a skip link to an in-page anchor, a cookie or announcement bar, a `dialog` / `role="dialog"` / `alertdialog`,
+ * or a node with at most a tenth of the body's visible text) and must hold more than half of the body's visible
+ * text. O(1) per call once the page is resolved.
  */
 export function isPageWide(el) {
   if (!el?.tagName) return false;
