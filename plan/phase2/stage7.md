@@ -133,7 +133,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
         apart from the new unit tests)
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -193,7 +193,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] `test/fixture-hygiene` and `phase-2.sh` B3 still pass
   - [ ] No regressions: regression gate passes
   - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -253,7 +253,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] Data versions bumped once each; knowledge notes and CHANGELOG updated
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (plugin source files changed)
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
