@@ -93,6 +93,8 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
   scope (looser). Conservative call: a lone `ul`/`ol`/`dl`/`p`/`blockquote` is not a wrapper anywhere below
   `<body>`, but one directly under `<body>` stays page-wide, so the judged shape (`c12`, a list inside main's
   container) is fixed and no existing test is weakened. Round 4 reviewers check this reading.
+  *Superseded 2026-12-16 (Stage 7):* D-017/D-018 replaced the page-wide scope with explicit marks and two
+  fixed readings, and Step 7.9 removed the page-wide code; this reading no longer applies (review round 5, C6).
 - **D-017 — 2026-12-16 — phase 2 — Ricky approved switching Phase 2 scope detection to explicit marks, with
   confirm findings for unmarked pages.** Ricky's message (2026-12-16 04:28Z: "Change the approach"). Why: four
   review rounds kept finding blockers caused by guessing from arbitrary HTML which text belongs together (the
