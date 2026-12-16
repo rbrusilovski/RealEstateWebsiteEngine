@@ -302,15 +302,15 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     `regz-rate-no-apr` only `REGZ-RATE-NO-APR`, `regz-unmarked-split` only `REGZ-TRIGGER-UNMARKED`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `grep -n "adScope\|scopeBlock" packages/cli/src/checks/compliance/reg-z.js` prints nothing; one
+  - [x] Test passes (pass signal observed)
+  - [x] `grep -n "adScope\|scopeBlock" packages/cli/src/checks/compliance/reg-z.js` prints nothing; one
         `textRuns` definition left in `packages/cli/src` (markup.js)
-  - [ ] `data-files.md` updated; reg-z-triggers version 7; CHANGELOG line recorded under Notes
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] `data-files.md` updated; reg-z-triggers version 7; CHANGELOG line recorded under Notes
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 145/145. Branch commits aef78af and fix 8e57dd5 (MCP lookup test pinned reg-z-triggers 6; plan-review gap: packages/mcp/test/lookup.test.js added to the step's files), merge 7f225df. Files: reg-z-triggers.yaml (v7), data-files.md, reg-z.js, compliance-free-regz.test.js, compliance-scope-regz.test.js, both goldens (version line), lookup.test.js, fixture-marks.test.js (import), new fixture regz-unmarked-split. Wave B suite on phase-2 at edfecc4: npm test exit 0 (992 tests, 991 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.71 / 94.06 / 98.77); claude plugin validate . Validation passed.
+- **Notes:** reg-z.js re-exports textRuns from markup.js (only one definition); Step 7.9/7.10 may drop the re-export. The c14 timing test measures CPU time (wall time failed under shared load). A data-re-ad on an inline element is not seen (gets the stricter unmarked reading). The scopeBlock line-item test calls scopeBlock directly until 7.9. CHANGELOG (for 7.10): compliance.reg-z takes each ad's scope only from data-re-ad marks; outside them it reads the run and the page, reporting REGZ-TRIGGER-UNMARKED where they disagree; rate exclusions apply only across spaces or hyphens and add escalation, increase and listing (reg-z-triggers v7).
 
 ## Step 7.5: Listing blocks from listing marks and groups; two readings outside them
 - **Goal:** `compliance.listings` takes listing blocks only from `data-re-listing` marks (with their
@@ -357,15 +357,15 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     `LISTING-SOLD-ROLE`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `grep -n "takesIn\|CARD_BOUNDARIES\|HEADING_LIKE\|isPageWide" packages/cli/src/checks/compliance/listings.js`
+  - [x] Test passes (pass signal observed)
+  - [x] `grep -n "takesIn\|CARD_BOUNDARIES\|HEADING_LIKE\|isPageWide" packages/cli/src/checks/compliance/listings.js`
         prints nothing
-  - [ ] CHANGELOG line recorded under Notes
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] CHANGELOG line recorded under Notes
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 89/89; tx-good passes, sold-without-role gives only LISTING-SOLD-ROLE. Branch commit 59ccad3, merge 451b939. Files: listings.js, compliance-listings.test.js, compliance-scope-listings.test.js, new fixtures sold-heading-unmarked ([NAR-12-7-UNMARKED]) and sold-group-marked ([NAR-12-7]). Wave B suite on phase-2 at edfecc4: npm test exit 0 (992 tests, 991 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.71 / 94.06 / 98.77); claude plugin validate . Validation passed.
+- **Notes:** Page-wide reading cached per page (2,000 mentions about 1.4 s). Card helper's <ul> in compliance-listings.test.js is now a group. Probe results match the seeds (c6a, c17: three twins; c6b, c6b2, c6c, j_c2, j_c4, c8 shapes, j_fp_*, r4_l1–r4_l5, r4_i1: NAR-12-7-UNMARKED). Known cost (D-018): any sold word on the page makes an unmarked active-listing mention a twin. CHANGELOG (for 7.10): compliance.listings takes listing blocks only from data-re-listing cards and their data-re-listing-group text, reads unmarked listing mentions run by run with the narrow and wide readings, flags ungrouped cards, and no longer grows blocks or reads a listing page whole (D-018, D-021).
 
 ## Step 7.6: FL identity next to contact points from contact areas; two readings outside them
 - **Goal:** `compliance.identity`'s contact-points placement (`FL-IDENTITY`) takes each contact point's scope
@@ -395,14 +395,14 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     results.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `grep -n "adjacent" packages/cli/src/checks/compliance/identity.js` prints nothing
-  - [ ] CHANGELOG line recorded under Notes
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] Test passes (pass signal observed)
+  - [x] `grep -n "adjacent" packages/cli/src/checks/compliance/identity.js` prints nothing
+  - [x] CHANGELOG line recorded under Notes
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 59/59; fl-good, fl-team-banned-word, realtor-non-member unchanged. Branch commit 9f31eb4, merge 94902b5. Files: identity.js, compliance-identity.test.js, compliance-scope-identity.test.js, new fixture fl-contact-unmarked ([FL-IDENTITY-UNMARKED]). Wave B suite on phase-2 at edfecc4: npm test exit 0 (992 tests, 991 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.71 / 94.06 / 98.77); claude plugin validate . Validation passed.
+- **Notes:** Builder's phase-1 runs failed only on the J2-11 timing test (findings-cap.test.js, 10 s budget) under load average 15–21; it passes in the boss's wave suite. c7a, c7b, j_c7_sidebar now expect FL-IDENTITY-UNMARKED unmarked, pass with a contact area, FL-IDENTITY with the brokerage outside the area. Two sibling <p>s now give the twin; brokerage text directly in <main> beside the link passes (main's own run). CHANGELOG (for 7.10): compliance.identity takes each contact point's FL-IDENTITY scope only from data-re-contact-area or identity-line marks; outside them it reads the run and the page, giving FL-IDENTITY-UNMARKED when the brokerage is only elsewhere. New fixture fl-contact-unmarked.
 
 ## Step 7.7: SMS consent disclosure and altered images from marks; two readings outside them
 - **Goal:** `compliance.consent` and `compliance.altered-images` take their scope from marks
@@ -439,15 +439,15 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     `altered-ca-no-original` and `altered-tx-no-original` keep their results.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `grep -n "isPageWide\|adjacent" packages/cli/src/checks/compliance/consent.js
+  - [x] Test passes (pass signal observed)
+  - [x] `grep -n "isPageWide\|adjacent" packages/cli/src/checks/compliance/consent.js
         packages/cli/src/checks/compliance/altered-images.js` prints nothing
-  - [ ] CHANGELOG line recorded under Notes
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] CHANGELOG line recorded under Notes
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 72/72. Branch commit 8089861, merge c033159. Files: consent.js, altered-images.js, compliance-altered.test.js, compliance-eho-consent.test.js, compliance-scope-altered.test.js, new fixtures consent-disclosure-unmarked and altered-ca-unmarked. Wave B suite on phase-2 at edfecc4: npm test exit 0 (992 tests, 991 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.71 / 94.06 / 98.77); claude plugin validate . Validation passed.
+- **Notes:** Plan said cove-team-ca for altered-ca-unmarked, which has no content images: the fixture uses site: ./site, a copy of cove-team-ca without intake.yaml plus a manual active listing with a staged photo. A disclosure in a <p> beside the box, a disclosure elsewhere in the form, and a captioned unmarked <figure> now give the twin. CHANGELOG (for 7.10): compliance.consent and compliance.altered-images take their scope from data-re-consent-disclosure and data-re-altered containers; outside them a part missing only from the narrow reading gives CONSENT-SMS-DISCLOSURE-UNMARKED or CA-ALTERED-IMAGE-UNMARKED (ALTERED-IMAGE keeps its id, read unmarked), with new fixtures consent-disclosure-unmarked and altered-ca-unmarked (D-017, D-018, A26).
 
 ## Step 7.8: License titles from title marks, the first segment and the page
 - **Goal:** `compliance.license-labels` blocks a prohibited label only when it is in a marked licensee,
@@ -489,14 +489,14 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     `ny-good` pass.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `grep -n "titleWindow\|TITLE_WINDOW_WORDS\|PROSE_WORDS" -r packages/` prints nothing
-  - [ ] CHANGELOG line recorded under Notes
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] Test passes (pass signal observed)
+  - [x] `grep -n "titleWindow\|TITLE_WINDOW_WORDS\|PROSE_WORDS" -r packages/` prints nothing
+  - [x] CHANGELOG line recorded under Notes
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 45/45; grep for titleWindow|TITLE_WINDOW_WORDS|PROSE_WORDS in packages/ prints nothing. Branch commit f0e0680, merge edfecc4. Files: license-labels.js, compliance-links-labels.test.js, new fixtures tx-title-unmarked and tx-title-marked. Wave B suite on phase-2 at edfecc4: npm test exit 0 (992 tests, 991 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.71 / 94.06 / 98.77); claude plugin validate . Validation passed.
+- **Notes:** Fail-closed beyond the contract: a title or license-type part with no licensee in its line, or a licensee part naming no known person, stays in the twin's page text. On a shared NY page, Desmond Pike's first segment is his blocker and also gives Nora Albright the twin (D-020 known cost). phase-1.sh A1 reinstalls node_modules, so tests run beside it in the same worktree fail. CHANGELOG (for 7.10): compliance.license-labels blocks a prohibited title only in a marked licensee, license-type or title part or as the whole first segment after the name, and reports any other prohibited label on a page naming the licensee as TX-LICENSE-TITLE-UNMARKED / NY-LICENSE-TYPE-UNMARKED; the title window is removed (D-020).
 
 ## Step 7.9: Regression table over the review probes; page-wide heuristic retired
 - **Goal:** one test runs every round 2–4 review probe marked and unmarked against recorded results and every
@@ -564,7 +564,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
         regression test's stripper and the contract-table test
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (thresholds hold after the removal)
   - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
