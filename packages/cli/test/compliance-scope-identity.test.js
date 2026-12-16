@@ -1,22 +1,25 @@
-// FL identity scope cases (the compliance.identity family; Step 7.6 rewrites them to read contact areas).
-// Moved verbatim from compliance-page-wide.test.js (Phase 2 Step 7.2; plan/phase2/stage7.md, A30) with its
-// review-round notes, so the Wave B step that rewrites this family owns the file. Original header:
-// Phase 2 review round 1, fix C6: page-wideness is structural, not by tag name alone. A root wrapper around the
-// whole page (`<div class="page">`, `<div id="app">` ...) or a page with no <main> must not turn "same block"
-// into "same page": the Reg Z trigger still needs its disclosures in its own section, a nav "Sold" link is not a
-// sold claim for a listing named in the content, a brokerage name far from a contact point is not next to it,
-// and an altered image's label or original link elsewhere on the page is not next to it
-// (docs/contracts/compliance-markup.md § Adjacency and block scope).
+// FL identity scope cases (the compliance.identity family). Moved from compliance-page-wide.test.js in Phase 2
+// Step 7.2 and rewritten in Step 7.6 (plan/phase2/stage7.md; D-017, D-018, A29): a contact point's scope comes
+// only from its contact area (`data-re-contact-area`, or a `data-re-identity="line"` element), whatever wrappers,
+// containers or page shell surround it; a contact point in no area is read with the two readings (its run and
+// the page), giving FL-IDENTITY-UNMARKED when the brokerage is only elsewhere on the page and FL-IDENTITY when the
+// page lacks it. The review-round shapes kept here: round 2 C5 (container divs in main), round 3 C7 (a no-main
+// page shell beside a big sibling, c7a / c7b / j_c7_sidebar) and the C6 wrapper variants
+// (docs/contracts/compliance-markup.md § Identity line, § Scope marks).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   checkVariant, VARIANTS, container, containerRow,
 } from './helpers/scope-variants.js';
 
-// ---- review round 2, C5: a container div inside main is page-wide ---------------------------------------
+/** FL identity findings of a report: rule, page, contact kind, reading and missing elements. */
+const flFindings = (r) => r.report.findings.filter((x) => x.rule.startsWith('FL-IDENTITY'))
+  .map((x) => [x.rule, x.location.page, x.evidence.contact.kind, x.evidence.reading, x.evidence.missing]);
+
+// ---- review round 2, C5: container divs inside main (an identity line is the contact area) --------------
 
 for (const [label, variant] of [['as built', (h) => h], ['container div in main', container], ['container and row divs in main', containerRow]]) {
-  test(`fl-good with the brokerage name four blocks above the phone link in main (${label}): FL-IDENTITY`, async () => {
+  test(`fl-good with the brokerage name four blocks above the phone link's identity line in main (${label}): FL-IDENTITY`, async () => {
     const r = await checkVariant('fl-good', 'palmetto-team-fl', variant, {
       'index.html': (h) => h.replace(/<p data-re-identity="line">\n<span data-re-identity="team">Delgado Team<\/span> at\n<span data-re-identity="brokerage">Coralline Key Realty LLC<\/span>\.\n/, `<p data-re-identity="line"><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>
 <p>Sunsets on the west canals come late in summer.</p>
@@ -27,7 +30,8 @@ for (const [label, variant] of [['as built', (h) => h], ['container div in main'
 `),
     });
     assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
-    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+    // The phone link's identity line is its contact area: the brokerage line four blocks above is outside it.
+    assert.deepEqual(flFindings(r), [['FL-IDENTITY', '/', 'phone', 'marked', ['brokerage']]]);
   });
 }
 
@@ -39,18 +43,37 @@ const SHELL_PAGES = {
   j_c7_sidebar: SHELL + '<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p><p>Ask about flood zones.</p></div>',
   c7b: SHELL,
 };
+/** The SHELL contact paragraph (team and phone link, no brokerage) and two marked forms of it. */
+const SHELL_CONTACT = '<p><span data-re-identity="team">Delgado Team</span>. Call <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a>.</p>';
+const SHELL_AREA = '<div data-re-contact-area><p><span data-re-identity="team">Delgado Team</span> at <span data-re-identity="brokerage">Coralline Key Realty LLC</span>.</p><p>Call <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a>.</p></div>';
+const SHELL_AREA_OUTSIDE = '<p><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p><div data-re-contact-area><p><span data-re-identity="team">Delgado Team</span>. Call <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a>.</p></div>';
+const shellPage = (body) => ({ 'index.html': (h) => h.replace(/<body>[\s\S]*<\/body>/, `<body>${body}</body>`) });
+
 for (const [label, body] of Object.entries(SHELL_PAGES)) {
-  test(`fl-good with no main: a page shell with the brokerage only in its footer (${label}): FL-IDENTITY`, async () => {
-    const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, { 'index.html': (h) => h.replace(/<body>[\s\S]*<\/body>/, `<body>${body}</body>`) });
-    assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
-    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  test(`fl-good with no main, a page shell with the brokerage only in its footer (${label}): unmarked FL-IDENTITY-UNMARKED; a contact area holding it passes; one beside it FL-IDENTITY`, async () => {
+    assert.ok(body.includes(SHELL_CONTACT));
+    const unmarked = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, shellPage(body));
+    assert.deepEqual([unmarked.exit, unmarked.rules], [1, ['FL-IDENTITY-UNMARKED']]);
+    assert.deepEqual(flFindings(unmarked), [['FL-IDENTITY-UNMARKED', '/', 'phone', 'unmarked', ['brokerage']]]);
+    const area = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, shellPage(body.replace(SHELL_CONTACT, SHELL_AREA)));
+    assert.deepEqual([area.exit, area.rules], [0, []]);
+    const outside = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, shellPage(body.replace(SHELL_CONTACT, SHELL_AREA_OUTSIDE)));
+    assert.deepEqual([outside.exit, outside.rules], [1, ['FL-IDENTITY']]);
+    assert.deepEqual(flFindings(outside), [['FL-IDENTITY', '/', 'phone', 'marked', ['brokerage']]]);
   });
 }
 
 // ---- the C6 probes on fixture variants ----------------------------------------------------------------
 
+/** fl-good's home contact paragraph as a data-re-contact-area holding the brokerage in a block of its own. */
+const homeArea = (h) => h.replace(/<p data-re-identity="line">\n<span data-re-identity="team">Delgado Team<\/span> at\n<span data-re-identity="brokerage">Coralline Key Realty LLC<\/span>\.\nCall (<a [^>]*>[^<]*<\/a>)\.\n<\/p>/, '<div data-re-contact-area>\n<p><span data-re-identity="team">Delgado Team</span> at <span data-re-identity="brokerage">Coralline Key Realty LLC</span>.</p>\n<p>Call $1.</p>\n</div>');
+/** The same with the brokerage moved just outside the area. */
+const homeAreaOutside = (h) => homeArea(h).replace('<div data-re-contact-area>\n<p><span data-re-identity="team">Delgado Team</span> at <span data-re-identity="brokerage">Coralline Key Realty LLC</span>.</p>', '<p><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>\n<div data-re-contact-area>\n<p><span data-re-identity="team">Delgado Team</span>.</p>');
+/** The home contact paragraph with no marks at all around the phone link (the identity line taken off). */
+const homeUnmarked = (h) => h.replace('<p data-re-identity="line">\n<span data-re-identity="team">Delgado Team</span> at\n<span data-re-identity="brokerage">Coralline Key Realty LLC</span>.\nCall', '<p>\n<span data-re-identity="team">Delgado Team</span>.\nCall');
+
 for (const [label, variant] of VARIANTS) {
-  test(`fl-good (${label}): passes; with the brokerage name only far from the phone link FL-IDENTITY still fails`, async () => {
+  test(`fl-good (${label}): passes; a contact area holding the phone link and the brokerage passes; the brokerage outside the phone link's area is FL-IDENTITY; with no area FL-IDENTITY-UNMARKED`, async () => {
     const good = await checkVariant('fl-good', 'palmetto-team-fl', variant);
     assert.deepEqual([good.exit, good.rules], [0, []]);
     const far = await checkVariant('fl-good', 'palmetto-team-fl', variant, {
@@ -59,6 +82,15 @@ for (const [label, variant] of VARIANTS) {
     assert.equal(far.exit, 1);
     assert.deepEqual(far.rules, ['FL-IDENTITY']);
     const f = far.report.findings.filter((x) => x.rule === 'FL-IDENTITY');
-    assert.deepEqual(f.map((x) => [x.location.page, x.evidence.placement, x.evidence.contact.kind, x.evidence.missing]), [['/', 'contact-points', 'phone', ['brokerage']]]);
+    assert.deepEqual(f.map((x) => [x.location.page, x.evidence.placement, x.evidence.contact.kind, x.evidence.reading, x.evidence.missing]), [['/', 'contact-points', 'phone', 'marked', ['brokerage']]]);
+
+    const area = await checkVariant('fl-good', 'palmetto-team-fl', variant, { 'index.html': homeArea });
+    assert.deepEqual([area.exit, area.rules], [0, []]);
+    const outside = await checkVariant('fl-good', 'palmetto-team-fl', variant, { 'index.html': homeAreaOutside });
+    assert.deepEqual([outside.exit, outside.rules], [1, ['FL-IDENTITY']]);
+    assert.deepEqual(flFindings(outside), [['FL-IDENTITY', '/', 'phone', 'marked', ['brokerage']]]);
+    const unmarked = await checkVariant('fl-good', 'palmetto-team-fl', variant, { 'index.html': homeUnmarked });
+    assert.deepEqual([unmarked.exit, unmarked.rules], [1, ['FL-IDENTITY-UNMARKED']]);
+    assert.deepEqual(flFindings(unmarked), [['FL-IDENTITY-UNMARKED', '/', 'phone', 'unmarked', ['brokerage']]]);
   });
 }

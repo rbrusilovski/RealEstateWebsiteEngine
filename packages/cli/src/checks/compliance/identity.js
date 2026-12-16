@@ -3,12 +3,15 @@
 // named licensee, and California team advertising naming a licensed member; plus the site content those
 // rules depend on (people's California license numbers, a licensed team member). Rules and their
 // placement live in `data/compliance/states/*.yaml` (rule `params`, `applies_to.pages`); the marks and
-// heuristics it reads are `docs/contracts/compliance-markup.md` (helpers in `markup.js`). Prominence and
-// size rules are later-phase rules (`browser.prominence`, Phase 3), not checked here.
+// heuristics it reads are `docs/contracts/compliance-markup.md` (helpers in `markup.js`). The scope of a contact
+// point comes only from its contact area (`data-re-contact-area` or an identity line; Stage 7 Step 7.6, D-017);
+// outside every contact area the two readings of § Scope marks decide (D-018). Prominence and size rules are
+// later-phase rules (`browser.prominence`, Phase 3), not checked here.
 import { isTodo } from '@website-engine/schema';
 import { toPointer } from '../../util/pointer.js';
 import {
-  pageKind, rulePagesInclude, contactPoints, identityLines, marked, visibleText, adjacent, locationOf,
+  pageKind, rulePagesInclude, contactPoints, identityLines, marked, visibleText, locationOf, markScope, sameRun,
+  scopeVerdict,
 } from './markup.js';
 
 export const IDENTITY_PLUGIN_ID = 'compliance.identity';
@@ -224,10 +227,24 @@ function checkPresence(ctx, rule, pages, facts, idents) {
   }
 }
 
-/** Presence rules with the contact-points placement: the required elements in the same block as each contact point. */
+/** Whether `node` is `ancestor` or lies inside it. */
+function within(ancestor, node) {
+  for (let n = node; n; n = n.parentNode) if (n === ancestor) return true;
+  return false;
+}
+
+/**
+ * Presence rules with the contact-points placement (contract § Identity line, "Next to each contact point").
+ * A contact point inside a contact area (`markScope(cp.element, 'contact-area')`) is judged by that area alone:
+ * each required element must lie inside it, else the rule (`evidence.reading: 'marked'`). A contact point in no
+ * contact area is a missing requirement judged with the two readings: narrow, the element shares the contact
+ * point's run (`sameRun`); wide, the element is anywhere on the page; `scopeVerdict` gives the rule when the page
+ * lacks an element and the rule's `-UNMARKED` twin when an element is only elsewhere (A29).
+ */
 function checkContactPoints(ctx, rule, pages, facts, idents) {
   const { elements } = rule.params;
   const state = stateOf(rule);
+  const twin = IDENTITY_TWINS[rule.id] ?? rule.id;
   for (const page of pages) {
     if (!rulePagesInclude(rule, pageKind(page))) continue;
     const points = contactPoints(page);
@@ -235,16 +252,45 @@ function checkContactPoints(ctx, rule, pages, facts, idents) {
     const ident = idents(page);
     const seen = new Map();
     for (const cp of points) {
-      const missing = elements.filter((e) => !elementsFor(ident, e).some((el) => adjacent(el, cp.element)));
       const base = `${cp.kind}|${cp.value}`;
       const n = (seen.get(base) ?? 0) + 1;
       seen.set(base, n);
-      if (missing.length === 0) continue;
-      ctx.report(rule.id, {
-        message: `The ${cp.kind} contact point "${cp.value}" on ${page.urlPath} does not have ${list(missing.map((e) => ELEMENT_LABEL[e]))} in the same block, which ${state} requires next to every point of contact (${rule.id}).`,
+      const labels = (missing) => list(missing.map((e) => ELEMENT_LABEL[e]));
+      const common = {
         location: { ...pageLoc(page), ...locationOf(cp.element) },
         key: `${base}|${n}`,
-        evidence: { state, placement: 'contact-points', contact: { kind: cp.kind, value: cp.value, source: cp.source }, missing, marked: ident.marked },
+      };
+      const evidence = (missing, extra) => ({
+        state, placement: 'contact-points', contact: { kind: cp.kind, value: cp.value, source: cp.source }, missing, marked: ident.marked, ...extra,
+      });
+      const area = markScope(cp.element, 'contact-area');
+      if (area) {
+        const missing = elements.filter((e) => !elementsFor(ident, e).some((el) => within(area, el)));
+        if (missing.length === 0) continue;
+        ctx.report(rule.id, {
+          ...common,
+          message: `The ${cp.kind} contact point "${cp.value}" on ${page.urlPath} sits in a contact area that does not hold ${labels(missing)}, which ${state} requires next to every point of contact (${rule.id}); put it inside the same data-re-contact-area or identity line.`,
+          evidence: evidence(missing, { reading: 'marked' }),
+        });
+        continue;
+      }
+      const narrow = elements.filter((e) => !elementsFor(ident, e).some((el) => sameRun(el, cp.element)));
+      const wide = elements.filter((e) => elementsFor(ident, e).length === 0);
+      const verdict = scopeVerdict({ strict: narrow.length > 0, lenient: wide.length > 0 });
+      if (verdict === 'pass') continue;
+      const readings = { reading: 'unmarked', narrow: narrow.length > 0 ? { missing: narrow } : {}, wide: wide.length > 0 ? { missing: wide } : {} };
+      if (verdict === 'rule') {
+        ctx.report(rule.id, {
+          ...common,
+          message: `The ${cp.kind} contact point "${cp.value}" on ${page.urlPath} does not have ${labels(narrow)} in the same block, and the page does not show ${labels(wide)} anywhere, which ${state} requires next to every point of contact (${rule.id}).`,
+          evidence: evidence(narrow, readings),
+        });
+        continue;
+      }
+      ctx.report(twin, {
+        ...common,
+        message: `The ${cp.kind} contact point "${cp.value}" on ${page.urlPath} does not have ${labels(narrow)} in the same block; the page shows it elsewhere, and with no data-re-contact-area mark around the contact point the engine cannot tell whether it is next to it, which ${state} requires next to every point of contact (${twin}). Put the contact point and the identity in one data-re-contact-area as the template does, or have the broker of record confirm the placement.`,
+        evidence: evidence(narrow, readings),
       });
     }
   }

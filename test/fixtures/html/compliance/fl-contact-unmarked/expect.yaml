@@ -1,0 +1,8 @@
+# The Florida page set for palmetto-team-fl with no scope marks (Phase 2 Stage 7 Step 7.6, D-017, D-018): the
+# header holds the only phone link and the brokerage's licensed name is shown only in the footer, with no
+# data-re-contact-area or identity line around either. The brokerage is on the page but not in the phone link's
+# run, so whether it is "next to" the contact point depends on scope: the run exits 1 with the confirm twin
+# FL-IDENTITY-UNMARKED only (FL-IDENTITY would need the brokerage absent from the whole page, A29).
+site: palmetto-team-fl
+exit: 1
+rules: [FL-IDENTITY-UNMARKED]
