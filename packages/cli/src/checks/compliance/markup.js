@@ -25,8 +25,8 @@ export const BLOCK_ELEMENTS = Object.freeze(new Set([
 /** Tags that are page-wide whatever they hold (contract § Adjacency); `isPageWide` adds the structural cases. */
 export const PAGE_WIDE_BLOCKS = Object.freeze(new Set(['html', 'body', 'main']));
 /**
- * Sectioning and grouping blocks: the nearest one that is not page-wide bounds a Reg Z ad scope and a listing
- * block (contract § Adjacency and block scope).
+ * Sectioning and grouping blocks: the nearest one that is not page-wide bounds a Reg Z ad scope (contract
+ * § Adjacency and block scope); a lone one is never a wrapper (`isPageWide`).
  */
 export const GROUPING_BLOCKS = Object.freeze(new Set([
   'article', 'aside', 'dd', 'details', 'dialog', 'fieldset', 'figure', 'form', 'li', 'section', 'table',

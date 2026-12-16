@@ -225,14 +225,18 @@ test('scopeBlock: a line item stands for its list; a card item (heading, figure,
   assert.equal(scopeBlock(byId(dl, 'dd')), byId(dl, 'dd'), 'a card dd is its own scope');
 });
 
-test('listing blocks stop at the nearest grouping block and below a page-wide wrapper', () => {
+test('listing blocks grow through grouping blocks, below a page-wide wrapper and short of another listing (review round 2, C4)', () => {
   const { listings } = siteListings({ entries: new Map([['listings', [
     { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
   ]]]) });
   const units = (html) => listingBlocks(pageFromHtml(html, { urlPath: '/' }), listings).map((u) => u.element.attrs?.find((a) => a.name === 'id')?.value ?? u.element.tagName);
   assert.deepEqual(units('<body><div id="page"><header><nav><a href="/sold/">Sold</a></nav></header><div id="content"><p id="p">New: 412 Heron Way.</p></div><footer>f</footer></div></body>'), ['content']);
   assert.deepEqual(units('<body><div id="page"><p id="p">New: 412 Heron Way.</p><p>Sold homes nearby.</p></div></body>'), ['p']);
-  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><ul><li id="li"><p>412 Heron Way</p></li></ul></section></main></body>'), ['li']);
+  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><ul><li id="li"><p>412 Heron Way</p></li></ul></section></main></body>'), ['s']);
+  assert.deepEqual(units('<body><main><p>Homes</p><div id="card"><figure><img alt="Cottage"><figcaption>412 Heron Way</figcaption></figure><p>Sold</p></div></main></body>'), ['card']);
+  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><article><h3>412 Heron Way</h3></article></section><p>More</p></main></body>'), ['s']);
+  // A lone section in main is not a wrapper, so the listing block takes it in; main itself stops growth.
+  assert.deepEqual(units('<body><main><div class="container"><section id="s"><h2>Sold</h2><ul><li><p>412 Heron Way</p></li></ul></section></div></main></body>'), ['s']);
 });
 
 // ---- review round 2, C5: a container div inside main is page-wide ---------------------------------------
@@ -301,6 +305,32 @@ for (const [label, variant] of [['as built', (h) => h], ['no main', noMain], ['w
     assert.deepEqual([r.exit, r.rules], [0, []]);
   });
 }
+
+// ---- review round 2, C4: a "Recently sold" section or a card's badge is part of the listing block ----------
+
+const NEW_LISTING = '<h1>';
+for (const [label, html] of [
+  ['section heading over a ul card', '<section><h2>Recently sold</h2><ul><li><p>412 Heron Way</p><p>A raised cottage two streets from the marsh.</p></li></ul></section>'],
+  ['figure card with a badge', '<div class="card"><figure><img alt="Cottage"><figcaption>412 Heron Way</figcaption></figure><p class="badge">Sold</p></div>'],
+  ['section heading over an article', '<section><h2>Recently sold</h2><article><h3>412 Heron Way</h3><p>A raised cottage two streets from the marsh.</p></article></section>'],
+]) {
+  test(`tx-good with an active listing shown as sold (${label}): NAR-12-7`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${html}\n${NEW_LISTING}`) });
+    assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7').map((f) => [f.evidence.problem, f.evidence.status]), [['status-not-closed', 'active']]);
+  });
+}
+
+test('tx-good with a two-listing card grid and "Sold" on one card: only that listing is flagged', async () => {
+  const grid = `<section><h2>Our homes</h2><ul>
+<li><h3>412 Heron Way</h3><p class="badge">Sold</p></li>
+<li><h3>88 Pelican Court</h3><p>Sold in August 2026. Maren Okafor represented the buyer.</p></li>
+</ul></section>`;
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${grid}\n${NEW_LISTING}`) });
+  assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
+  const listingFindings = r.report.findings.filter((f) => ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL'].includes(f.rule));
+  assert.deepEqual(listingFindings.map((f) => [f.rule, f.evidence.listing, f.evidence.problem, f.evidence.status]), [['NAR-12-7', '412-heron-way', 'status-not-closed', 'active']]);
+});
 
 // ---- the C6 probes on fixture variants ----------------------------------------------------------------
 

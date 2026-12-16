@@ -202,8 +202,10 @@ nearest common block.
   street-type spelling also counts: "Court"/"Ct", "Street"/"St" ...; whole words, case ignored; never for a
   listing with `display_address: false`). Such a block is the innermost element naming the address, grown block
   by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
-  other listing and holds no marked listing, and no further than the nearest grouping block (`GROUPING_BLOCKS`: a
-  card's `li`, `article`, `section` ...) (fail closed: every mention counts, marked page or not). A `listing` page with no
+  other listing and holds no marked listing. Growth goes through grouping blocks: a card's `li` or `figure` takes
+  in the card around it and a "Recently sold" `section` heading over it, while a grid of cards for several listings
+  keeps one card per listing (review round 2, C4). A listing block reads wide, toward a sold claim, where a Reg Z
+  scope reads narrow; both fail closed (every mention counts, marked page or not). A `listing` page with no
   `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
   names no listing ("has sold homes here since 2014") is not a listing claim.
 - **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
