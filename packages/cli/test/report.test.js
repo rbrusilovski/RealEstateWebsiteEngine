@@ -43,3 +43,21 @@ test('report schema rejects unknown kinds and extra keys', () => {
   assert.equal(reportSchema.safeParse({ ...r, kind: 'lint' }).success, false);
   assert.equal(reportSchema.safeParse({ ...r, extra: 1 }).success, false);
 });
+
+test('isComplianceReport (review round 1, C3): compliance plugin ran or crashed, compliance producer, category, rule to confirm', async () => {
+  const { isComplianceReport } = await import('../src/model/report.js');
+  const ran = (id, status = 'ran') => ({ id, status });
+  assert.equal(isComplianceReport([], undefined, []), false);
+  assert.equal(isComplianceReport([], undefined, [ran('core.html-basics')]), false);
+  assert.equal(isComplianceReport([], undefined, [ran('compliance.team-name', 'skipped')]), false);
+  assert.equal(isComplianceReport([], undefined, [ran('compliance.team-name')]), true);
+  assert.equal(isComplianceReport([], undefined, [ran('compliance.reg-z', 'crashed')]), true);
+  assert.equal(isComplianceReport([{ category: 'engine', check: 'compliance.state-support' }], undefined, []), true);
+  assert.equal(isComplianceReport([{ category: 'engine', check: 'engine.acknowledgments' }], undefined, []), false);
+  assert.equal(isComplianceReport([{ category: 'compliance', check: 'x' }], undefined), true);
+  assert.equal(isComplianceReport([], true, []), true);
+  const now = new Date('2026-12-15T12:00:00.000Z');
+  assert.equal(buildReport({ kind: 'intake-validate', now, checks: [{ ...ran('compliance.state-support'), title: 't', reason: null, findings: 0, duration_ms: 1 }] }).disclaimer,
+    'Compliance checklist for review by your broker of record. Not legal advice.');
+  assert.equal(buildReport({ kind: 'brief-validate', now }).disclaimer, undefined);
+});

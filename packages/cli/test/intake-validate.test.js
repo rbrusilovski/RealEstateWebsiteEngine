@@ -20,7 +20,8 @@ test('harbor intake -> exit 0, no findings', async () => {
   assert.equal(r.exitCode, 0, r.stdout);
   assert.deepEqual(JSON.parse(r.stdout).findings, []);
   const md = await main(['intake', 'validate', 'test/fixtures/clients/harbor-solo-tx/intake.yaml'], { env: ENV, cwd: REPO_ROOT });
-  assert.match(md.stdout, /^# re-engine intake validate report/);
+  // Review round 1 (C3): compliance plugins ran, so the report starts with the broker-review line.
+  assert.match(md.stdout, /^Compliance checklist for review by your broker of record\. Not legal advice\.\n\n# re-engine intake validate report/);
 });
 
 test('TODO values -> CONTENT-TODO-DRAFT warn, exit 0', async () => {
@@ -270,4 +271,22 @@ test('Step 3.3: stateSupport reads the state profiles; the fallback warning cove
   assert.equal(isStateSupported('tx', data), true);
   assert.equal(isStateSupported('OR', data), false);
   assert.deepEqual(UNSUPPORTED_SEGMENTS, ['property_manager', 'investor', 'mortgage', 'appraiser_inspector']);
+});
+
+// Review round 1, C3: intake validate is compliance output (compliance.team-name and compliance.state-support
+// run), so its report carries the broker-review line on a clean pass and on an unsupported state alike.
+const BROKER_REVIEW = 'Compliance checklist for review by your broker of record. Not legal advice.';
+
+test('C3: intake validate (JSON and Markdown) carries the broker-review line for harbor-solo-tx and willamette-solo-or', async () => {
+  for (const [file, exit] of [['test/fixtures/clients/harbor-solo-tx/intake.yaml', 0], ['test/fixtures/clients/willamette-solo-or/intake.yaml', 1]]) {
+    const r = await run(file);
+    assert.equal(r.exitCode, exit, file);
+    const rep = JSON.parse(r.stdout);
+    assert.equal(rep.disclaimer, BROKER_REVIEW, file);
+    assert.ok(rep.checks.some((c) => c.id.startsWith('compliance.') && c.status === 'ran'), file);
+    // No compliance-category finding: the line comes from the compliance plugins that ran.
+    assert.ok(rep.findings.every((f) => f.category !== 'compliance'), file);
+    const md = await main(['intake', 'validate', file], { env: ENV, cwd: REPO_ROOT });
+    assert.ok(md.stdout.startsWith(`${BROKER_REVIEW}\n\n# re-engine intake validate report\n`), file);
+  }
 });
