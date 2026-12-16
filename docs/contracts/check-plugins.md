@@ -212,8 +212,10 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   root `site`), against the `license-type` parts the identity line ties to them and the title window after
   their name in the visible text of every page the rule covers (`titleWindow`: only where a separator
   `,` `|` `/` `:` `(` `·` `–` `—` or ` - ` follows the name, up to the clause end `.` `;` or a further `|`,
-  the next person's name, the first lower-case prose word such as "with", "who" or "helps", or eight
-  words, so "Maren Okafor helps owners…" is no title; `compliance-markup.md` § Required links, last paragraph; one
+  the next person's name, the first lower-case prose word such as "with", "who", "helps", "and", "not" or
+  "her" ("and"/"or" between two capitalised words, "Owner and CEO", join them), the `)` closing a `(`
+  separator, a second `,` once the first segment holds a non-designation word, or eight words, so
+  "Maren Okafor helps owners…" and "Maren Okafor, sales agent, and her managing broker…" are no title; `compliance-markup.md` § Required links, last paragraph; one
   finding per page, person and label, `evidence: { state, person, license_types, label, match, found,
   source }`), and, with `check_site_url`, against the words of `site_url`'s host when every such person is
   of a covered type (finding at `/site_url`). TX: a `sales_agent` is not called broker, owner, president or

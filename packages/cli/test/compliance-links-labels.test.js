@@ -294,7 +294,7 @@ test('titleWindow: a title follows the name after a separator, up to the clause 
   assert.equal(titleWindow(' | Owner'), ' | Owner');
   assert.equal(titleWindow(' - Owner and CEO.'), ' - Owner and CEO');
   assert.equal(titleWindow(' (Broker) at Tidewater'), ' (Broker) ');
-  assert.equal(titleWindow(', sales associate, and Nora Albright, team lead.', ['Nora Albright']), ', sales associate, and ');
+  assert.equal(titleWindow(', sales associate, and Nora Albright, team lead.', ['Nora Albright']), ', sales associate, ');
   assert.equal(titleWindow(' | Sold homes | Owner'), ' | Sold homes ');
   // Not a title position: prose straight after the name, a possessive, a hyphenated surname, an empty window.
   assert.equal(titleWindow(' helps owners in Port Alder sell homes near the marsh, with support from her managing broker.'), null);
@@ -305,6 +305,38 @@ test('titleWindow: a title follows the name after a separator, up to the clause 
   const long = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'Owner'].join(' ');
   assert.equal(TITLE_WINDOW_WORDS, 8);
   assert.equal(titleWindow(`, ${long}`).trim(), ', one two three four five six seven eight');
+});
+
+test('titleWindow (R2-C8): conjunctions, "not", possessives, a closing parenthesis and a second comma end the window', () => {
+  const TITLE_WORDS = /\b(?:broker|owner|president|ceo)s?\b/i;
+  const prose = [
+    [', or her broker, can answer questions about your offer.', null],
+    [' (sales agent) and her broker review every offer.', ' (sales agent) '],
+    [', your agent, not the owner of the brokerage', null],
+    [', sales agent, and her managing broker review every offer with you.', ', sales agent, '],
+    [', sales agent, but the managing broker signs every contract.', ', sales agent, '],
+    [', sales agent, then the managing broker signs every contract.', ', sales agent, '],
+    [' (sales agent), with her broker on every call.', ' (sales agent), '],
+  ];
+  for (const [rest, want] of prose) {
+    const win = titleWindow(rest);
+    assert.equal(win, want, rest);
+    assert.ok(!TITLE_WORDS.test(win ?? ''), rest);
+  }
+  // Titles still in the window: after one separator, joined by "/" or a dash, or capitalised titles joined by "and"/"or".
+  assert.equal(titleWindow(', Broker'), ', Broker');
+  assert.equal(titleWindow(' | Owner'), ' | Owner');
+  assert.equal(titleWindow(', Broker/Owner'), ', Broker/Owner');
+  assert.equal(titleWindow(', Broker – Owner'), ', Broker – Owner');
+  assert.equal(titleWindow(', Broker, REALTOR®'), ', Broker, ');
+  assert.equal(titleWindow(', Founder and CEO'), ', Founder and CEO');
+  assert.equal(titleWindow(' | President or CEO'), ' | President or CEO');
+  // A comma segment of designations only does not close a `,` window: the title after it still counts.
+  assert.equal(titleWindow(', REALTOR®, Broker Associate'), ', REALTOR®, Broker Associate');
+  assert.equal(titleWindow(', ABR, CRS, Owner, with Tidewater.'), ', ABR, CRS, Owner, ');
+  // The closing parenthesis ends a `(` window only; an unclosed one runs on.
+  assert.equal(titleWindow(' (Broker), Owner'), ' (Broker), ');
+  assert.equal(titleWindow(' (Broker Owner'), ' (Broker Owner');
 });
 
 test('TX titles (C7): prose after a sales agent\'s name is no title; a title after a separator still is', async () => {
@@ -326,6 +358,11 @@ test('TX titles (C7): prose after a sales agent\'s name is no title; a title aft
     assert.deepEqual([comma.exit, comma.titles], [1, [['/', 'broker', 'text']]]);
     const bar = await run('Maren Okafor | Owner');
     assert.deepEqual([bar.exit, bar.titles], [1, [['/', 'owner', 'text']]]);
+    // R2-C8: a conjunction and a possessive end the window, so the sales agent's broker is no title.
+    const conj = await run('Maren Okafor, sales agent, and her managing broker review every offer with you.');
+    assert.deepEqual([conj.exit, conj.titles], [0, []]);
+    const slash = await run('Maren Okafor, Broker/Owner');
+    assert.deepEqual([slash.exit, slash.titles], [1, [['/', 'owner', 'text'], ['/', 'broker', 'text']]]);
   } finally { removeCopy(site); }
 });
 
