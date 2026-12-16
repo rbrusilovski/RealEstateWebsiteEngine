@@ -15,12 +15,13 @@ Phase 2 added:
 
 - Cited, versioned compliance rule data under `data/compliance/`: federal rules, state profiles for CA, TX,
   FL, NY and WA plus a federal-only profile for unsupported states, a strict default and an example MLS
-  profile, the fair-housing term list, REALTOR® marks, NAR Article 12, SMS consent and Reg Z triggers.
-  Unverified and secondary items stay unverified (`info`, listed for the broker).
+  profile, the fair-housing term list, REALTOR® marks, NAR Article 12, SMS consent and Reg Z triggers and
+  stated rates. Unverified and secondary items stay unverified (`info`, listed for the broker).
 - Compliance checks in `check --site` (and, where they read content or intake, in `content validate` and
   `intake validate`): identity and license numbers, required links and license-type labels, team names per
-  state, REALTOR® marks, "free" claims, Reg Z triggers, fair-housing language, the EHO statement, SMS
-  consent markup, IDX display, sold claims, altered images and listing or statistic staleness.
+  state, REALTOR® marks, "free" claims, Reg Z triggers and rates stated without an APR, fair-housing
+  language, the EHO statement, SMS consent markup, IDX display, sold claims, altered images and listing or
+  statistic staleness.
 - The broker-review header on every compliance report, a "Rules to confirm" list built from the data for
   the site's states and segment, and `check --broker-checklist`.
 - `knowledge/compliance/`: ten notes explaining every compliance rule with its sources.

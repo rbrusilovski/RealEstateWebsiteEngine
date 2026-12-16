@@ -46,8 +46,8 @@ when it is handled; never delete one.
 
 ## From Phase 2 review round 2 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-2/judgment.md)
 
-- [ ] C1 (wording): `knowledge/compliance/overview.md` Reg Z paragraph: a payment, down payment or finance charge example blocks; a term stated alone is held as confirm (`REGZ-TERM-MENTION`, all page kinds).
-- [ ] C1 (pre-existing): a stated rate alone ("Rates from 6.25%") gives no Reg Z finding; research request in round 2 (see DECISIONS-LOG).
+- [x] C1 (wording): `knowledge/compliance/overview.md` Reg Z paragraph: a payment, down payment or finance charge example blocks; a term stated alone is held as confirm (`REGZ-TERM-MENTION`, all page kinds). (done in Phase 2, research loop commit 4c2d0ba, D-014: the `REGZ-TRIGGER` paragraph now says the engine blocks a payment, down-payment or finance-charge example unless all required terms are in the same block, also with a rate, and that a term of repayment stated alone is held as a confirm)
+- [x] C1 (pre-existing): a stated rate alone ("Rates from 6.25%") gives no Reg Z finding; research request in round 2 (see DECISIONS-LOG). (done in Phase 2, research loop commit 4c2d0ba, D-014: new rule `REGZ-RATE-NO-APR` in `reg-z-triggers.yaml` version 4, confirm on every page kind (12 CFR §1026.24(c)), for a rate with no trigger term and no APR in its block; golden fixture `regz-rate-no-apr`; the niche report, N49 wording and roadmap are left to the owner)
 - [ ] C3: `broker-checklist.js` imports `STATE_SUPPORT_RULES` / `STATE_SUPPORT_PLUGIN_ID` and an exported fallback warning from `state-support.js`; state and segment support obtained one way; `runner.js` stays generic.
 - [ ] C9 (C14 duplicate): check `report.md`, `report.json` and `broker-checklist.md` with `assertWritableTarget` before any write (CLI and MCP `check`); drop the `broker-checklist.md` exemption in the C13 test.
 - [ ] C10: broker checklist "Not checked" text says "only federal, national and the supported states' rules are" when a supported license state exists.
