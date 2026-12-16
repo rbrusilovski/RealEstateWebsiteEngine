@@ -257,10 +257,14 @@ rule (D-012).
 ### Regulation Z trigger terms
 
 `data/compliance/reg-z-triggers.yaml` (kind `rules`, `meta.id: reg-z-triggers`, Phase 2 Step 4.3; source:
-CFPB, 12 CFR §1026.24 [P]) holds `REGZ-TRIGGER` (blocker, `applies_to.pages: [all]`, check
-`compliance.reg-z`) and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
+CFPB, 12 CFR §1026.24(c) and (d) [P]) holds `REGZ-TRIGGER` (blocker, `applies_to.pages: [all]`, check
+`compliance.reg-z`), `REGZ-RATE-NO-APR` (confirm, `applies_to.pages: [all]`, same check: a rate stated with no
+trigger term and no APR in its scope, 12 CFR §1026.24(c), sources the CFPB §1026.24 page and official
+interpretations, decision D-014; params `rate_statements`, phrase templates like those below, and
+`rate_exclusions`, whole words that make a match right after them a non-credit rate: `cap`, `vacancy`, `tax`
+...) and `REGZ-TERM-MENTION` (confirm, `applies_to.pages: [all]`, same check, no params: a scope
 whose only trigger is a term of repayment, which may be market commentary; the broker of record can acknowledge
-it). The params of `REGZ-TRIGGER`, which both rules use, are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
+it). The params of `REGZ-TRIGGER`, which all three rules read (`REGZ-RATE-NO-APR` only its `disclosures`), are phrase templates (whole words, case-insensitive; `#` a number, `#%` a
 percentage, `$#` a dollar amount):
 
 | Param | Meaning |

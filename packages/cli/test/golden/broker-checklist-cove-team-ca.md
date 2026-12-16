@@ -6,11 +6,11 @@ Compliance checklist for review by your broker of record. Not legal advice.
 - License states: CA
 - Segment: team
 - Generated: 2026-12-15T12:00:00.000Z by re-engine 0.1.0; check result PASS (exit 0)
-- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 3, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
+- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 4, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
 
 Every compliance rule below applies to this site's license states and segment and needs the broker of record: rules of severity confirm, whose findings fail `re-engine check` until they are acknowledged in site.yaml, and every unverified, secondary, checklist-only or later-phase rule, whether or not a check ran it. Mark each rule, then sign at the end.
 
-## Rules (29)
+## Rules (30)
 
 ### `CA-AB723-EFFECTIVE-DATE`
 
@@ -408,6 +408,22 @@ No descriptive words go with the term REALTOR® \("Top Chicago REALTOR®", "my R
 - Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
 - Broker note:
 
+### `REGZ-RATE-NO-APR`
+
+An ad for credit that states a rate of finance charge must state it as an "annual percentage rate", using that term \("APR" is allowed\), and say if it may increase; a simple interest rate may appear only with, and no more conspicuously than, the APR \(12 CFR §1026.24\(c\)\). With more than one rate \(adjustable, intro or discounted rate\), a dwelling-secured ad also gives each rate and how long it applies \(§1026.24\(f\)\(2\)\). Everyone who advertises credit must comply, not only lenders \(comment 2\(a\)\(2\)-2\); market-research or educational material that does not solicit business is not an ad \(comment 2\(a\)\(2\)-1.ii.E\), so the broker of record decides which and acknowledges commentary. A rate stated with a down payment, term, payment or finance charge is REGZ-TRIGGER or REGZ-TERM-MENTION instead.
+
+- Why listed: severity confirm (a finding fails check until acknowledged in site.yaml)
+- Severity: confirm · Confidence: primary · Data: reg-z-triggers
+- Sources:
+  - CFPB, Regulation Z §1026.24\(c\) Advertisement of rate of finance charge (P) <https://www.consumerfinance.gov/rules-policy/regulations/1026/24/>
+  - CFPB, Official Interpretation of Regulation Z §1026.24 (P) <https://www.consumerfinance.gov/rules-policy/regulations/1026/Interp-24>
+  - CFPB, Official Interpretation of Regulation Z §1026.2 (P) <https://www.consumerfinance.gov/rules-policy/regulations/1026/interp-2/>
+- Verify: §1026.24\(c\): "If an advertisement states a rate of finance charge, it shall state the rate as an "annual percentage rate," using that term." Comment 2\(a\)\(2\)-1.ii lists as not advertisements "E. Market-research or educational materials that do not solicit business." A stated rate is not a §1026.24\(d\)\(1\) trigger term. Found by the round-2 issue research loop \(process/phases/phase-2/round-2/research-regz-rate/\), not by the niche report, whose engine requirement N49 names "payment/rate examples"; severity confirm because the text alone cannot tell an ad from commentary \(D-014\). The phrase templates and exclusions are the engine's reading. Re-read §1026.24\(c\), \(f\)\(2\) and comments 24\(c\)-1, 2\(a\)\(2\)-1 and 2\(a\)\(2\)-2 on the CFPB pages.
+- Findings in this run: none
+- Acknowledgments in site.yaml: none
+- Broker: [ ] confirmed as it stands  [ ] needs a change (note below)
+- Broker note:
+
 ### `REGZ-TERM-MENTION`
 
 Text that states a period of repayment or number of payments \("30-year fixed", "360 monthly payments"\) with no down payment, payment amount or finance charge in the same block: in an ad for closed-end credit it is a trigger term that needs the down payment, the terms of repayment and the "annual percentage rate" and whether it may increase \(12 CFR §1026.24\(d\)\); in market commentary \("the 30-year fixed averaged 6.5% this month"\) it is not an ad for credit. The broker of record decides which and acknowledges commentary.
@@ -438,7 +454,7 @@ Telemarketing calls and texts sent with an autodialer or a prerecorded voice nee
 
 ## Broker sign-off
 
-I am the broker of record for this site and reviewed the 29 rules above.
+I am the broker of record for this site and reviewed the 30 rules above.
 
 - Broker of record (name):
 - License number and state:

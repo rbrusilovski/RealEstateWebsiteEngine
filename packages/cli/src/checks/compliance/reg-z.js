@@ -7,7 +7,11 @@
 // the terms of repayment (a term and a payment amount), the APR and whether it may increase. A trigger with a
 // missing disclosure is a blocker (`REGZ-TRIGGER`), unless the scope's only trigger is a term of repayment
 // ("30-year fixed" in market commentary): that is `REGZ-TERM-MENTION`, a confirm finding the broker of record can
-// acknowledge (review round 1, C1). `lintRegZ(text, params)` is the pure matcher.
+// acknowledge (review round 1, C1). A rate of finance charge stated in a scope with no trigger term and no APR
+// ("Rates from 6.25%") is `REGZ-RATE-NO-APR` (confirm, §1026.24(c); research loop, D-014): in an ad the rate must be
+// stated as an APR, and market commentary, which is not an ad, can be acknowledged. One finding per scope, in the
+// order REGZ-TRIGGER, REGZ-TERM-MENTION, REGZ-RATE-NO-APR. `lintRegZ(text, params)` and `lintRate(text, params)`
+// are the pure matchers.
 import { BLOCK_ELEMENTS, isHidden, locationOf, pageKind, rulePagesInclude, scopeBlock, visibleText, elements } from './markup.js';
 import { excerptAround, fold, spans } from './fair-housing.js';
 
@@ -15,6 +19,8 @@ export const REGZ_PLUGIN_ID = 'compliance.reg-z';
 export const REGZ_RULE = 'REGZ-TRIGGER';
 /** A term of repayment stated with no down payment, payment amount or finance charge in its scope (confirm). */
 export const REGZ_TERM_RULE = 'REGZ-TERM-MENTION';
+/** A rate of finance charge stated with no trigger term and no APR in its scope (confirm, §1026.24(c)). */
+export const REGZ_RATE_RULE = 'REGZ-RATE-NO-APR';
 /** Trigger kinds of §1026.24(d)(1), in report order. */
 export const REGZ_TRIGGER_KINDS = Object.freeze(['down_payment', 'term', 'payment', 'finance_charge']);
 /** Required disclosures of §1026.24(d)(2), in report order. */
@@ -29,6 +35,10 @@ const templates = (z) => z.array(z.string().min(1)).min(1);
 const paramsSchema = (z) => z.strictObject({
   triggers: z.strictObject(Object.fromEntries(REGZ_TRIGGER_KINDS.map((k) => [k, templates(z)]))),
   disclosures: z.strictObject({ apr: templates(z), rate_change: templates(z) }),
+});
+const rateParamsSchema = (z) => z.strictObject({
+  rate_statements: templates(z),
+  rate_exclusions: z.array(z.string().min(1)),
 });
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -64,6 +74,46 @@ function compile(params) {
 }
 
 const matchesIn = (list, folded) => list.flatMap(({ template, re }) => spans(re, folded).map(([s, e]) => ({ template, s, e })));
+
+const compiledRates = new WeakMap();
+function compileRates(params) {
+  let c = compiledRates.get(params);
+  if (!c) {
+    c = {
+      statements: params.rate_statements.map((t) => ({ template: t, re: templatePattern(t) })),
+      exclusions: new Set(params.rate_exclusions.map((w) => fold(w).trim())),
+    };
+    compiledRates.set(params, c);
+  }
+  return c;
+}
+
+/**
+ * Rates of finance charge stated in a text (`REGZ-RATE-NO-APR` params): each `rate_statements` match, less those
+ * whose whole word right before is in `rate_exclusions` ("cap rates from 5.5%"). Overlapping matches ("interest
+ * rates from 6%" and "rates from 6%") are kept once, the earliest and longest. Pure.
+ * @param {string} text
+ * @param {any} params the `REGZ-RATE-NO-APR` params
+ * @returns {Array<{ template: string, phrase: string, index: number }>}
+ */
+export function lintRate(text, params) {
+  const raw = String(text ?? '');
+  const folded = fold(raw);
+  const same = folded.length === raw.length;
+  const c = compileRates(params);
+  const before = (i) => /([\p{L}\p{N}]+)[^\p{L}\p{N}]*$/u.exec(folded.slice(Math.max(0, i - 40), i))?.[1] ?? '';
+  const found = matchesIn(c.statements, folded)
+    .filter((m) => !c.exclusions.has(before(m.s)))
+    .sort((a, b) => a.s - b.s || b.e - a.e);
+  const out = [];
+  let end = -1;
+  for (const m of found) {
+    if (m.s < end) continue;
+    out.push({ template: m.template, phrase: (same ? raw : folded).slice(m.s, m.e), index: m.s });
+    end = m.e;
+  }
+  return out;
+}
 
 /**
  * Trigger terms stated in a text, and which disclosures the same text carries. Pure.
@@ -140,28 +190,62 @@ const listOf = (items) => (items.length <= 1 ? items.join('') : `${items.slice(0
 /** Whether a scope's triggers are only terms of repayment (no down payment, payment amount or finance charge). */
 export const termOnly = (triggers) => triggers.length > 0 && triggers.every((t) => t.kind === 'term');
 
+const RULE_IDS = [REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE];
+
+/** A REGZ-RATE-NO-APR finding for a scope with no trigger term (rates found in its runs). */
+function reportRate(ctx, { page, kind, scope, run, rates, scoped, seen }) {
+  if (scoped.disclosed.apr) return;
+  const first = rates[0];
+  const phrases = [...new Set(rates.map((r) => r.phrase))];
+  const base = fold(first.phrase);
+  const n = (seen.get(`${REGZ_RATE_RULE}|${base}`) ?? 0) + 1;
+  seen.set(`${REGZ_RATE_RULE}|${base}`, n);
+  const quoted = phrases.map((p) => `"${p}"`).join(', ');
+  ctx.report(REGZ_RATE_RULE, {
+    message: `The page ${page.urlPath} states ${quoted}, a rate, without the "annual percentage rate" (APR) in the same block: in an ad for credit the rate must be stated as an APR (12 CFR §1026.24(c)); if it is market commentary, the broker of record can acknowledge it.`,
+    location: { root: 'dist', file: page.file, page: page.urlPath, ...locationOf(scope ?? run.block), excerpt: excerptAround(first.line, first.phrase) },
+    key: `${base}|${n}`,
+    evidence: {
+      rates: phrases,
+      missing: ['apr', ...(scoped.disclosed.rate_change ? [] : ['rate_change'])],
+      scope: scope ? scope.tagName : null,
+      page_kind: kind,
+    },
+  });
+}
+
 function lintPages(ctx) {
-  // Both rules read the phrase templates of REGZ-TRIGGER.
+  // REGZ-TRIGGER and REGZ-TERM-MENTION read the phrase templates of REGZ-TRIGGER; REGZ-RATE-NO-APR has its own
+  // rate templates and reads the APR and rate-change templates of REGZ-TRIGGER.
   const { params } = ctx.rules.get(REGZ_RULE);
-  const ruleOn = Object.fromEntries([REGZ_RULE, REGZ_TERM_RULE].map((id) => [id, ctx.applies(id) ? ctx.rules.get(id) : null]));
+  const rateParams = ctx.rules.get(REGZ_RATE_RULE)?.params;
+  const ruleOn = Object.fromEntries(RULE_IDS.map((id) => [id, ctx.applies(id) ? ctx.rules.get(id) : null]));
   for (const page of ctx.dist.pages) {
     const kind = pageKind(page);
     const on = (id) => !!ruleOn[id] && rulePagesInclude(ruleOn[id], kind);
-    if (!on(REGZ_RULE) && !on(REGZ_TERM_RULE)) continue;
-    // Trigger runs grouped by their ad scope (a run directly in a page-wide block is its own scope).
+    const rateOn = on(REGZ_RATE_RULE) && !!rateParams;
+    if (!on(REGZ_RULE) && !on(REGZ_TERM_RULE) && !rateOn) continue;
+    // Trigger and rate runs grouped by their ad scope (a run directly in a page-wide block is its own scope).
     const scopes = new Map();
     for (const run of textRuns(page)) {
       const found = lintRegZ(run.text, params).triggers;
-      if (found.length === 0) continue;
+      const rates = rateOn ? lintRate(run.text, rateParams) : [];
+      if (found.length === 0 && rates.length === 0) continue;
       const scope = adScope(run.block);
       const k = scope ?? run;
-      if (!scopes.has(k)) scopes.set(k, { scope, run, triggers: [] });
+      if (!scopes.has(k)) scopes.set(k, { scope, run, triggers: [], rates: [] });
       scopes.get(k).triggers.push(...found.map((t) => ({ ...t, line: run.text })));
+      scopes.get(k).rates.push(...rates.map((r) => ({ ...r, line: run.text })));
     }
     const seen = new Map();
-    for (const { scope, run, triggers } of scopes.values()) {
+    for (const { scope, run, triggers, rates } of scopes.values()) {
       const text = scope ? visibleText(scope).replace(/\n/g, ' ') : run.text;
       const scoped = lintRegZ(text, params);
+      // A scope with no trigger term in its runs: only a stated rate can make a finding (§1026.24(c)).
+      if (triggers.length === 0) {
+        if (rateOn) reportRate(ctx, { page, kind, scope, run, rates, scoped, seen });
+        continue;
+      }
       const { missing } = scoped;
       if (missing.length === 0) continue;
       // A term of repayment with no payment, down-payment or finance-charge trigger anywhere in the scope may be
@@ -194,14 +278,14 @@ function lintPages(ctx) {
 
 export const regZ = {
   id: REGZ_PLUGIN_ID,
-  title: 'Regulation Z trigger terms (12 CFR §1026.24(d))',
+  title: 'Regulation Z trigger terms and rates (12 CFR §1026.24(c), (d))',
   tags: ['compliance', 'reg-z'],
   // No required input: `check` reads the built pages with or without --site.
   inputs: [],
   commands: ['check'],
-  rules: [REGZ_RULE, REGZ_TERM_RULE],
-  paramsSchemas: { [REGZ_RULE]: paramsSchema },
+  rules: RULE_IDS,
+  paramsSchemas: { [REGZ_RULE]: paramsSchema, [REGZ_RATE_RULE]: rateParamsSchema },
   run(ctx) {
-    if (ctx.dist && (ctx.applies(REGZ_RULE) || ctx.applies(REGZ_TERM_RULE))) lintPages(ctx);
+    if (ctx.dist && RULE_IDS.some((id) => ctx.applies(id))) lintPages(ctx);
   },
 };
