@@ -75,7 +75,7 @@ async function checkVariant(name, site, variant, edits = {}) {
 
 // ---- helpers ------------------------------------------------------------------------------------------
 
-test('isPageWide: html, body, main, role=main, their ancestors, ancestors of page landmarks and whole-body wrappers', () => {
+test('isPageWide: html, body, main, role=main, their ancestors and whole-body wrappers', () => {
   const p = pageFromHtml(`<html><body><div id="app"><div id="page">
     <header id="head"><a href="/">Brand</a><nav id="nav"><a href="/sold/">Sold</a></nav></header>
     <div id="content"><section id="sec"><p id="p1">x</p></section><article id="art"><header id="ah">h</header><p>y</p></article></div>
@@ -289,6 +289,68 @@ of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>
     assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
   });
 }
+
+// ---- review round 3, C7 and C12: a no-main page shell beside a big sibling; no lone line block below <body> ----
+
+test('isPageWide: with no main, the one page shell (its own header and footer) beside big siblings is the root wrapper (review round 3, C7)', () => {
+  const shell = '<div id="shell"><header id="h"><a href="/">Delgado Team</a></header><div id="c"><p>The team helps buyers pick a street by where the sunset falls, and it walks every block with you before you buy.</p><p>Call 239-555-0121.</p></div><footer id="f"><p>Coralline Key Realty LLC, 9 Causeway Boulevard.</p></footer></div>';
+  for (const sibling of [
+    '<nav class="offcanvas"><a href="/p1/">Menu item number 1</a><a href="/p2/">Menu item number 2</a></nav>',
+    '<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p></div>',
+  ]) {
+    const p = pageFromHtml(`<body>${shell}${sibling}</body>`);
+    assert.equal(isPageWide(byId(p, 'shell')), true, sibling);
+    for (const id of ['h', 'c', 'f']) assert.equal(isPageWide(byId(p, id)), false, id);
+  }
+  const roles = pageFromHtml(`<body><div id="shell"><div role="banner">Delgado Team</div><div id="c"><p>${'Streets by the sunset. '.repeat(6)}</p></div><div role="contentinfo">Coralline Key Realty LLC</div></div><nav><a href="/a/">A menu link</a><a href="/b/">Another menu link</a></nav></body>`);
+  assert.equal(isPageWide(byId(roles, 'shell')), true, 'the ARIA roles banner and contentinfo count');
+  // Two shells, or one holding half of the body's text or less, are not picked; neither is one where main exists.
+  const card = (id) => `<div id="${id}"><header><h2>Card ${id}</h2></header><p>${'A short card body about one street. '.repeat(2)}</p><footer>More</footer></div>`;
+  const two = pageFromHtml(`<body>${card('a')}${card('b')}<div><p>${'A third block of plain text. '.repeat(2)}</p></div></body>`);
+  for (const id of ['a', 'b']) assert.equal(isPageWide(byId(two, id)), false, id);
+  const smallShell = pageFromHtml(`<body>${card('a')}<div><p>${'A long column of plain text, longer than the card. '.repeat(4)}</p></div></body>`);
+  assert.equal(isPageWide(byId(smallShell, 'a')), false);
+  const withMain = pageFromHtml(`<body>${shell.replace('<div id="c">', '<main id="c">').replace('</div><footer', '</main><footer')}<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p></div></body>`);
+  assert.equal(isPageWide(byId(withMain, 'shell')), true, 'an ancestor of main');
+  assert.equal(isPageWide(byId(withMain, 'h')), false);
+});
+
+test('isPageWide: a lone list, paragraph or blockquote below <body> is never a wrapper (review round 3, C12)', () => {
+  const p = pageFromHtml('<body><header>Brand</header><main><div id="c"><div id="t"><ul id="u"><li>a</li><li>b</li></ul></div></div></main><footer>f</footer></body>');
+  for (const [id, want] of [['c', true], ['t', true], ['u', false]]) assert.equal(isPageWide(byId(p, id)), want, id);
+  const lone = pageFromHtml('<body><main><ul id="u"><li>a</li><li>b</li></ul></main></body>');
+  assert.equal(isPageWide(byId(lone, 'u')), false, 'a lone ul in main');
+  for (const tag of ['p', 'blockquote', 'ol', 'dl']) {
+    const q = pageFromHtml(`<body><main><div id="c"><${tag} id="x">text</${tag}></div></main></body>`);
+    assert.equal(isPageWide(byId(q, 'x')), false, tag);
+  }
+  const custom = pageFromHtml('<body><main><app-root id="r"><p>a</p><p>b</p></app-root></main></body>');
+  assert.equal(isPageWide(byId(custom, 'r')), true, 'a custom element is still a wrapper');
+});
+
+const SHELL = '<div class="shell"><header><a href="/">Delgado Team</a></header><div class="content"><h1>Waterfront streets in Coralline Key</h1><p>The team helps buyers pick a street by where the sunset falls, and it walks every block with you before you buy.</p><p><span data-re-identity="team">Delgado Team</span>. Call <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a>.</p></div><footer><p data-re-identity="line"><span data-re-identity="brokerage">Coralline Key Realty LLC</span>, <span data-re-identity="broker-address">9 Causeway Boulevard, Coralline Key, FL 33999</span>, <span data-re-identity="broker-phone">(239) 555-0120</span>. <span data-re-identity="team">Delgado Team</span>: <span data-re-identity="licensee">Inez Delgado</span>, <span data-re-identity="license-type">sales associate</span>; <span data-re-identity="licensee">Marcus Thorne</span>, <span data-re-identity="license-type">sales associate</span>.</p><p data-re-eho>Equal Housing Opportunity.</p></footer></div>';
+const SHELL_PAGES = {
+  c7a: SHELL + '<nav class="offcanvas"><a href="/p1/">Menu item number 1</a><a href="/p2/">Menu item number 2</a><a href="/p3/">Menu item number 3</a><a href="/p4/">Menu item number 4</a><a href="/p5/">Menu item number 5</a><a href="/p6/">Menu item number 6</a><a href="/p7/">Menu item number 7</a><a href="/p8/">Menu item number 8</a><a href="/p9/">Menu item number 9</a><a href="/p10/">Menu item number 10</a><a href="/p11/">Menu item number 11</a><a href="/p12/">Menu item number 12</a></nav>',
+  j_c7_sidebar: SHELL + '<div class="sidebar"><p>Open houses this weekend on the west canals.</p><p>New boat ramps open in spring.</p><p>Ask about flood zones.</p></div>',
+  c7b: SHELL,
+};
+for (const [label, body] of Object.entries(SHELL_PAGES)) {
+  test(`fl-good with no main: a page shell with the brokerage only in its footer (${label}): FL-IDENTITY`, async () => {
+    const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, { 'index.html': (h) => h.replace(/<body>[\s\S]*<\/body>/, `<body>${body}</body>`) });
+    assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
+    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  });
+}
+
+test('tx-good with the disclosed terms in a ul inside main\'s lone container and terms div (c12): no Reg Z finding', async () => {
+  const terms = '<div class="container"><div class="terms"><ul><li>A $420,000 home with 10% down ($42,000)</li><li>360 monthly payments of $2,388</li><li>6.875% APR; the rate is fixed and will not increase</li></ul></div></div>';
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+    'index.html': (h) => h.replace('<a href="/">Maren Okafor, Port Alder Homes</a>', '<h1><a href="/">Maren Okafor, Port Alder Homes</a></h1>')
+      .replace(/<main>[\s\S]*<\/main>/, `<main>${terms}</main>`),
+  });
+  assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+  assert.deepEqual([r.exit, r.rules], [0, []]);
+});
 
 // ---- review round 2, C6: listing cards in a list are scoped one by one, like article cards ----------------
 

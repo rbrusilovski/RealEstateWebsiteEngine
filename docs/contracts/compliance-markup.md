@@ -345,18 +345,22 @@ makes the whole page one block. An element is page-wide when it is:
 
 - `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
 - an ancestor of a `main` element or of an element with `role="main"`;
-- an ancestor of a **page landmark**: a `header`, `footer` or `nav` (or an element with the ARIA role
-  `banner`, `contentinfo` or `navigation`) whose parent is `<body>` or an element on the root wrapper chain
-  (below). The landmark itself is not page-wide (a page footer stays one block). A `nav` inside the page header
-  or footer is part of that landmark, and a card's own `header`, a `blockquote`'s `footer` or a `header` inside
-  an `li`, `figure` or `form` is part of its block: none of them makes its ancestors page-wide (review round 2,
-  C7);
 - a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
   (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
   neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
   element it adds, so a chain of them is page-wide: `<div id="app"><div class="page">` below `<body>`, and
   `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
-  `article` in `main` stays narrower than the page.
+  `article` in `main` stays narrower than the page. Below `<body>`, a **line block** is never a lone wrapper:
+  `p`, `ul`, `ol`, `dl`, `dt`, `blockquote`, `pre`, `address`, `h1`–`h6`, `hgroup`, `caption`, `figcaption`,
+  `summary` or a table row, cell or section (review round 3, C12), so a list that is the whole content of `main`
+  or of a container in it stays narrower than the page and its line items share it as one Reg Z scope. A `div`
+  or any other element, a custom element such as `<app-root>` included, still is one. A line block that holds the
+  whole visible content of `<body>` itself stays page-wide (its items keep their own scopes, review round 1).
+
+A page landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`) is not
+page-wide itself (a page footer stays one block) and does not make anything page-wide: a card's own `header`, a
+`blockquote`'s `footer` or a `header` inside an `li`, `figure` or `form` is part of its block (review round 2,
+C7).
 
 The **root wrapper chain** is the chain of lone wrappers from `<body>` down, stopping at a `main` or
 `role="main"` element. On a page with no `main` and no `role="main"`, the wrappers on it may have small visible
@@ -364,8 +368,13 @@ siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href=
 or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
 cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
 visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
-text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). Such
-a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
+text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). When
+more than one child of `<body>` is not small (an off-canvas `nav`, a sidebar), the **page shell** is the wrapper:
+the one child of `<body>` that has a `header` (or `role="banner"`) child and a `footer` (or
+`role="contentinfo"`) child of its own, taken only when it is the only such child and holds more than half of the
+body's visible text (review round 3, C7). The page-shell pick applies to the children of `<body>` only, and never
+on a page with a `main`; a shell whose header or footer is not such an element, or with a sibling larger than
+the shell, is not picked. Such a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
 is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
 is resolved once per page; `isPageWide` then answers in constant time.
 
