@@ -202,8 +202,10 @@ nearest common block.
   street-type spelling also counts: "Court"/"Ct", "Street"/"St" ...; whole words, case ignored; never for a
   listing with `display_address: false`). Such a block is the innermost element naming the address, grown block
   by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
-  other listing and holds no marked listing, and no further than the nearest grouping block (`GROUPING_BLOCKS`: a
-  card's `li`, `article`, `section` ...) (fail closed: every mention counts, marked page or not). A `listing` page with no
+  other listing and holds no marked listing. Growth goes through grouping blocks: a card's `li` or `figure` takes
+  in the card around it and a "Recently sold" `section` heading over it, while a grid of cards for several listings
+  keeps one card per listing (review round 2, C4). A listing block reads wide, toward a sold claim, where a Reg Z
+  scope reads narrow; both fail closed (every mention counts, marked page or not). A `listing` page with no
   `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
   names no listing ("has sold homes here since 2014") is not a listing claim.
 - **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
@@ -331,15 +333,28 @@ makes the whole page one block. An element is page-wide when it is:
 - `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
 - an ancestor of a `main` element or of an element with `role="main"`;
 - an ancestor of a **page landmark**: a `header`, `footer` or `nav` (or an element with the ARIA role
-  `banner`, `contentinfo` or `navigation`) that sits inside no `article`, `aside`, `main`, `nav`, `section`,
-  `header`, `footer` or `role="main"` element. The landmark itself is not page-wide (a page footer stays one
-  block), and a `nav` inside the page header or footer is part of that landmark, not a landmark of its own;
-- an element that holds the whole visible content of `<body>`: every other node beside it, and beside each of
-  its ancestors up to `<body>`, shows nothing (blank text, hidden elements, `script`, `style` ...).
+  `banner`, `contentinfo` or `navigation`) whose parent is `<body>` or an element on the root wrapper chain
+  (below). The landmark itself is not page-wide (a page footer stays one block). A `nav` inside the page header
+  or footer is part of that landmark, and a card's own `header`, a `blockquote`'s `footer` or a `header` inside
+  an `li`, `figure` or `form` is part of its block: none of them makes its ancestors page-wide (review round 2,
+  C7);
+- a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
+  (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
+  neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
+  element it adds, so a chain of them is page-wide: `<div id="app"><div class="page">` below `<body>`, and
+  `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
+  `article` in `main` stays narrower than the page.
 
-A page with no `main` and no `role="main"` has no main boundary: the content around the main text is narrower
-than the page unless it holds a landmark or the whole body content. Templates mark the main content with
-`<main>` (Phase 4).
+The **root wrapper chain** is the chain of lone wrappers from `<body>` down, stopping at a `main` or
+`role="main"` element. On a page with no `main` and no `role="main"`, the wrappers on it may have small visible
+siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href="#..."`,
+or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
+cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
+visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
+text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). Such
+a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
+is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
+is resolved once per page; `isPageWide` then answers in constant time.
 
 `nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common
 ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page (not
@@ -355,15 +370,18 @@ narrower than the page, or null.
 **Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
 scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
 text and stopping below the first page-wide block: the nearest grouping block, except that a list item (`li`,
-`dd`, `dt`) stands for its list (`ul`, `ol`, `dl`, through any `div` between) when that list is narrower than
-the page (a list that is page-wide leaves an `li` or `dd` its own scope); with none, the nearest block
+`dd`, `dt`) that is a **line item** (it holds only inline content or a single `p`) stands for its list (`ul`,
+`ol`, `dl`, through any `div` between) when that list is narrower than the page (a list that is page-wide leaves
+an `li` or `dd` its own scope), and a **card item** (it holds a heading, `figure`, `img` or `article`, or two or
+more blocks, or one block other than `p`) is its own scope, as the same card in an `article` is (review round 2,
+C6); with none, the nearest block
 that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
 `blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
 section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a
 root wrapper) has only its own run of text. Every required disclosure must appear in the scope's visible text.
 Hidden text never discloses. Put a payment or rate example and its disclosures in one `section`, `article`,
-`aside`, `figure` or `table`, in one list (`ul`, `ol`, `dl`: its items are read together, so terms listed as
-bullet points count), or in one `div` with no grouping block between. A scope whose only trigger is a term of
+`aside`, `figure` or `table`, in one list of line items (`ul`, `ol`, `dl`: its items are read together, so terms
+listed as bullet points count), in one card item, or in one `div` with no grouping block between. A scope whose only trigger is a term of
 repayment ("30-year fixed" in market commentary) gives the acknowledgeable `REGZ-TERM-MENTION` (confirm)
 instead of the `REGZ-TRIGGER` blocker.
 

@@ -28,11 +28,25 @@ const openRules = (report) => [...new Set(report.findings
 const wrap = (html) => html.replace(/<body>([\s\S]*)<\/body>/, '<body>\n<div class="page">$1</div>\n</body>');
 /** Replace <main> with a plain div (a page with no main landmark). */
 const noMain = (html) => html.replace(/<main>/g, '<div class="content">').replace(/<\/main>/g, '</div>');
+/** Wrap the content of <main> in `<div class="container">` (Tailwind, Bootstrap), or in a container and a row. */
+const container = (html) => html.replace(/<main>/g, '<main>\n<div class="container">').replace(/<\/main>/g, '</div>\n</main>');
+const containerRow = (html) => html.replace(/<main>/g, '<main>\n<div class="container"><div class="row">').replace(/<\/main>/g, '</div></div>\n</main>');
+/** Put a body-level skip link or cookie bar before the page (review round 2, C12). */
+const skipLink = (html) => html.replace('<body>', '<body>\n<a href="#content">Skip to content</a>');
+const cookieBar = (html) => html.replace('<body>', '<body>\n<div class="cookie-bar"><p>This site uses cookies to remember your choices.</p><button>OK</button></div>');
+/** Turn main, header, footer and nav into divs inside one `<div class="page">` (a layout with no landmarks). */
+const noLandmarks = (html) => wrap(html.replace(/<(main|header|footer|nav)>/g, '<div class="$1">').replace(/<\/(?:main|header|footer|nav)>/g, '</div>'));
 const VARIANTS = [
   ['as built', (h) => h],
   ['wrapper div', wrap],
   ['no main', noMain],
   ['wrapper div and no main', (h) => wrap(noMain(h))],
+  ['container div in main', container],
+  ['container and row divs in main', containerRow],
+  ['skip link', skipLink],
+  ['cookie bar', cookieBar],
+  ['skip link and no landmarks', (h) => skipLink(noLandmarks(h))],
+  ['cookie bar and no landmarks', (h) => cookieBar(noLandmarks(h))],
 ];
 
 /**
@@ -69,12 +83,18 @@ test('isPageWide: html, body, main, role=main, their ancestors, ancestors of pag
   </div></div><script>var a = 1;</script></body></html>`);
   for (const id of ['app', 'page']) assert.equal(isPageWide(byId(p, id)), true, id);
   for (const id of ['head', 'nav', 'content', 'sec', 'p1', 'art', 'ah', 'foot', 'fnav', 'fp']) assert.equal(isPageWide(byId(p, id)), false, id);
-  // A page landmark makes its ancestors page-wide, not itself; a nav inside the page footer is not a page landmark.
+  // A page landmark is not page-wide itself; a nav inside the page footer is not a page landmark. A nav in a
+  // div beside other page content is not at the page's top, so it does not make that div page-wide (review
+  // round 2, C7); as the root wrapper (its sibling is small) the div is page-wide.
   const lone = pageFromHtml('<body><div id="w"><nav id="n">Menu</nav><p>a</p></div><p>b</p></body>');
-  assert.equal(isPageWide(byId(lone, 'w')), true);
+  assert.equal(isPageWide(byId(lone, 'w')), false);
   assert.equal(isPageWide(byId(lone, 'n')), false);
+  const root = pageFromHtml('<body><div id="w"><nav id="n">Menu</nav><p>Homes along the marsh, street by street.</p></div><p>b</p></body>');
+  assert.equal(isPageWide(byId(root, 'w')), true);
+  assert.equal(isPageWide(byId(root, 'n')), false);
   const role = pageFromHtml('<body><div id="r" role="main"><div id="inner"><p>a</p></div></div><div id="side"><div id="m"><main>m</main></div></div><p>tail</p></body>');
-  for (const [id, want] of [['r', true], ['inner', false], ['side', true], ['m', true]]) assert.equal(isPageWide(byId(role, id)), want, id);
+  // The lone wrapper inside role=main holds its whole content (review round 2, C5).
+  for (const [id, want] of [['r', true], ['inner', true], ['side', true], ['m', true]]) assert.equal(isPageWide(byId(role, id)), want, id);
   // A wrapper that holds the whole body content is page-wide even with no landmark; blank, hidden and script siblings do not count.
   const bare = pageFromHtml('<body><div id="a"><div id="b"><p id="c">one</p><p>two</p></div></div><div id="empty"> </div><div hidden>gone</div><script>x</script></body>');
   for (const [id, want] of [['a', true], ['b', true], ['c', false], ['empty', false]]) assert.equal(isPageWide(byId(bare, id)), want, id);
@@ -82,6 +102,65 @@ test('isPageWide: html, body, main, role=main, their ancestors, ancestors of pag
   assert.equal(isPageWide(byId(img, 'd')), false, 'alt text is content');
   assert.equal(isPageWide(null), false);
   assert.equal(isPageWide(p.tree()), false);
+});
+
+test('isPageWide: lone wrappers inside main, down every chain; a lone grouping block or landmark is not a wrapper (review round 2, C5)', () => {
+  const p = pageFromHtml(`<body><header>Brand</header><main><div id="c"><div id="r"><p id="p1">a</p><p>b</p></div></div></main><footer>f</footer></body>`);
+  for (const [id, want] of [['c', true], ['r', true], ['p1', false]]) assert.equal(isPageWide(byId(p, id)), want, id);
+  const sec = pageFromHtml('<body><main><div id="c"><section id="s"><h2>Sold</h2><div id="in"><p>a</p></div></section></div></main></body>');
+  for (const [id, want] of [['c', true], ['s', false], ['in', false]]) assert.equal(isPageWide(byId(sec, id)), want, id);
+  const role = pageFromHtml('<body><div role="main"><div id="c"><p>a</p><p>b</p></div></div><p>tail</p></body>');
+  assert.equal(isPageWide(byId(role, 'c')), true);
+  const hidden = pageFromHtml('<body><main><div id="c"><p>a</p></div><div hidden>gone</div><script>x</script></main></body>');
+  assert.equal(isPageWide(byId(hidden, 'c')), true, 'hidden and script siblings show nothing');
+  const two = pageFromHtml('<body><main><div id="a"><p>a</p></div><div id="b"><p>b</p></div></main></body>');
+  for (const id of ['a', 'b']) assert.equal(isPageWide(byId(two, id)), false, id);
+  // Resolved once per page: a second call answers from the cache, the same as the first.
+  assert.equal(isPageWide(byId(p, 'c')), true);
+});
+
+test('isPageWide: with no main, the wrapper below <body> may have small siblings and holds most of the body (review round 2, C12)', () => {
+  const content = '<div id="h"><a href="/">Harbor Realty LLC</a></div><div id="c"><p>We help families buy and sell homes along the marsh, street by street, tide by tide.</p><p>Call 512-555-0100.</p></div><div id="f"><p>Harbor Realty LLC, 15 Front Street.</p></div>';
+  const cases = [
+    ['skip link', '<a href="#c">Skip to content</a>'],
+    ['skip links in a div', '<div class="skip"><a href="#c">Skip to content</a> <a href="#f">Skip to footer</a></div>'],
+    ['cookie bar', '<div id="cookie-notice"><p>This site uses cookies so that the forms remember what you typed in them, nothing more.</p><button>OK</button></div>'],
+    ['dialog', '<div role="dialog" aria-label="Newsletter"><p>Get new listings by email every week from our whole team, with prices and photos.</p></div>'],
+    ['alertdialog', '<div role="alertdialog"><p>Our office is closed on Friday for the holiday, and the phones are answered on Monday.</p></div>'],
+    ['dialog element', '<dialog open><p>Get new listings by email every week from our whole team, with prices and photos.</p></dialog>'],
+    ['small sibling', '<p>Open Sat.</p>'],
+  ];
+  for (const [label, sibling] of cases) {
+    for (const html of [`<body>${sibling}<div id="page">${content}</div></body>`, `<body><div id="app"><div id="page">${content}</div>${sibling}</div></body>`]) {
+      const p = pageFromHtml(html);
+      assert.equal(isPageWide(byId(p, 'page')), true, `${label}: ${html}`);
+      for (const id of ['h', 'c', 'f']) assert.equal(isPageWide(byId(p, id)), false, `${label} ${id}`);
+    }
+  }
+  // An off-page skip link, a big sibling, or a landmark sibling stops the descent; so does a page with a main.
+  const stops = [
+    `<body><a href="/elsewhere/">A link to another page with a long label that is not small at all</a><div id="page">${content}</div></body>`,
+    `<body><div id="page">${content}</div><div><p>${'A second column of text as long as the page itself. '.repeat(4)}</p></div></body>`,
+    `<body><header>Brand</header><div id="page">${content}</div></body>`,
+    `<body><a href="#c">Skip to content</a><div id="page">${content}</div><main>m</main></body>`,
+  ];
+  for (const html of stops) assert.equal(isPageWide(byId(pageFromHtml(html), 'page')), false, html);
+  // The far brokerage name and the phone link in the content meet only at the wrapper, so they are not adjacent.
+  const far = pageFromHtml(`<body><a href="#c">Skip to content</a><div class="page"><div><p id="tel"><a href="tel:5125550100">Call</a></p></div><div><p id="name">Harbor Realty LLC</p></div></div></body>`);
+  assert.equal(adjacent(byId(far, 'tel'), byId(far, 'name')), false);
+});
+
+test('isPageWide: a header, footer or nav is a page landmark only under <body> or the root wrapper chain (review round 2, C7)', () => {
+  // No main: a card's own header and a testimonial's footer do not make the card (or the content) page-wide.
+  const p = pageFromHtml(`<body><div id="content"><div id="card"><header><h2>Financing example</h2></header><p>a</p><p>b</p></div>
+    <div id="quote-card"><blockquote><p>They found us a house.</p><footer>— Jo</footer></blockquote><p>c</p></div>
+    <ul id="list"><li><header>h</header><p>d</p></li></ul><figure id="fig"><img alt="x"><figcaption><nav>n</nav></figcaption></figure>
+    <form id="form"><header>Write to us</header><textarea></textarea></form></div><p>${'Long text outside the content. '.repeat(5)}</p></body>`);
+  for (const id of ['content', 'card', 'quote-card', 'list', 'fig', 'form']) assert.equal(isPageWide(byId(p, id)), false, id);
+  // At the page's top (under <body> or a root wrapper) a landmark bounds the content but is not page-wide itself.
+  const top = pageFromHtml('<body><a href="#c">Skip to content</a><div id="page"><header id="h">Brand <nav id="n">Menu</nav></header><div id="mid"><p>Our homes along the marsh, street by street.</p></div><footer id="f">f</footer></div></body>');
+  assert.equal(isPageWide(byId(top, 'page')), true);
+  for (const id of ['h', 'n', 'mid', 'f']) assert.equal(isPageWide(byId(top, id)), false, id);
 });
 
 test('adjacent: a root wrapper is page-wide, so things on either side of it are not adjacent', () => {
@@ -125,14 +204,132 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   assert.equal(adScope(textRuns(direct)[0].block), null, 'text directly in a page-wide wrapper is its own scope');
 });
 
-test('listing blocks stop at the nearest grouping block and below a page-wide wrapper', () => {
+test('scopeBlock: a line item stands for its list; a card item (heading, figure, img, article, two blocks) is its own scope (review round 2, C6)', () => {
+  const items = {
+    inline: '<li id="x">Payment of <b>$1,850</b> a month</li>',
+    'single p': '<li id="x"><p>Payment of $1,850 a month</p></li>',
+    heading: '<li id="x"><h3>14 Heron Way</h3>Payment of $1,850 a month</li>',
+    figure: '<li id="x"><figure><img alt="Cottage"></figure><p>Payment of $1,850 a month</p></li>',
+    img: '<li id="x"><img alt="Cottage"> Payment of $1,850 a month</li>',
+    article: '<li id="x"><article><p>Payment of $1,850 a month</p></article></li>',
+    'two blocks': '<li id="x"><p>14 Heron Way</p><p>Payment of $1,850 a month</p></li>',
+    'one div': '<li id="x"><div>Payment of $1,850 a month</div></li>',
+  };
+  const want = { inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'x' };
+  for (const [label, li] of Object.entries(items)) {
+    const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list">${li.replace('<article>', '<article id="art">')}<li>Other</li></ul></main></body>`);
+    const run = textRuns(p).find((r) => r.text.includes('Payment'));
+    assert.equal(adScope(run.block), byId(p, want[label] === 'list' ? 'list' : want[label]), label);
+  }
+  const dl = pageFromHtml('<body><main><p>Terms</p><dl id="dl"><dt>Payment</dt><dd id="dd"><h4>Monthly</h4><p>$1,850</p></dd></dl></main></body>');
+  assert.equal(scopeBlock(byId(dl, 'dd')), byId(dl, 'dd'), 'a card dd is its own scope');
+});
+
+test('listing blocks grow through grouping blocks, below a page-wide wrapper and short of another listing (review round 2, C4)', () => {
   const { listings } = siteListings({ entries: new Map([['listings', [
     { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
   ]]]) });
   const units = (html) => listingBlocks(pageFromHtml(html, { urlPath: '/' }), listings).map((u) => u.element.attrs?.find((a) => a.name === 'id')?.value ?? u.element.tagName);
   assert.deepEqual(units('<body><div id="page"><header><nav><a href="/sold/">Sold</a></nav></header><div id="content"><p id="p">New: 412 Heron Way.</p></div><footer>f</footer></div></body>'), ['content']);
   assert.deepEqual(units('<body><div id="page"><p id="p">New: 412 Heron Way.</p><p>Sold homes nearby.</p></div></body>'), ['p']);
-  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><ul><li id="li"><p>412 Heron Way</p></li></ul></section></main></body>'), ['li']);
+  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><ul><li id="li"><p>412 Heron Way</p></li></ul></section></main></body>'), ['s']);
+  assert.deepEqual(units('<body><main><p>Homes</p><div id="card"><figure><img alt="Cottage"><figcaption>412 Heron Way</figcaption></figure><p>Sold</p></div></main></body>'), ['card']);
+  assert.deepEqual(units('<body><main><section id="s"><h2>Sold</h2><article><h3>412 Heron Way</h3></article></section><p>More</p></main></body>'), ['s']);
+  // A lone section in main is not a wrapper, so the listing block takes it in; main itself stops growth.
+  assert.deepEqual(units('<body><main><div class="container"><section id="s"><h2>Sold</h2><ul><li><p>412 Heron Way</p></li></ul></section></div></main></body>'), ['s']);
+});
+
+// ---- review round 2, C5: a container div inside main is page-wide ---------------------------------------
+
+for (const [label, variant] of [['as built', (h) => h], ['container div in main', container], ['container and row divs in main', containerRow]]) {
+  test(`regz-payment-no-terms with the payment and a full example two paragraphs apart in main (${label}): REGZ-TRIGGER`, async () => {
+    const r = await checkVariant('regz-payment-no-terms', 'harbor-solo-tx', variant, {
+      'index.html': (h) => h.replace(/<section>[\s\S]*<\/section>\n/, `<p>14 Heron Way, Port Alder: own it for a payment of $1,850 a month.</p>
+<p>The cottage sits two streets from the marsh.</p>
+<p>Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments
+of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>
+`),
+    });
+    assert.deepEqual([r.exit, r.rules], [1, ['REGZ-TRIGGER']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'REGZ-TRIGGER').map((f) => f.evidence.triggers.map((t) => t.phrase)), [['payment of $1,850']]);
+  });
+
+  test(`fl-good with the brokerage name four blocks above the phone link in main (${label}): FL-IDENTITY`, async () => {
+    const r = await checkVariant('fl-good', 'palmetto-team-fl', variant, {
+      'index.html': (h) => h.replace(/<p data-re-identity="line">\n<span data-re-identity="team">Delgado Team<\/span> at\n<span data-re-identity="brokerage">Coralline Key Realty LLC<\/span>\.\n/, `<p data-re-identity="line"><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>
+<p>Sunsets on the west canals come late in summer.</p>
+<p>East canals get the morning light.</p>
+<p>Every street has a boat ramp within a mile.</p>
+<p data-re-identity="line">
+<span data-re-identity="team">Delgado Team</span>.
+`),
+    });
+    assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
+    assert.deepEqual(r.report.findings.filter((x) => x.rule === 'FL-IDENTITY').map((x) => [x.location.page, x.evidence.contact.kind, x.evidence.missing]), [['/', 'phone', ['brokerage']]]);
+  });
+}
+
+// ---- review round 2, C6: listing cards in a list are scoped one by one, like article cards ----------------
+
+const CARD_1 = '<h3>14 Heron Way</h3>\n<p>Own it for a payment of $1,850 a month.</p>';
+const CARD_2 = `<h3>A full financing example</h3>
+<p>Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments
+of $2,388. 6.875% APR. The rate is fixed and will not increase.</p>`;
+for (const [label, cards] of [
+  ['ul of li cards', `<ul class="cards"><li>${CARD_1}</li><li>${CARD_2}</li></ul>\n`],
+  ['article cards', `<div class="cards"><article>${CARD_1}</article><article>${CARD_2}</article></div>\n`],
+]) {
+  test(`${label}, card 1 a payment only and card 2 a full example: REGZ-TRIGGER on card 1 only`, async () => {
+    const r = await checkVariant('regz-payment-no-terms', 'harbor-solo-tx', (h) => h, {
+      'index.html': (h) => h.replace(/<section>[\s\S]*<\/section>\n/, cards),
+    });
+    assert.deepEqual([r.exit, r.rules], [1, ['REGZ-TRIGGER']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'REGZ-TRIGGER').map((f) => [f.evidence.scope, f.evidence.triggers.map((t) => t.phrase)]),
+      [[label === 'article cards' ? 'article' : 'li', ['payment of $1,850']]]);
+  });
+}
+
+// ---- review round 2, C7: a card's own header is not a page landmark ------------------------------------
+
+const CARD = `<div class="card"><header><h2>Financing example</h2></header>
+<p>14 Heron Way, Port Alder: own it for a payment of $2,388 a month.</p>
+<p>Example for a $420,000 home: with 10% down ($42,000), a 30-year fixed-rate loan has 360 monthly payments
+of $2,388. 6.875% APR. The rate is fixed and will not increase.</p></div>
+`;
+for (const [label, variant] of [['as built', (h) => h], ['no main', noMain], ['wrapper div and no main', (h) => wrap(noMain(h))], ['skip link and no landmarks', (h) => skipLink(noLandmarks(h))]]) {
+  test(`a fully disclosed financing card with its own <header> (${label}): no REGZ-TRIGGER`, async () => {
+    const r = await checkVariant('regz-payment-no-terms', 'harbor-solo-tx', variant, {
+      'index.html': (h) => h.replace(/<section>[\s\S]*<\/section>\n/, CARD),
+    });
+    assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+    assert.deepEqual([r.exit, r.rules], [0, []]);
+  });
+}
+
+// ---- review round 2, C4: a "Recently sold" section or a card's badge is part of the listing block ----------
+
+const NEW_LISTING = '<h1>';
+for (const [label, html] of [
+  ['section heading over a ul card', '<section><h2>Recently sold</h2><ul><li><p>412 Heron Way</p><p>A raised cottage two streets from the marsh.</p></li></ul></section>'],
+  ['figure card with a badge', '<div class="card"><figure><img alt="Cottage"><figcaption>412 Heron Way</figcaption></figure><p class="badge">Sold</p></div>'],
+  ['section heading over an article', '<section><h2>Recently sold</h2><article><h3>412 Heron Way</h3><p>A raised cottage two streets from the marsh.</p></article></section>'],
+]) {
+  test(`tx-good with an active listing shown as sold (${label}): NAR-12-7`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${html}\n${NEW_LISTING}`) });
+    assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
+    assert.deepEqual(r.report.findings.filter((f) => f.rule === 'NAR-12-7').map((f) => [f.evidence.problem, f.evidence.status]), [['status-not-closed', 'active']]);
+  });
+}
+
+test('tx-good with a two-listing card grid and "Sold" on one card: only that listing is flagged', async () => {
+  const grid = `<section><h2>Our homes</h2><ul>
+<li><h3>412 Heron Way</h3><p class="badge">Sold</p></li>
+<li><h3>88 Pelican Court</h3><p>Sold in August 2026. Maren Okafor represented the buyer.</p></li>
+</ul></section>`;
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, { 'index.html': (h) => h.replace(NEW_LISTING, `${grid}\n${NEW_LISTING}`) });
+  assert.deepEqual([r.exit, r.rules], [1, ['NAR-12-7']]);
+  const listingFindings = r.report.findings.filter((f) => ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL'].includes(f.rule));
+  assert.deepEqual(listingFindings.map((f) => [f.rule, f.evidence.listing, f.evidence.problem, f.evidence.status]), [['NAR-12-7', '412-heron-way', 'status-not-closed', 'active']]);
 });
 
 // ---- the C6 probes on fixture variants ----------------------------------------------------------------

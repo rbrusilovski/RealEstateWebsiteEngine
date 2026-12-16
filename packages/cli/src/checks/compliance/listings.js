@@ -10,13 +10,14 @@
 //
 // Where it looks (docs/contracts/compliance-markup.md § Listing, IDX and image marks): every visible
 // `data-re-listing="<id>"` element is one listing block; outside them, each place a page's visible text names a
-// content listing's street address is one, grown while it stays narrower than the page (structural `isPageWide`)
-// and names no other listing, up to the nearest grouping block (fail closed: a mention always counts). A `listing` page with no listing mark that names
-// exactly one listing is that listing's block as a whole. The role is read from `data-re-sold-role` elements in
+// content listing's street address is one, grown block by block, through grouping blocks (a card's `li`,
+// `figure`, a "Recently sold" `section`), while it stays narrower than the page (structural `isPageWide`), names
+// no other listing and holds no marked listing (fail closed: a mention always counts, and reads wide). A
+// `listing` page with no listing mark that names exactly one listing is that listing's block as a whole. The role is read from `data-re-sold-role` elements in
 // the block, else from the block's text. Text matching is whole words, case and accents ignored (`phrasesIn`).
 import { DEFAULT_MLS_PROFILE } from '../../site/mls-profile.js';
 import { toPointer } from '../../util/pointer.js';
-import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide, GROUPING_BLOCKS } from './markup.js';
+import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide } from './markup.js';
 import { fold, phrasePattern } from './fair-housing.js';
 import { idxBlocks, phrasesIn } from './idx.js';
 
@@ -140,8 +141,8 @@ export function listingBlocks(page, listings) {
       let unit = blockOf(el);
       if (!unit || isPageWide(unit)) unit = el;
       for (;;) {
-        // Growth stops at the nearest grouping block (a card's li, article, section ...) and below the page.
-        if (GROUPING_BLOCKS.has(unit.tagName)) break;
+        // Growth takes in grouping blocks (a "Recently sold" section around a card, a badge beside a figure ...)
+        // and stops below the page, short of another listing and short of a marked listing (review round 2, C4).
         const parent = unit.parentNode?.tagName ? blockOf(unit.parentNode) : null;
         if (!parent || isPageWide(parent)) break;
         if (others.some((l) => mentions(parent, l) > 0) || markedEls.some((m) => contains(parent, m))) break;
