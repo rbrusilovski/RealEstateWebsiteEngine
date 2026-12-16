@@ -204,7 +204,7 @@ test('adScope: the nearest grouping block narrower than the page, then the neare
   assert.equal(adScope(textRuns(direct)[0].block), null, 'text directly in a page-wide wrapper is its own scope');
 });
 
-test('scopeBlock: a line item stands for its list; a card item (heading, figure, img, article, two blocks) is its own scope (review round 2, C6)', () => {
+test('scopeBlock: a line item stands for its list; a card item (heading, figure, img with alt text, article, two blocks) is its own scope (review round 2, C6; round 3, C9)', () => {
   const items = {
     inline: '<li id="x">Payment of <b>$1,850</b> a month</li>',
     'single p': '<li id="x"><p>Payment of $1,850 a month</p></li>',
@@ -214,8 +214,17 @@ test('scopeBlock: a line item stands for its list; a card item (heading, figure,
     article: '<li id="x"><article><p>Payment of $1,850 a month</p></article></li>',
     'two blocks': '<li id="x"><p>14 Heron Way</p><p>Payment of $1,850 a month</p></li>',
     'one div': '<li id="x"><div>Payment of $1,850 a month</div></li>',
+    'label span and one div': '<li id="x"><span>Term</span><div>Payment of $1,850 a month</div></li>',
+    'one div of blocks': '<li id="x"><div><p>14 Heron Way</p><p>Payment of $1,850 a month</p></div></li>',
+    'decorative img': '<li id="x"><img src="/check.svg" alt=""> Payment of $1,850 a month</li>',
+    'presentation img': '<li id="x"><img src="/check.svg" alt="Check" role="presentation"> Payment of $1,850 a month</li>',
+    'aria-hidden img': '<li id="x"><img src="/check.svg" alt="Check" aria-hidden="true"> Payment of $1,850 a month</li>',
+    'img without alt': '<li id="x"><img src="/check.svg"> Payment of $1,850 a month</li>',
   };
-  const want = { inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'x' };
+  const want = {
+    inline: 'list', 'single p': 'list', heading: 'x', figure: 'x', img: 'x', article: 'art', 'two blocks': 'x', 'one div': 'list',
+    'label span and one div': 'list', 'one div of blocks': 'x', 'decorative img': 'list', 'presentation img': 'list', 'aria-hidden img': 'list', 'img without alt': 'x',
+  };
   for (const [label, li] of Object.entries(items)) {
     const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list">${li.replace('<article>', '<article id="art">')}<li>Other</li></ul></main></body>`);
     const run = textRuns(p).find((r) => r.text.includes('Payment'));
@@ -371,6 +380,33 @@ for (const [label, cards] of [
       [[label === 'article cards' ? 'article' : 'li', ['payment of $1,850']]]);
   });
 }
+
+// ---- review round 3, C9: a decorative icon or a single inline-only div keeps a terms list one scope --------
+
+for (const [label, items] of [
+  ['c9b: each li led by a decorative icon', ['A $420,000 home with 10% down ($42,000)', '360 monthly payments of $2,388', '6.875% APR; the rate is fixed and will not increase'].map((t) => `<li><img src="/check.svg" alt="">${t}</li>`)],
+  ['c9c: each li a label span and a value div', ['A $420,000 home with 10% down ($42,000)', '360 monthly payments of $2,388', '6.875% APR; the rate is fixed and will not increase'].map((t) => `<li><span class="k">Term</span><div class="v">${t}</div></li>`)],
+]) {
+  test(`tx-good with a fully disclosed terms list (${label}): no REGZ-TRIGGER`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, {
+      'index.html': (h) => h.replace('<h1>', `<ul class="terms">${items.join('')}</ul>\n<h1>`),
+    });
+    assert.deepEqual(r.report.findings.filter((f) => f.rule.startsWith('REGZ-')), []);
+    assert.deepEqual([r.exit, r.rules], [0, []]);
+  });
+}
+
+test('scopeBlock: one list item holding 8,000 trigger paragraphs is scoped in well under 2 s (review round 3, C14)', () => {
+  const p = pageFromHtml(`<body><main><p>Homes</p><ul id="list"><li id="big">${'<p>A payment of $1,850 a month.</p>'.repeat(8000)}</li><li>Other</li></ul></main></body>`);
+  const runs = textRuns(p).filter((r) => r.text.includes('payment'));
+  const big = byId(p, 'big');
+  const t0 = performance.now();
+  const scopes = runs.map((run) => adScope(run.block));
+  const ms = performance.now() - t0;
+  assert.ok(ms < 2000, `${Math.round(ms)} ms`);
+  assert.ok(scopes.every((sc) => sc === big));
+  assert.equal(runs.length, 8000);
+});
 
 // ---- review round 2, C7: a card's own header is not a page landmark ------------------------------------
 

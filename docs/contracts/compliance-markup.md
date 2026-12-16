@@ -392,11 +392,14 @@ narrower than the page, or null.
 **Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
 scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
 text and stopping below the first page-wide block: the nearest grouping block, except that a list item (`li`,
-`dd`, `dt`) that is a **line item** (it holds only inline content or a single `p`) stands for its list (`ul`,
-`ol`, `dl`, through any `div` between) when that list is narrower than the page (a list that is page-wide leaves
-an `li` or `dd` its own scope), and a **card item** (it holds a heading, `figure`, `img` or `article`, or two or
-more blocks, or one block other than `p`) is its own scope, as the same card in an `article` is (review round 2,
-C6); with none, the nearest block
+`dd`, `dt`) that is a **line item** (it holds only inline content, a single `p`, or a single block that holds no
+block-level element, such as `<span>Term</span><div>...</div>`) stands for its list (`ul`, `ol`, `dl`, through
+any `div` between) when that list is narrower than the page (a list that is page-wide leaves an `li` or `dd` its
+own scope), and a **card item** (it holds a heading, `figure`, `article` or an `img` that shows alt text, or two
+or more blocks, or one block holding blocks) is its own scope, as the same card in an `article` is (review round
+2, C6). A decorative image (`alt=""`, `role="presentation"` or `"none"`, or `aria-hidden="true"`), such as a
+check-mark icon before each term, does not make a card; an `img` with no `alt` does (review round 3, C9). Cards
+are not inferred from CSS classes. Whether an item is a line item is worked out once per item; with none, the nearest block
 that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
 `blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
 section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a

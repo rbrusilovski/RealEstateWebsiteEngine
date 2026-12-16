@@ -530,24 +530,48 @@ export function nearestGroupingBlock(node) {
 /** List items and the lists that hold them: for a scope, the line items of one list share the list. */
 const LIST_ITEMS = new Set(['li', 'dd', 'dt']);
 const LISTS = new Set(['ul', 'ol', 'dl']);
-/** Elements that make a list item a card wherever they sit in it. */
+/** Elements that make a list item a card wherever they sit in it (an `img` only when it shows alt text). */
 const CARD_PARTS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'figure', 'img', 'article']);
 
+/** A decorative image: `alt=""` (or blank), `role="presentation"` / `"none"` or `aria-hidden="true"`. An `img` with no `alt` is not. */
+const isDecorativeImg = (el) => (hasAttr(el, 'alt') && !attr(el, 'alt').trim())
+  || ['presentation', 'none'].includes(roleOf(el)) || lower(attr(el, 'aria-hidden')) === 'true';
+
+const isCardPart = (el) => CARD_PARTS.has(el.tagName) && !(el.tagName === 'img' && isDecorativeImg(el)) && !isHidden(el);
+
+/** Whether a node holds a block-level element below it. */
+function holdsBlock(node) {
+  for (const el of elements(node)) if (BLOCK_ELEMENTS.has(el.tagName)) return true;
+  return false;
+}
+
 /**
- * A line item: a list item holding only inline content or a single `p`. An item holding a heading, `figure`,
- * `img` or `article`, or two or more blocks (or one block other than `p`), is a card (review round 2, C6).
+ * A line item: a list item holding only inline content, a single `p`, or a single block that holds no block
+ * (`<div class="v">...</div>` beside a `<span>` label). An item holding a heading, `figure`, `article` or an
+ * `img` that shows alt text (a decorative icon with `alt=""`, `role="presentation"` / `"none"` or
+ * `aria-hidden="true"` does not count; one with no `alt` does), or two or more blocks, or one block holding
+ * blocks, is a card (review round 2, C6; round 3, C9). Memoised per item (review round 3, C14).
  */
+const lineItems = new WeakMap();
 function isLineItem(item) {
-  if ([...elements(item)].some((el) => CARD_PARTS.has(el.tagName) && !isHidden(el))) return false;
+  let v = lineItems.get(item);
+  if (v === undefined) {
+    v = lineItemOf(item);
+    lineItems.set(item, v);
+  }
+  return v;
+}
+function lineItemOf(item) {
+  for (const el of elements(item)) if (isCardPart(el)) return false;
   const blocks = (item.childNodes ?? []).filter((c) => c.tagName && BLOCK_ELEMENTS.has(c.tagName) && hasVisibleContent(c));
-  return blocks.length === 0 || (blocks.length === 1 && blocks[0].tagName === 'p');
+  return blocks.length === 0 || (blocks.length === 1 && (blocks[0].tagName === 'p' || !holdsBlock(blocks[0])));
 }
 
 /**
  * The scope of a block's content (Reg Z ad scope): the nearest grouping block narrower than the page, where a
- * line item (`li`, `dd`, `dt` holding only inline content or a single `p`) stands for its list (`ul`, `ol`, `dl`,
- * through any `div` between) when the list is narrower than the page, and a card item (a heading, `figure`,
- * `img`, `article` or two or more blocks) is its own scope; with none, the nearest block narrower than the page
+ * line item (`li`, `dd`, `dt` holding only inline content, a single `p` or a single block holding no block) stands
+ * for its list (`ul`, `ol`, `dl`, through any `div` between) when the list is narrower than the page, and a card
+ * item (a heading, `figure`, an `img` showing alt text, `article`, two or more blocks) is its own scope; with none, the nearest block narrower than the page
  * that is not a line, list or table part (a `div`, a landmark ...); with none, the nearest block narrower than
  * the page; null when the node sits directly in a page-wide block.
  */
