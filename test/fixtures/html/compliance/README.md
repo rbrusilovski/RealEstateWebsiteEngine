@@ -53,3 +53,22 @@ case needs, and explains any change to an existing `expect.yaml` in its evidence
 
 Marks used on the pages (`data-re-*`, `<meta name="re-page-kind">`) are defined in
 `docs/contracts/compliance-markup.md`.
+
+## Scope marks
+
+The pages stand for the output of the engine's site template, so they carry the scope marks the template
+emits (`docs/contracts/compliance-markup.md` § Scope marks; plan/phase2/stage7.md, A23), bad cases as well as
+good ones, so each bad case fails on its target rule however the checks read scope:
+
+- `data-re-ad` on every block holding a Regulation Z trigger term or rate statement, one mark per ad or example;
+- `data-re-listing="<id>"` on every card or block naming a content listing's address, each inside a
+  `data-re-listing-group` (the grid or section holding the cards, with any heading over them; a lone card gets
+  its own group);
+- `data-re-contact-area` (or a `data-re-identity="line"`) around every contact point on a Florida client's
+  pages, with the brokerage part inside it;
+- `data-re-consent-disclosure` around the disclosure text of every phone form that shows one;
+- `data-re-altered` on the container (`<figure>`) holding each altered image, its label and its original link;
+- a `data-re-identity="title"` part wherever a Texas or New York licensee's title is shown next to their name.
+
+`test/repo/fixture-marks.test.js` keeps every folder so. The one exception is a folder whose name contains
+`unmarked`: it holds a hand-built or partly marked page on purpose, to test what the checks do without marks.
