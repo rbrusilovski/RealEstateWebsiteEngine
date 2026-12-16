@@ -70,7 +70,7 @@ Every item is a planner decision that the roadmap, research, decisions log or fo
   where they look (identity and onboarding, copy and forms, listings and IDX); reporting, knowledge, lookups
   and acceptance close the phase.
 
-Stage 7 assumptions (A15–A32), each flagged: D-017 approves the switch to explicit marks; these settle what the approval leaves open.
+Stage 7 assumptions (A15–A33), each flagged: D-017 approves the switch to explicit marks; these settle what the approval leaves open.
 - **A15 One stage of ten steps.** Past the planning standard's "about six steps" guideline; the coordinator
   asked for one stage file, and the steps run in three waves (A: 7.1–7.3; B: 7.4–7.8; C: 7.9, 7.10), so the
   stage's wall-clock length is about four steps. Splitting it would put the contract and twin data in one stage
@@ -83,7 +83,11 @@ Stage 7 assumptions (A15–A32), each flagged: D-017 approves the switch to expl
   blocks); wide = the whole page. A unit passes only when its problem (a missing requirement or a forbidden
   neighbour) holds under neither reading; a problem under both is the rule itself; a problem under one is the
   confirm twin. This is the stage's definition of "never silently pass": every pass holds under the strict
-  reading (narrow for a missing requirement, wide for a forbidden neighbour).
+  reading (narrow for a missing requirement, wide for a forbidden neighbour). Plan review: a conditional
+  requirement (a neighbour that makes a requirement apply, as a sold word makes a closed listing need its role
+  statement) is composed strict = neighbour on the page and requirement in the run, lenient = the reverse, and
+  `scopeVerdict` takes `{ strict, lenient }`, so a role statement elsewhere on the page cannot pass a listing
+  shown as sold.
 - **A18 Unmarked text on a marked page is read like an unmarked page.** The approval asks for a conservative
   call; reading stray text with the same two readings (wide = the whole page, marks included) flags it unless it
   passes on its own, and needs no page-level "marked or not" switch.
@@ -92,10 +96,16 @@ Stage 7 assumptions (A15–A32), each flagged: D-017 approves the switch to expl
   because the law it cites is; it is non-suppressible so a profile cannot silence the fallback, and it is
   acknowledgeable through `compliance.acknowledged` like any confirm.
 - **A20 Title rule (D-020).** Blocker for a prohibited label in a marked licensee, license-type or title part or
-  forming the whole first segment after the name; twin confirm for any other prohibited label on a line naming
-  the licensee. NY-LICENSE-TYPE follows the same rule because it shares the code; its twin is added too.
+  forming the whole first segment after the name; twin confirm for any other prohibited label on a page naming
+  the licensee, outside the brokerage and team names and every marked identity part (plan review: the page, not
+  the line, is the strict reading of a forbidden neighbour, so a title in the next block is flagged, and another
+  licensee's marked part never gives a twin). NY-LICENSE-TYPE follows the same rule because it shares the code;
+  its twin is added too.
 - **A21 Listing groups and no listing-page whole-body case (D-021).** A heading over cards is read into the cards
-  only through `data-re-listing-group`; a `listing` page with no marks is read run by run like any page.
+  only through `data-re-listing-group`; a `listing` page with no marks is read run by run like any page. Plan
+  review: the template puts every card in a group, and a card outside every group (a partly marked page) also
+  gets `NAR-12-7-UNMARKED` when a sold word beside its active listing is only in the page text outside the other
+  cards; a mention of another listing inside a card is read as that listing's own run.
 - **A22 The contract is written ahead of the code (Step 7.1)** with a status line naming Steps 7.4–7.8, so the
   parallel Wave B steps build to one written spec; Step 7.10 removes the line and checks the contract against the
   code (Docs-in-sync convention, applied at stage end).
@@ -123,6 +133,10 @@ Stage 7 assumptions (A15–A32), each flagged: D-017 approves the switch to expl
   block exists; it is not in the approved list and is not a scope guess between pieces of text.
 - **A32 Shared files move to wave ends.** CHANGELOG and contract edits happen only in 7.1, 7.3 and 7.10 (goldens
   only in 7.3 and 7.4) so parallel steps share no files; each other step records its CHANGELOG line in Notes.
+- **A33 Stage 7 plan files are the boss's (plan review).** In Stage 7 the boss, not the builder, writes a step's
+  status, evidence, notes and board line after merging its worktree branch (the Conventions' "plan updates are
+  committed with the step" becomes "with the merge"), because parallel builders editing `stage7.md` and the
+  board's adjacent lines would conflict.
 
 Traceability (roadmap Phase 2 item → step):
 
@@ -200,7 +214,7 @@ Traceability (roadmap Phase 2 item → step):
 - Step 7.5 [ ] Listing blocks from listing marks and groups; two readings outside them
 - Step 7.6 [ ] FL identity next to contact points from contact areas; two readings outside them
 - Step 7.7 [ ] SMS consent disclosure and altered images from marks; two readings outside them
-- Step 7.8 [ ] License titles from title marks, the first segment and the line
+- Step 7.8 [ ] License titles from title marks, the first segment and the page
 - Step 7.9 [ ] Regression table over the review probes; page-wide heuristic retired
 - Step 7.10 [ ] Docs, knowledge, CHANGELOG, acceptance and follow-ups in sync
 
@@ -315,3 +329,4 @@ Traceability (roadmap Phase 2 item → step):
 - 2026-12-16 (issue research loop, D-014): round 2's research request (C1, pre-existing: a stated rate alone gave no Reg Z finding) was settled outside the plan steps by commit 4c2d0ba: new rule `REGZ-RATE-NO-APR` (confirm, all page kinds, 12 CFR §1026.24(c)) in `reg-z-triggers.yaml` version 4 and `compliance.reg-z`, new golden fixture `regz-rate-no-apr`. Steps unchanged (finished steps are not edited); N49's wording, the niche report and the roadmap: decided in D-014/D-015; wording questions queued.
 - 2026-12-16 (boss, review round 3): verdict 🔴 with a 7-item fix list (C5, C8, C7, C9, C10, C2, C1; `process/phases/phase-2/round-3/judgment.md`), built as review fixes in three parallel groups plus the boss's logs. A3 reading for research-loop facts (D-015): a research-loop record whose sources carry `evidence_label: P` is the [P] trace for a fact the niche report does not quote; here that record is `process/phases/phase-2/round-2/research-regz-rate/findings.md`, and the CFPB §1026.24 page is the niche §4.9 [P] URL. Fix 5 moved `reg-z-triggers.yaml` to version 5. Fix 3's C12 part is read as in D-016. Steps unchanged.
 - 2026-12-16 (planner, D-017): Stage 7 added (`plan/phase2/stage7.md`, Steps 7.1–7.10, status `[ ]`). Ricky approved switching Phase 2 scope detection to explicit `data-re-*` marks, with confirm findings for unmarked pages (his message of 2026-12-16 04:28Z, "Change the approach"), after four review rounds kept finding blockers in the heuristics that guessed scope from arbitrary HTML (`markup.js` page-wide and line-item code, listing-block growth, identity adjacency, consent and altered-image placement, the TX title window); round 4 was closed early (`process/phases/phase-2/round-4/report.md`). The stage also carries round 4's two Reg Z fixes (rate exclusions only across spaces or hyphens; `escalation`, `increase`, `listing` added) and the Phase 4 template follow-up. Assumptions A15–A32 and D-018–D-021 record the calls the approval leaves open. Stages 1–6 unchanged (finished steps are not edited); non-scope work (out-dir safety, data, MCP) kept as is.
+- 2026-12-16 (plan review, Stage 7): checklist run on `stage7.md` (all ten steps have every part in order, observable pass signals and tickable criteria; board matches; Stages 1–6 untouched). Fixes: (1) the two-reading verdict let a conditional requirement pass silently (a closed listing shown as sold by a heading elsewhere, its role statement elsewhere: the problem held under neither reading), so `scopeVerdict` takes `{ strict, lenient }` and the Design defines the strict and lenient composition per rule kind, conditional included (Design, Steps 7.1 and 7.5; A17; D-018 amended). (2) The TX/NY title twin read only the licensee's line, so a title in the next block ("<h3>Maren Okafor</h3><p>Broker</p>") passed silently, and it kept other licensees' marked parts, so `ny-wrong-license-type` would get a false `NY-LICENSE-TYPE-UNMARKED` for Nora Albright; the twin now reads the page outside every marked identity part, "helps owners" becomes a twin, Step 7.8 renamed "… the first segment and the page" (Design, Step 7.8, board; A20; D-020 amended). (3) A marked card with no group plus an unmarked sold heading passed silently; the template now groups every card, fixtures follow, and an ungrouped card gets `NAR-12-7-UNMARKED` from the page text; another listing named inside a card is read as its own run (Design, Steps 7.2, 7.5, 7.9 seeds; A21; D-021 amended; FOLLOW-UPS Phase 4 item). (4) Wave B would have broken `compliance-page-wide.test.js` (it imports `adScope`, `textRuns` and `listingBlocks`, which 7.4 and 7.5 change, and no Wave B step owned it) and `test/repo/fixture-marks.test.js` (imports `textRuns` from `reg-z.js`): Step 7.2 moves the `adScope` and listing-growth unit tests into the per-family files, Step 7.4 owns the fixture-marks import change. (5) Step 7.3 declared twins in plugins whose shape tests deep-compare `rules` (reg-z, listings, consent, altered images, license labels) without listing those tests, and adding a twin to the constants `run` loops over would crash on its missing params: the six shape tests join 7.3's files and command, twins go in a separate list appended to `rules`, twin fields completed (`id`, `title`, `description`, `category`, `check`), coverage added to its gate. (6) Step 7.2's consent-mark deliverable and its fixture-marks assertion disagreed; both now say every phone form showing disclosure text carries `data-re-consent-disclosure`. (7) Stripped good fixtures: "exit 1 with confirm findings only" contradicted D-018 (a fully in-run page passes) and `tx-good`'s warns; now "no open blocker", with the two twin checks kept (header and Step 7.9). (8) No-dead-code criterion for the 7.1 helpers (Step 7.9); B16 runs through `$TEST`; `data-files.md` twin sentence and the listing note named in Step 7.10. (9) Plan files are the boss's in Stage 7 (A33): builders return evidence instead of editing `stage7.md`/`PLAN.md`; `helpers/scope-variants.js` is read-only in Wave B. Execution prompt: `process/phases/phase-2/execution-prompt-stage7.md`.

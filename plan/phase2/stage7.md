@@ -11,8 +11,9 @@ guessing the scope, and never a silent pass. The heuristic code that guessed sco
 (`process/phases/phase-2/round-4/probes/` in the project files, outside the repo at `/mnt/project-files/website-engine/process/`; copied into `test/fixtures/html/scope-probes/` by Step 7.9) gives its recorded
 result marked (the correct legal result; the fail-open shapes of rounds 3–4 are blockers) and unmarked (a
 finding, blocker or confirm, wherever the correct result has one; never exit 0 there); every good state fixture
-with its scope marks stripped exits 1 with confirm findings only. `git grep` finds none of the retired heuristic
-names under `packages/`.
+with its scope marks stripped gives no blocker (only confirm findings beyond its usual warns; `tx-good` and
+`fl-good` give at least one `-UNMARKED` twin). `git grep` finds none of the retired heuristic names under
+`packages/`.
 **Testing layer:** AUTONOMOUS
 **Depends on:** Stages 1–6 (all `[x]`). Review round 4 was closed before charges for this redesign
 (`process/phases/phase-2/round-4/report.md`); Ricky approved it (D-017).
@@ -25,22 +26,33 @@ names under `packages/`.
   licensee's displayed title or role, "Founder, Team Lead"). Existing marks become scopes: `data-re-listing` (one
   listing card), `data-re-altered` on a container such as a `<figure>` (the image's scope: its label and
   original link must sit inside), `data-re-consent-disclosure` (already marks-only inside its form). The
-  innermost visible mark around a thing is its scope; marks are trusted wherever they sit (A28).
+  innermost visible mark around a thing is its scope; marks are trusted wherever they sit (A28). The template
+  puts every `data-re-listing` card inside a `data-re-listing-group` (a lone card too).
 - **Inside a mark** the rule runs as today with its own severity: a blocker stays a blocker, whatever lies
-  outside the mark.
+  outside the mark. One addition, never a removal (plan review): a `data-re-listing` card outside every
+  `data-re-listing-group` is a partly marked page, so `NAR-12-7`'s forbidden neighbour (a sold word beside an
+  active or pending listing) is also read over the page text outside the other marked cards, and reports
+  `NAR-12-7-UNMARKED` when only that wider text has it (a "Recently sold" heading over an ungrouped card). A
+  mention of another content listing inside a marked card is that listing's own unmarked unit (its run).
 - **Outside every mark** (an unmarked page, or unmarked text on a page that marks other things) the check reads
   two fixed readings, no structure guessing (D-018): the **narrow reading** is the run (the content of one
   block-level element, not counting block-level elements nested in it; two elements share it when
   `blockOf(a) === blockOf(b)`), and the **wide reading** is the whole page. Each unit to judge starts at a
   *claim* in unmarked text (a trigger term, a contact point, a listing mention, an altered image, an SMS box, a
   licensee's name); the check asks whether the rule's *problem* holds under each reading. A problem is either a
-  *missing requirement* (disclosures, the brokerage, a label, an original link, a role statement: a wider scope
+  *missing requirement* (disclosures, the brokerage, a label, an original link, consent text: a wider scope
   can only fix it, so the narrow reading is the strict one) or a *forbidden neighbour* (a sold word beside an
   active listing, a prohibited label beside a licensee's name: a wider scope can only add it, so the wide reading
-  is the strict one). `scopeVerdict({ problemNarrow, problemWide })` gives: **pass** when the problem holds under
-  neither reading; the **rule itself** when it holds under both (it cannot depend on scope); otherwise the rule's
-  **`-UNMARKED` twin**, a `confirm`. Every pass therefore holds under the strict reading, which is what "never
-  silently pass" means here (D-018).
+  is the strict one) or a *conditional requirement* (a neighbour that makes a requirement apply: a sold word or
+  status label that makes a closed listing "shown as sold" and so needs its role statement and, with a
+  `prior_firm_name`, that firm; the strict form takes the neighbour from the wide reading and the requirement
+  from the narrow one). The caller computes the problem under the **strict** composition (missing requirement:
+  narrow; forbidden neighbour: wide; conditional: neighbour wide and requirement narrow) and under the
+  **lenient** one (the opposite choices), so strict holds whenever lenient does. `scopeVerdict({ strict,
+  lenient })` gives: **pass** when the problem holds under neither; the **rule itself** when it holds under both
+  (it cannot depend on scope); otherwise (strict only, or the row a correct caller never produces) the rule's
+  **`-UNMARKED` twin**, a `confirm`. Every pass therefore holds under the strict composition, which is what
+  "never silently pass" means here (D-018, amended by the plan review).
 - **Twins** (D-019): each blocker whose finding can depend on scope gets a `confirm` twin `<ID>-UNMARKED` in its
   own data file (same `applies_to`, sources, `confidence: primary`, `non_suppressible: true`, no params; the
   producer reads the base rule's params): `REGZ-TRIGGER-UNMARKED`, `NAR-12-7-UNMARKED`,
@@ -50,9 +62,12 @@ names under `packages/`.
   keep their own id. Every finding of these checks carries `evidence.reading`: `marked` or `unmarked`.
 - **Titles** (D-020; TX and NY share the code): a prohibited label in a marked `licensee` (beyond the name),
   `license-type` or `title` part, or forming the whole first segment after the licensee's name ("Maren Okafor,
-  Broker"; "Maren Okafor | Owner"), is the blocker; any other prohibited label on a visible-text line that names
-  the licensee, outside the brokerage and team names and the other marked identity parts, is the twin confirm.
-  The title window and its word lists are removed.
+  Broker"; "Maren Okafor | Owner"), is the blocker (lenient reading: the marked parts and the first segment);
+  any other prohibited label in the visible text of a page that names the licensee (strict reading: the whole
+  page, as for every forbidden neighbour, so "<h3>Maren Okafor</h3><p>Broker</p>" is not missed), outside the
+  brokerage and team names and outside the text of every marked identity part (each marked part, another
+  licensee's `license-type` or `title` included, is judged by the marked rule for its owner), is the twin
+  confirm. The title window and its word lists are removed.
 - **Consent narrow reading** is the SMS box's run plus its label and `aria-describedby` text; **listing narrow
   reading** is the run naming the address; the listing-page special case (a `listing` page naming one listing is
   that listing's block) is removed (D-021).
@@ -65,7 +80,12 @@ names under `packages/`.
   line under Notes for 7.10); `docs/contracts/compliance-markup.md` and `docs/contracts/check-plugins.md` only in
   7.1 and 7.10; the broker-checklist goldens only in 7.3 and 7.4. A Wave B step that finds an existing fixture
   page still needs a mark adds it and names the file in its Evidence (the one expected overlap: attribute
-  additions on separate lines, merged by git).
+  additions on separate lines, merged by git; on a conflict the boss keeps both additions and reruns both
+  steps' tests). `packages/cli/test/helpers/scope-variants.js` is written only in 7.2; Wave B steps import it
+  and keep any new page builder in their own test file.
+- Plan files (`plan/phase2/stage7.md`, `plan/phase2/PLAN.md`) are written only by the boss, after each merge:
+  a builder returns its Evidence, Notes and CHANGELOG line in its report instead of editing them, so parallel
+  worktrees never touch the same plan lines.
 
 ## Step 7.1: Scope-marks contract and marks reader
 - **Goal:** the compliance markup contract defines the scope marks, the narrow and wide readings, the verdict
@@ -88,8 +108,10 @@ names under `packages/`.
     else null; for `contact-area` also a `data-re-identity="line"` element), `textRuns(page)` (moved here from
     `reg-z.js` as a copy; `reg-z.js` keeps its own until Step 7.4 removes it), `runText(node)` (the text of
     `blockOf(node)` without nested blocks), `sameRun(a, b)` (`blockOf(a) === blockOf(b)`), `pageText(page)`
-    (memoised visible text of the page), and the pure `scopeVerdict({ problemNarrow, problemWide })` returning `pass`
-    (neither), `rule` (both) or `unmarked` (exactly one).
+    (memoised visible text of the page), and the pure `scopeVerdict({ strict, lenient })` (the problem under the
+    strict and the lenient composition of this stage's Design) returning `pass` (neither), `rule` (both) or
+    `unmarked` (exactly one); its JSDoc names the composition per rule kind (missing requirement, forbidden
+    neighbour, conditional requirement).
   - `packages/cli/test/compliance-markup.test.js`: unit tests for each new export, a test that the contract's
     § Scope marks table lists exactly the attributes in `SCOPE_MARKS`, and the full `scopeVerdict` truth table
     (all four rows, including the row a correct caller never produces, which gives `unmarked`).
@@ -100,7 +122,7 @@ names under `packages/`.
   - Expected: `markScope` returns the innermost visible mark and null for a hidden one or none; a
     `data-re-identity="line"` counts as a contact area; `runText` of a `<p>` inside a `<div>` holding a nested
     `<ul>` leaves out the list's text; `sameRun` is true for a `<span>` and an `<a>` in one `<p>` and false
-    for two sibling `<p>`s; `scopeVerdict` returns `pass` when the problem holds under neither reading, `rule`
+    for two sibling `<p>`s; `scopeVerdict` returns `pass` when the problem holds under neither composition, `rule`
     when it holds under both and `unmarked` when it holds under exactly one; the contract table equals `SCOPE_MARKS`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
@@ -124,11 +146,12 @@ names under `packages/`.
   - Marks in `test/fixtures/html/compliance/*/dist/**` (every folder; no `expect.yaml` changes): `data-re-ad` on
     every block holding a Reg Z trigger term or rate statement (the payment example and the full example in
     `regz-payment-no-terms`, the rate and the rate-with-APR sections in `regz-rate-no-apr`, each its own mark);
-    `data-re-listing` on every card or block naming a content listing's address (and `data-re-listing-group`
-    where a heading over cards states a status); `data-re-contact-area` (or an identity line) around every
+    `data-re-listing` on every card or block naming a content listing's address, each inside a
+    `data-re-listing-group` (the grid or section holding the cards, with any heading or ribbon over them, as the
+    template will emit; a lone card gets its own group); `data-re-contact-area` (or an identity line) around every
     contact point on the FL client's pages (`fl-good`, `fl-team-banned-word`, `realtor-non-member`) with the
-    brokerage part inside it; `data-re-consent-disclosure` inside every phone form whose disclosure is not
-    already in the SMS box's run, label or `aria-describedby` text; `data-re-altered` on the container
+    brokerage part inside it; `data-re-consent-disclosure` around the disclosure text in every phone form that
+    shows one (as the template will emit); `data-re-altered` on the container
     (`<figure>`) holding each altered image, its label and its original link; a `data-re-identity="title"` part
     wherever a TX or NY licensee's title text is shown next to their name. `test/fixtures/html/compliance/README.md`
     states that fixtures stand for template output and carry its marks, except folders whose name contains
@@ -137,15 +160,21 @@ names under `packages/`.
     `unmarked`, using the existing exports (`textRuns`, `lintRegZ`, `lintRate`, `siteListings`/`countIn`,
     `contactPoints`, `phoneForms`, `alteredImages`) and `markScope`'s attribute names read directly: every run
     with a trigger or rate sits inside a `data-re-ad`; every run naming a listing address sits inside a
-    `data-re-listing`; every contact point on an FL client's page sits inside a `data-re-contact-area` or an
-    identity line; every phone form holds a `data-re-consent-disclosure`; every altered image sits inside a
-    container carrying `data-re-altered`.
+    `data-re-listing`, and every `data-re-listing` inside a `data-re-listing-group`; every contact point on an
+    FL client's page sits inside a `data-re-contact-area` or an identity line; every phone form whose visible text
+    holds a `not_a_condition` phrase of `CONSENT-SMS-DISCLOSURE` (read from `data/compliance/consent.yaml`) holds
+    a `data-re-consent-disclosure`; every altered image sits inside a container carrying `data-re-altered`.
+    It imports `textRuns` from `reg-z.js` at this base (Step 7.4 moves the import to `markup.js`).
   - The end-to-end cases of `packages/cli/test/compliance-page-wide.test.js` (fixture runs: Reg Z, listing,
     FL identity, altered image) moved verbatim into new files `packages/cli/test/compliance-scope-regz.test.js`,
     `compliance-scope-listings.test.js`, `compliance-scope-identity.test.js`, `compliance-scope-altered.test.js`,
-    with the shared wrapper `VARIANTS` and page builders in new `packages/cli/test/helpers/scope-variants.js`;
-    the helper unit tests (`isPageWide`, `adScope`, `scopeBlock`, `adjacent`) stay in
-    `compliance-page-wide.test.js` until Step 7.9 deletes it.
+    with the shared wrapper `VARIANTS` and page builders in new `packages/cli/test/helpers/scope-variants.js`.
+    The unit tests of code a Wave B step rewrites move too, so no Wave B step edits `compliance-page-wide.test.js`:
+    the `adScope` test into `compliance-scope-regz.test.js` (Step 7.4 removes it with `adScope`) and the two
+    listing-block growth tests into `compliance-scope-listings.test.js` (Step 7.5 rewrites them). What stays in
+    `compliance-page-wide.test.js` until Step 7.9 deletes it tests only `markup.js` helpers (`isPageWide`,
+    `scopeBlock`, `adjacent`, `blocksBelowPage`, `nearestGroupingBlock`) and imports nothing from `reg-z.js` or
+    `listings.js`.
   - Files touched: `test/fixtures/html/compliance/*/dist/**`, `test/fixtures/html/compliance/README.md`,
     `test/repo/fixture-marks.test.js`, `packages/cli/test/compliance-page-wide.test.js`, the four new
     `packages/cli/test/compliance-scope-*.test.js`, `packages/cli/test/helpers/scope-variants.js`.
@@ -154,8 +183,8 @@ names under `packages/`.
   - Action: `node --test --import ./test/setup/no-network.js test/repo/fixture-marks.test.js
     packages/cli/test/compliance-fixtures.test.js packages/cli/test/compliance-page-wide.test.js
     packages/cli/test/compliance-scope-*.test.js`.
-  - Expected: the fixture-marks test finds no unmarked trigger, rate, listing mention, FL contact point, phone
-    form or altered image; every fixture keeps its `expect.yaml` result; the moved cases pass unchanged.
+  - Expected: the fixture-marks test finds no unmarked trigger, rate, listing mention, ungrouped listing card,
+    FL contact point, phone form with disclosure text or altered image; every fixture keeps its `expect.yaml` result; the moved cases pass unchanged.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
   - [ ] Test passes (pass signal observed)
@@ -173,7 +202,8 @@ names under `packages/`.
   base explains each, and the broker checklist, MCP lookups and data versions show them, before any check
   reports them.
 - **Deliverables:**
-  - Twin rules (severity `confirm`, `confidence: primary`, the base rule's `applies_to`, `sources`,
+  - Twin rules (`id`; own `title` and `description`; `category: compliance`; `check` the base rule's producer;
+    severity `confirm`, `confidence: primary`, the base rule's `applies_to`, `sources`,
     `last_verified: 2026-12-15`, `non_suppressible: true`, no `params`, a `verify_note` naming D-017/D-018 and the
     base rule, a `fix` saying to mark the block as the template does or have the broker of record acknowledge it
     with a target naming the page, the base rule's `knowledge` path): `REGZ-TRIGGER-UNMARKED` in
@@ -183,25 +213,35 @@ names under `packages/`.
     `TX-LICENSE-TITLE-UNMARKED` in `states/TX.yaml`; `NY-LICENSE-TYPE-UNMARKED` in `states/NY.yaml`. Each file's
     `meta.version` goes up by 1 (reg-z-triggers 6, nar-code 6, consent 3, CA 6, FL 5, TX 7, NY 6).
   - Producer declarations: each twin added to the `rules` array of `packages/cli/src/checks/compliance/reg-z.js`,
-    `listings.js`, `consent.js`, `altered-images.js`, `identity.js`, `license-labels.js` (no reporting code yet);
-    `packages/cli/test/compliance-identity.test.js` updated where it lists `identity.rules`.
+    `listings.js`, `consent.js`, `altered-images.js`, `identity.js`, `license-labels.js` through a separate twin
+    list appended to `rules` (no `paramsSchemas` entry, no reporting code yet), never into the rule-id constants
+    the `run` code loops over (`IDENTITY_RULES`, `LICENSE_LABEL_RULES`, `CONSENT_RULES` and the like), so no
+    check reads a twin's missing params before Wave B. The plugin-shape tests that list a producer's `rules` are
+    updated: `compliance-identity.test.js` (`identity.rules`, and its `paramsSchemas` keys compared with the base
+    rules), `compliance-free-regz.test.js` (reg-z plugin shape), `compliance-listings.test.js`,
+    `compliance-eho-consent.test.js` (consent), `compliance-altered.test.js`, `compliance-links-labels.test.js`;
+    where one of them compares `identityRequirements` or `licenseLabelRequirements` output, the twin rows are
+    added.
   - Knowledge: each twin in the `rule_ids` frontmatter and explained in the body (`` `ID` ``) of the base rule's
-    note (`knowledge/compliance/overview.md`, `mls-idx-display.md` or the note the listing rules name,
-    `tcpa-sms-consent.md`, `altered-images.md`, `state-disclosures.md`), saying when the engine reports it and
+    note (`knowledge/compliance/overview.md` for Reg Z, `mls-idx-display.md` for the three listing rules,
+    `tcpa-sms-consent.md`, `altered-images.md`, `state-disclosures.md` for FL, TX and NY), saying when the engine reports it and
     that the template's marks avoid it.
   - Regenerated `packages/cli/test/golden/broker-checklist-harbor-tx.md` and `broker-checklist-cove-team-ca.md`
     (the diff is the twins and the data versions only, recorded in Evidence); `packages/mcp/test/lookup.test.js`
     asserts `rule_info` returns `REGZ-TRIGGER-UNMARKED` as a `confirm` citing §1026.24(d) and
     `compliance_requirements` for TX lists `TX-LICENSE-TITLE-UNMARKED`; `CHANGELOG.md` line for the twins.
   - Files touched: the seven data files, the six plugin files (rules arrays only), the five knowledge notes,
-    `compliance-identity.test.js`, the two goldens, `lookup.test.js`, `CHANGELOG.md`.
+    the six plugin-shape tests named above, the two goldens, `lookup.test.js`, `CHANGELOG.md`.
 - **Test case:**
   - Setup: `npm ci` on `phase-2` at the Wave A base.
   - Action: `node packages/cli/bin/re-engine.js data validate && node --test --import ./test/setup/no-network.js
     packages/cli/test/broker-checklist.test.js packages/mcp/test/lookup.test.js
     test/repo/knowledge-compliance.test.js test/repo/compliance-provenance.test.js
-    test/repo/compliance-completeness.test.js packages/cli/test/compliance-identity.test.js`.
-  - Expected: data validate passes with the twins registered; the TX checklist lists the six twins that apply in
+    test/repo/compliance-completeness.test.js packages/cli/test/compliance-identity.test.js
+    packages/cli/test/compliance-free-regz.test.js packages/cli/test/compliance-listings.test.js
+    packages/cli/test/compliance-eho-consent.test.js packages/cli/test/compliance-altered.test.js
+    packages/cli/test/compliance-links-labels.test.js`.
+  - Expected: data validate passes with the twins registered; the six plugins load with the twins declared; the TX checklist lists the six twins that apply in
     TX (Reg Z, the three listing twins, consent, TX title) and no CA, FL or NY twin, the CA checklist the six that
     apply in CA; each twin is in a note and explained; provenance and completeness hold (a confirm with
     `confidence: primary` is allowed by A3).
@@ -211,7 +251,7 @@ names under `packages/`.
   - [ ] No fixture result changes (no check reports a twin yet); `bash scripts/acceptance/phase-2.sh` ends
         `ALL PASS` (B8 counts computed from the data)
   - [ ] Data versions bumped once each; knowledge notes and CHANGELOG updated
-  - [ ] No regressions: regression gate passes
+  - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (plugin source files changed)
   - [ ] Committed on `phase-2`
 - **Status:** [ ]
 - **Evidence:** (filled in when the status changes)
@@ -228,7 +268,9 @@ names under `packages/`.
     `REGZ-TERM-MENTION`; otherwise `REGZ-TRIGGER` when the page's visible text also lacks a disclosure the run
     lacks, else `REGZ-TRIGGER-UNMARKED` (through `scopeVerdict`); an unmarked rate run with no APR in it →
     `REGZ-RATE-NO-APR` with `apr_on_page` in evidence. The page's lint is computed once per page. `adScope`, its
-    `scopeBlock` import and the local `textRuns` copy are removed (it imports `textRuns` from `markup.js`).
+    `scopeBlock` import and the local `textRuns` copy are removed (it imports `textRuns` from `markup.js`); the
+    `adScope` unit test Step 7.2 moved into `compliance-scope-regz.test.js` is removed with it, and
+    `test/repo/fixture-marks.test.js` imports `textRuns` from `markup.js` (the one import line changes).
   - `lintRate`: an excluded word counts only when it directly precedes the match with only white space, `-`
     (U+002D), `‐` (U+2010) or `‑` (U+2011) between, never across `.` `!` `?` `,` `;` `:`, an en or em dash or
     other punctuation (review round 4, R3-1/R2-4).
@@ -249,12 +291,13 @@ names under `packages/`.
   - New fixture `test/fixtures/html/compliance/regz-unmarked-split/` (harbor; the `regz-payment-no-terms` page
     without its `data-re-ad` marks): exit 1, rules `[REGZ-TRIGGER-UNMARKED]`.
   - Files touched: `reg-z.js`, `reg-z-triggers.yaml`, `docs/contracts/data-files.md`, the two goldens,
-    `compliance-free-regz.test.js`, `compliance-scope-regz.test.js`, the new fixture folder.
+    `compliance-free-regz.test.js`, `compliance-scope-regz.test.js`, `test/repo/fixture-marks.test.js` (import
+    line only), the new fixture folder.
 - **Test case:**
   - Setup: Wave A merged; `npm ci`; clock pinned.
   - Action: `node --test --import ./test/setup/no-network.js packages/cli/test/compliance-free-regz.test.js
     packages/cli/test/compliance-scope-regz.test.js packages/cli/test/compliance-fixtures.test.js
-    packages/cli/test/broker-checklist.test.js`.
+    packages/cli/test/broker-checklist.test.js test/repo/fixture-marks.test.js`.
   - Expected: as listed under Deliverables; `regz-payment-no-terms` still gives only `REGZ-TRIGGER`,
     `regz-rate-no-apr` only `REGZ-RATE-NO-APR`, `regz-unmarked-split` only `REGZ-TRIGGER-UNMARKED`.
   - Pass signal: the test command exits 0.
@@ -276,22 +319,31 @@ names under `packages/`.
 - **Deliverables:**
   - `packages/cli/src/checks/compliance/listings.js`: `listingBlocks` returns marked blocks (`source: 'markup'`,
     the text read being the card's text plus the text of each enclosing `data-re-listing-group` outside any card)
-    and one unmarked unit per run naming a content listing's address outside every marked block (`source: 'run'`).
-    Marked blocks keep today's rules and severities (`evidence.reading: 'marked'`). Unmarked units use
-    `scopeVerdict` per rule with the run as the narrow reading and the page's visible text as the wide one:
-    for `NAR-12-7` (forbidden neighbour) the problem is a sold word or prior-firm claim beside an active
-    listing's mention; for `LISTING-SOLD-ROLE` and `LISTING-STATUS-LABEL` (missing requirement) the problem is a
-    sold or closed/pending listing's mention without its role statement or status label; `rule` reports the base
-    rule, `unmarked` its twin. The growth loop, `CARD_BOUNDARIES`, `HEADING_LIKE`, `takesIn` and the `listing`-page whole-body case
+    and one unmarked unit per run naming a content listing's address outside every marked block, or naming
+    inside a marked card a content listing other than that card's own (`source: 'run'`). Marked blocks keep
+    today's rules and severities (`evidence.reading: 'marked'`); a marked card outside every
+    `data-re-listing-group` also gets the Design's ungrouped-card reading (`NAR-12-7-UNMARKED` when a sold word
+    beside its active or pending listing is only in the page text outside the other marked cards; its marked
+    findings unchanged). Unmarked units use `scopeVerdict` per rule with the run as the narrow reading and the
+    page's visible text as the wide one, composed as the Design says: `NAR-12-7` `status-not-closed` (a sold word
+    beside an active or pending listing) is a forbidden neighbour; `LISTING-STATUS-LABEL` (a closed or pending
+    listing without its label) is a missing requirement; `LISTING-SOLD-ROLE` and `NAR-12-7` `prior-firm-not-named`
+    are conditional (the closed listing is shown as sold by a sold word, a `data-re-sold-role` text or its status
+    label: strict takes that from the page and the role statement or prior firm from the run, lenient the
+    reverse); `rule` reports the base rule, `unmarked` its twin. The growth loop, `CARD_BOUNDARIES`, `HEADING_LIKE`, `takesIn` and the `listing`-page whole-body case
     are removed; `listingProblems` takes the text to read as an argument.
   - `packages/cli/test/compliance-listings.test.js` and `compliance-scope-listings.test.js`: marked cases (a
     group "Recently sold" heading over an active card gives `NAR-12-7`, over a closed card with its role passes;
-    a bio "has sold 200 homes" beside a marked active card gives nothing, inside `<astro-island>` or any wrapper
-    `VARIANTS`; a marked closed card under a "Sold" group heading needs no label of its own); unmarked cases
+    a bio "has sold 200 homes" outside the group of a marked active card gives nothing, inside `<astro-island>` or
+    any wrapper `VARIANTS`, and beside an ungrouped marked active card gives `NAR-12-7-UNMARKED`; a marked closed
+    card under a "Sold" group heading needs no label of its own; "412 Heron Way — Sold" inside another listing's
+    marked card, 412 being active, gives `NAR-12-7`); unmarked cases
     (the `c6a`/`c6b`/`c17`/`j_c2` sold-heading shapes give `NAR-12-7-UNMARKED`; the `c8a`/`c8b`/`r4_l1`–`r4_l5`
     bio shapes give `NAR-12-7-UNMARKED`, not `NAR-12-7`; "412 Heron Way — Sold" in one run for an active listing
     gives `NAR-12-7`; a closed listing named with no status label anywhere on the page gives
-    `LISTING-STATUS-LABEL`).
+    `LISTING-STATUS-LABEL`; a closed listing's run with no sold word under a "Sold" heading elsewhere, its role
+    statement in another run, gives `LISTING-SOLD-ROLE-UNMARKED`). The two listing-block growth tests Step 7.2
+    moved into `compliance-scope-listings.test.js` are rewritten to the marked and run units.
   - New fixtures `test/fixtures/html/compliance/sold-heading-unmarked/` (harbor; "Recently sold" over an unmarked
     active card: exit 1, `[NAR-12-7-UNMARKED]`) and `sold-group-marked/` (the same with `data-re-listing-group`
     and `data-re-listing`: exit 1, `[NAR-12-7]`).
@@ -397,29 +449,34 @@ names under `packages/`.
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
-## Step 7.8: License titles from title marks, the first segment and the line
+## Step 7.8: License titles from title marks, the first segment and the page
 - **Goal:** `compliance.license-labels` blocks a prohibited label only when it is in a marked licensee,
   license-type or title part or is the whole first segment after the licensee's name, reports any other
-  prohibited label on a line naming the licensee as the twin confirm, and has no title window left.
+  prohibited label on a page naming the licensee (outside the marked identity parts and the brokerage and team
+  names) as the twin confirm, and has no title window left.
 - **Deliverables:**
   - `packages/cli/src/checks/compliance/license-labels.js`: `markedLabels` reads `license-type` and `title` parts
     (owner: the nearest marked `licensee` before, else the first after, in the line) and the `licensee` part's text
     beyond the name; `firstSegment(rest)` (after optional white space, one separator `,` `|` `/` `:` `(` `·` `–`
     `—` or `-` before a space, the text up to the next of those, `.`, `;`, `)` or the line end) is a hit when it
-    equals a prohibited label, case ignored, a plural "s" allowed; the line rule: a visible-text line naming the
-    licensee (whole-word name match, round-1 C8 for this file) with the brokerage and team names and the text of
-    the other marked identity parts (`brokerage`, `team`, `license-number`, `license-states`, `broker-address`,
-    `broker-phone`) taken out, where `labelMatches` finds a label with no blocker for that person and label on the
-    page, gives `TX-LICENSE-TITLE-UNMARKED` / `NY-LICENSE-TYPE-UNMARKED`. `titleWindow`, `nextWord`, `WINDOW_END`,
+    equals a prohibited label, case ignored, a plural "s" allowed; the page rule (strict reading, Design): on a
+    page whose visible text names the licensee (whole-word name match, round-1 C8 for this file), the page's
+    visible text with the brokerage and team names and the text of every marked identity part (all parts:
+    `licensee`, `license-type`, `title`, `brokerage`, `team`, `license-number`, `license-states`,
+    `broker-address`, `broker-phone`, whoever owns them; marked parts are judged by `markedLabels` for their
+    owner) taken out, where `labelMatches` finds a label with no blocker for that person and label on the page,
+    gives `TX-LICENSE-TITLE-UNMARKED` / `NY-LICENSE-TYPE-UNMARKED` (one per person and label per page). `titleWindow`, `nextWord`, `WINDOW_END`,
     `PROSE_WORDS`, `TITLE_JOINERS`, `DESIGNATION`, `CAPITAL`, `WORD` and `TITLE_WINDOW_WORDS` are removed;
     `role_title` and site-URL checks unchanged.
   - `packages/cli/test/compliance-links-labels.test.js`: the round 2–4 title table rewritten to the new verdicts
     (", Broker" and "| Owner" blockers; ", Founder, Broker", ", Sales Agent, Owner", ", sales agent and broker",
     ", Founder, Team Lead, and Owner", ", Sales Agent, and Broker", ", Sales Agent | Broker", ", sales agent, and
     her managing broker …" twin confirms; the same titles inside a marked `title` part blockers; "Sponsoring
-    Broker: Tidewater Lane Realty LLC" inside the marked `brokerage` part passes; "Sponsored by …" and "helps
-    owners" pass; a NY "Licensed Sales Agent" `license-type` part a blocker, the same words in prose on the
-    licensee's line `NY-LICENSE-TYPE-UNMARKED`).
+    Broker: Tidewater Lane Realty LLC" inside the marked `brokerage` part passes; "Sponsored by Tidewater Lane
+    Realty LLC" passes; "Maren Okafor helps owners …" gives the twin (a label word on a page naming her, D-018's
+    known cost); "<h3>Maren Okafor</h3><p>Broker</p>" gives the twin; a NY "Licensed Sales Agent" `license-type`
+    part a blocker for its owner and no twin for the other licensee on the same line (`ny-wrong-license-type`'s
+    shape), the same words in prose `NY-LICENSE-TYPE-UNMARKED`).
   - New fixtures `test/fixtures/html/compliance/tx-title-unmarked/` (harbor; "Maren Okafor, Founder, Broker" in
     prose: exit 1, `[TX-LICENSE-TITLE-UNMARKED]`) and `tx-title-marked/` (the title in a `title` part: exit 1,
     `[TX-LICENSE-TITLE]`).
@@ -459,7 +516,9 @@ names under `packages/`.
     the brokerage part) exit 0; `r4_t3` recorded from TX's prohibited labels. Listing probes `c6a`, `c6b`,
     `c6b2`, `c6c`, `c17`, `j_c2`, `j_c4_cont_lone_section` unmarked `NAR-12-7-UNMARKED`, marked (group) `NAR-12-7`;
     `c8a`, `c8b`, `j_c8_article`, `j_c8_li`, `j_fp_*`, `r4_l1`–`r4_l5`, `r4_i1` unmarked `NAR-12-7-UNMARKED`,
-    marked exit 0. FL probes `c7a`, `c7b`, `j_c7_sidebar` (on palmetto) unmarked `FL-IDENTITY-UNMARKED`, marked
+    marked (each card inside its own group, the bio outside it) exit 0. Rows whose probe names harbor's closed
+    listing (`c6a`'s 88 Pelican Court) also carry that listing's `LISTING-STATUS-LABEL-UNMARKED` and
+    `LISTING-SOLD-ROLE-UNMARKED` unmarked (conditional composition); the builder records the exact ids. FL probes `c7a`, `c7b`, `j_c7_sidebar` (on palmetto) unmarked `FL-IDENTITY-UNMARKED`, marked
     area without the brokerage `FL-IDENTITY`. Reg Z probes `c9a`, `c9b`, `c9c`, `c12`, `r4_d1`, `r4_d2` unmarked
     `REGZ-TRIGGER-UNMARKED`, marked exit 0; `c14` `REGZ-TRIGGER` in both; `c18a` unmarked `REGZ-RATE-NO-APR`,
     marked exit 0; `r4_r1`–`r4_r3` `REGZ-RATE-NO-APR` in both (Step 7.4 fix); `r4_r4`, `r4_r5` exit 0 in both;
@@ -473,8 +532,9 @@ names under `packages/`.
     `exit: 0` unless the row notes a phrase-coverage gap that is not scope (the C11 phrasings, open follow-up);
     (2) for `tx-good`, `ca-good`, `fl-good`, `ny-good`, `wa-good`, a copy with every `data-re-ad`,
     `data-re-listing`, `data-re-listing-group`, `data-re-contact-area`, container `data-re-altered`,
-    `data-re-consent-disclosure` and `title` part removed exits 0 or exits 1 with only confirm findings, and
-    `tx-good` and `fl-good` exit 1 with at least one `-UNMARKED` twin.
+    `data-re-consent-disclosure` and `title` part removed (the attribute list read from `SCOPE_MARKS`) has no
+    open blocker (new findings are confirms, or the `ALTERED-IMAGE` warn outside CA), and `tx-good` and
+    `fl-good` exit 1 with at least one `-UNMARKED` twin.
   - `packages/cli/src/checks/compliance/markup.js`: removed `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`, `LINE_BLOCKS`,
     the landmark sets, `isMainEl`, `SMALL_SHARE`, `DIALOG_ROLES`, `BAR_WORDS`, `textSize`, `isSkipLink`,
     `isSmallSibling`, `isPageShell`, `loneWrapper`, `pageWideSet`, `isPageWide`, `blocksBelowPage`,
@@ -498,6 +558,10 @@ names under `packages/`.
   - [ ] `git grep -n -E "isPageWide|pageWideSet|loneWrapper|isPageShell|isSmallSibling|scopeBlock|blocksBelowPage|nearestGroupingBlock|isLineItem|takesIn|CARD_BOUNDARIES|titleWindow|adScope|adjacent\(" -- packages/`
         prints nothing
   - [ ] `table.yaml` has a row for every probe file and every row names its origin
+  - [ ] No dead code: each helper Step 7.1 added (`markScope`, `textRuns`, `runText`, `sameRun`, `pageText`,
+        `scopeVerdict`) is imported by at least one check under `packages/cli/src/checks/compliance/` (a helper
+        no check uses is removed with its tests and its contract line), and `SCOPE_MARKS` is read by the
+        regression test's stripper and the contract-table test
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (thresholds hold after the removal)
   - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
 - **Status:** [ ]
@@ -510,14 +574,16 @@ names under `packages/`.
 - **Deliverables:**
   - `docs/contracts/compliance-markup.md` (status line removed; each section checked against the code, every
     named helper exported and every exported helper named), `docs/contracts/check-plugins.md` (twins and
-    `evidence.reading` as built), `HANDOFF.md` lines that name removed helpers.
+    `evidence.reading` as built), `docs/contracts/data-files.md` (one sentence on twins: no `params`, the
+    producer reads the base rule's), `HANDOFF.md` lines that name removed helpers.
   - Knowledge body text that describes block scope, adjacency, listing blocks or the title window
     (`knowledge/compliance/overview.md` Reg Z scope, `state-disclosures.md` FL adjacency and TX/NY titles,
-    `altered-images.md`, the listing rules' note, `tcpa-sms-consent.md`) rewritten to marks and twins.
+    `altered-images.md`, `mls-idx-display.md` for the listing rules and groups, `tcpa-sms-consent.md`) rewritten
+    to marks and twins.
   - `CHANGELOG.md`: the lines recorded under Notes in Steps 7.1, 7.2 and 7.4–7.9.
   - `scripts/acceptance/phase-2.sh`: a check `B16:scope-regression` running
-    `packages/cli/test/compliance-scope-regression.test.js` (commented as review rounds 2–4 regression, not a
-    roadmap criterion); `test/fixtures/html/compliance/README.md` lists the Wave B fixtures;
+    `packages/cli/test/compliance-scope-regression.test.js` through `$TEST` (commented as review rounds 2–4
+    regression, not a roadmap criterion); `test/fixtures/html/compliance/README.md` lists the Wave B fixtures;
     `test/repo/acceptance-script.test.js` unchanged or extended so it still passes.
   - `plan/FOLLOW-UPS.md`: each item marked "(planned: Step 7.x)" marked done with its step and commit, or left
     open with a note when the step did not close it; `plan/phase2/PLAN.md` status board matches this file.

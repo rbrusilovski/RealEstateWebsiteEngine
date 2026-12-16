@@ -118,7 +118,13 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
   Rejected: keeping any structure guess as the fallback (the source of the four rounds of findings), and making
   every unmarked finding a blocker (blocks hand-built pages the approval wants flagged, not blocked). Known cost:
   some clear unmarked blockers (e.g. "Maren Okafor, Founder, Broker" in prose) become confirms; FL's wide reading
-  is lenient (blocker only when the brokerage is absent from the whole page).
+  is lenient (blocker only when the brokerage is absent from the whole page). *Amended 2026-12-16 (plan review):*
+  a third kind, the conditional requirement (a neighbour that makes a requirement apply: a sold word or status
+  label makes a closed listing need its role statement or prior firm), is composed strict = neighbour from the
+  page and requirement from the run, lenient = the reverse; `scopeVerdict` takes `{ strict, lenient }` with the
+  same truth table. Without it a role statement elsewhere on the page passed a listing shown as sold by a heading
+  in neither reading. A claim inside a mark is still judged by the mark alone (D-017: scope comes only from
+  marks); the one addition is D-021's ungrouped-card reading.
 - **D-019 — 2026-12-16 — phase 2 — confirm twins only for blockers, named `<ID>-UNMARKED`.** Planner call under
   D-017. Each blocker whose finding can depend on scope (REGZ-TRIGGER, NAR-12-7, LISTING-SOLD-ROLE,
   LISTING-STATUS-LABEL, FL-IDENTITY, CA-ALTERED-IMAGE, CONSENT-SMS-DISCLOSURE, TX-LICENSE-TITLE, NY-LICENSE-TYPE)
@@ -135,9 +141,20 @@ the shared folder's `process/roadmap/ROADMAP.md`) governs scope.
   any other prohibited label on a visible-text line naming the licensee, outside the brokerage and team names and
   the other marked identity parts, is the twin confirm. A sponsoring broker's label is placed inside the brokerage
   part. The title window and its word lists are removed. Rejected: an unbounded "any label on the line" blocker
-  (blocks "Sponsored by … Broker" and prose about other people) and any new window heuristic.
+  (blocks "Sponsored by … Broker" and prose about other people) and any new window heuristic. *Amended 2026-12-16
+  (plan review):* the twin reads the whole page naming the licensee, not only the line, because the line missed a
+  title in the next block ("<h3>Maren Okafor</h3><p>Broker</p>", the usual agent-card layout) and so passed it
+  silently; and it takes out the text of every marked identity part, not only the brokerage-side ones, because
+  another licensee's marked `license-type` on a shared team line (`ny-wrong-license-type`: Desmond Pike's
+  "Licensed Sales Agent" beside Nora Albright) would otherwise give Nora a false twin. Known cost: prose such as
+  "helps owners" on a TX page naming a sales agent is a confirm.
 - **D-021 — 2026-12-16 — phase 2 — listing headings count only through a group mark; no listing-page whole-body
   block.** Planner call under D-017. A heading or ribbon over listing cards is read into the cards only through
   `data-re-listing-group`; without marks each run naming a listing is read on its own with the two readings
   (D-018). The special case that read a `listing`-kind page's whole body as the one listing's block is removed:
-  it is a scope guess, and a marked card or the run fallback covers the same page without it.
+  it is a scope guess, and a marked card or the run fallback covers the same page without it. *Amended 2026-12-16
+  (plan review):* the template puts every `data-re-listing` card inside a group, so a card outside every group
+  marks a partly marked page; there `NAR-12-7`'s forbidden neighbour is also read over the page text outside the
+  other cards and gives `NAR-12-7-UNMARKED` when only that text has a sold word (the c6 heading over an ungrouped
+  card no longer passes silently; marked findings are never lowered). A mention of another content listing inside
+  a card is read as that listing's own run.

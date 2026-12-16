@@ -31,7 +31,8 @@ when it is handled; never delete one.
 ## For Phase 4 (from Phase 2)
 - [ ] The Astro template emits the compliance scope marks of `docs/contracts/compliance-markup.md` § Scope marks
   on every relevant component: `data-re-ad` on every financing block or payment/rate example, `data-re-listing`
-  on every listing card and `data-re-listing-group` on every card grid or section with a heading or ribbon,
+  on every listing card and `data-re-listing-group` around every card grid or section (with its heading or
+  ribbon; a lone card gets its own group),
   `data-re-contact-area` (or an identity line) around every contact point with the identity shown next to it,
   `data-re-identity` parts including `title` wherever a licensee's title is shown, container `data-re-altered`
   for altered images, and `data-re-consent-disclosure` in every SMS consent form; this includes the Phase 5
