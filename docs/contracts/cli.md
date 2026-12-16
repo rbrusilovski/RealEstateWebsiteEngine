@@ -33,6 +33,16 @@ Notes:
   its findings in this run and its `site.yaml` acknowledgments, and boxes for the broker), and a broker
   sign-off block. The file holds no absolute path, so the CLI and the MCP `check` tool write the same file.
   The exit code is the check's own.
+- Output files are written only inside the `--out-dir` directory (review round 1, C13; roadmap §1.8). Each
+  of `report.md`, `report.json` and `broker-checklist.md` is checked with `lstat` first: if it exists and is
+  not a regular file (a symlink, even a dangling one, a directory, a FIFO ...) the command exits 2 with
+  `--out-dir <dir>: cannot write <path> (it is a symbolic link; ...)`, naming the path, and nothing is
+  written through it (the link and its target stay as they were). `report.md` and `report.json` are both
+  checked before either is written; `broker-checklist.md` is written after them. A regular file is replaced
+  by writing a new temp file in the same directory (flag `wx`) and renaming it over the name, so a link
+  planted after the check is replaced, not followed, and other hard links to the old file keep their
+  content. The `--out-dir` directory itself may be a symlink (the caller's choice); it is created if
+  missing. All writes go through `packages/cli/src/io/write-file.js` (`writeFileNoFollow`).
 - A reader that closes stdout early (`re-engine check dist | head`) does not change the exit code: the
   CLI exits with the code it computed (0, 1 or 2) and prints no stack trace. Any other error writing the
   report to stdout exits 2 with one line on stderr.
@@ -84,13 +94,15 @@ equals `report.result.exit_code` (0 or 1; 2 when the report carries `errors`, su
 `writeReportFiles(report, outDir, { display? })` writes `report.md` and `report.json` into the absolute
 directory `outDir` (created if missing), exactly as `--out-dir` does, and returns the two absolute paths;
 `display` (`{ target?, site? }`) names the inputs in `report.md`'s header. A relative `outDir` is a
-`UsageError`; a directory or file that cannot be written is an `EngineError`. The MCP `check` tool uses it
-for its `out_dir` argument (Phase 2 Step 1.3).
+`UsageError`; a directory or file that cannot be written, or a `report.md`/`report.json` that exists and
+is not a regular file (a symlink is refused, never followed: C13), is an `EngineError`. The MCP `check` tool
+uses it for its `out_dir` argument (Phase 2 Step 1.3).
 
 `writeBrokerChecklist(text, outDir)` (Phase 2 Step 6.1) writes the `brokerChecklist` text of a `check`
 result as `broker-checklist.md` into the absolute directory `outDir` (created if missing), exactly as
 `--broker-checklist` does, and returns the absolute path. A relative `outDir` or a non-string text is a
-`UsageError`; a directory or file that cannot be written is an `EngineError`.
+`UsageError`; a directory or file that cannot be written, or a `broker-checklist.md` that exists and is
+not a regular file (a symlink is refused, never followed: C13), is an `EngineError`.
 
 Lookup functions (Phase 2 Step 6.5) answer compliance questions without a site and back the MCP lookup
 tools (`docs/contracts/mcp.md` "Lookup tools"). They have no CLI command, read only the engine root's

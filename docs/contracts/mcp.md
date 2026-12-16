@@ -112,6 +112,14 @@ same file as `re-engine check --broker-checklist`), and the text item reads
 `Wrote <path>, <path> and <path>.`. Later tools follow the same rule: every write goes into a directory the
 caller passes as an absolute path.
 
+Writes never leave that directory (review round 1, C13): if `report.md`, `report.json` or
+`broker-checklist.md` already exists in `out_dir` and is not a regular file (a symlink, even a dangling one,
+or a directory), the call is an `isError` result naming the path (`cannot write <path> (it is a symbolic
+link; ...)`, the API's `EngineError`), and the link and its target are left unchanged; a missing target is
+not created. A regular file is replaced through a temp file renamed over it, never written through a link
+(`writeFileNoFollow`, `docs/contracts/cli.md`). `out_dir` itself may be a symlink: that is the caller's
+choice.
+
 ## CLI-only commands
 
 `packages/mcp/src/tools/cli-only.js` lists the `re-engine` commands that have no tool, each with a

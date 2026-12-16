@@ -192,6 +192,50 @@ test('stdio: check with broker_checklist and out_dir writes the same broker-chec
   }
 });
 
+/**
+ * Review round 1, C13 (roadmap §1.8 write rule): for each of report.md, report.json and broker-checklist.md,
+ * a symlink at that name in out_dir, to an existing file and to a missing one, makes `check` an isError
+ * result naming the path; the existing target keeps its content and the missing one is not created.
+ * @param {(args: object) => Promise<any>} callCheck
+ */
+async function assertSymlinkedOutputsRefused(callCheck) {
+  for (const name of ['report.md', 'report.json', 'broker-checklist.md']) {
+    for (const existing of [true, false]) {
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-mcp-nofollow-'));
+      try {
+        const out = path.join(root, 'out');
+        const victim = path.join(root, 'victim');
+        fs.mkdirSync(out);
+        fs.mkdirSync(victim);
+        fs.writeFileSync(path.join(victim, 'secret.txt'), 'ORIGINAL');
+        const target = path.join(victim, existing ? 'secret.txt' : 'new.md');
+        const link = path.join(out, name);
+        fs.symlinkSync(target, link);
+        const res = await callCheck({ dist: MINIMAL, site: HARBOR, out_dir: out, broker_checklist: true });
+        const label = `${name} -> ${existing ? 'existing' : 'missing'} target`;
+        assert.equal(res.isError, true, label);
+        assert.ok(res.content[0].text.includes(link), `${label}: ${res.content[0].text}`);
+        assert.match(res.content[0].text, /it is a symbolic link/, label);
+        if (existing) assert.equal(fs.readFileSync(target, 'utf8'), 'ORIGINAL', label);
+        else assert.equal(fs.existsSync(target), false, `${label}: target created`);
+        assert.deepEqual(fs.readdirSync(victim), ['secret.txt'], label);
+        assert.ok(fs.lstatSync(link).isSymbolicLink(), label);
+      } finally {
+        fs.rmSync(root, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+test('stdio C13: a symlinked report.md, report.json or broker-checklist.md in out_dir is an isError result and the link target is untouched', async () => {
+  const c = await started();
+  try {
+    await assertSymlinkedOutputsRefused((args) => callOver(c, 'check', args));
+  } finally {
+    await c.close();
+  }
+});
+
 test('stdio R3: with no node_modules the tools are listed and a call asks for npm ci', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-mcp-r3-tools-'));
   try {
@@ -311,6 +355,10 @@ test('in-process: an out_dir that cannot be created is an isError result naming 
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test('in-process C13: a symlinked report.md, report.json or broker-checklist.md in out_dir is an isError result and the link target is untouched', async () => {
+  await assertSymlinkedOutputsRefused((args) => call('check', args));
 });
 
 test('helpers: result shapes, isError only for exit 2, other errors left to the server', async () => {

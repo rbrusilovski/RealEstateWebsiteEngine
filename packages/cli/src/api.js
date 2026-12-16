@@ -2,7 +2,7 @@
 // and exit code. The CLI commands (`src/commands/*.js`) parse argv, call these and render; the MCP server
 // (`packages/mcp`) calls them as `@website-engine/cli/api`. Nothing here prints, and only
 // `writeReportFiles` and `writeBrokerChecklist` write files, into the directory their caller names
-// (roadmap §1.8 write rule). The compliance lookups (Step 6.5: `requirementsFor`, `checkTeamName`,
+// (roadmap §1.8 write rule), through the no-follow helper in `io/write-file.js` (C13). The compliance lookups (Step 6.5: `requirementsFor`, `checkTeamName`,
 // `lintFairHousing`, `ruleInfo`) read the engine's own data only and return plain answer objects.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,6 +21,7 @@ import { toPointer } from './util/pointer.js';
 import { runCheckRun, runValidatePlugins, listsComplianceRule } from './checks/runner.js';
 import { defaultPlugins } from './checks/index.js';
 import { emitReport } from './reporters/emit.js';
+import { writeFileNoFollow } from './io/write-file.js';
 import { renderBrokerChecklist, BROKER_CHECKLIST_FILE } from './reporters/broker-checklist.js';
 import { BROKER_REVIEW_LINE } from './model/report.js';
 import { appliesTo, needsConfirmation, confirmReason } from './rules/registry.js';
@@ -352,7 +353,8 @@ export async function check(opts = {}) {
 
 /**
  * Write `report.md` and `report.json` into `outDir` (created if missing), exactly as the CLI's
- * `--out-dir` does. A directory or file that cannot be written is an EngineError (exit 2).
+ * `--out-dir` does. A directory or file that cannot be written, or a `report.md`/`report.json` that is a
+ * symlink, directory or other non-regular file, is an EngineError (exit 2); a link is never followed (C13).
  * @param {any} report a report returned by one of the functions above
  * @param {string} outDir absolute directory
  * @param {{ display?: { target?: string, site?: string|null } }} [opts] names shown in report.md's header
@@ -367,7 +369,8 @@ export function writeReportFiles(report, outDir, { display } = {}) {
 /**
  * Write a broker checklist (`check` with `brokerChecklist`) as `broker-checklist.md` into `outDir`
  * (created if missing), exactly as the CLI's `--broker-checklist` does (Step 6.1, A9). A directory or
- * file that cannot be written is an EngineError (exit 2).
+ * file that cannot be written, or a `broker-checklist.md` that is a symlink, directory or other non-regular
+ * file, is an EngineError (exit 2); a link is never followed (C13).
  * @param {string} text the `brokerChecklist` of a `check` result
  * @param {string} outDir absolute directory
  * @returns {string} the absolute path written
@@ -380,13 +383,8 @@ export function writeBrokerChecklist(text, outDir) {
   } catch (e) {
     throw new EngineError(`--out-dir ${outDir}: cannot create the directory ${outDir} (${e?.code ?? e?.message})`);
   }
-  const file = path.join(outDir, BROKER_CHECKLIST_FILE);
-  try {
-    fs.writeFileSync(file, text);
-  } catch (e) {
-    throw new EngineError(`--out-dir ${outDir}: cannot write ${file} (${e?.code ?? e?.message})`);
-  }
-  return file;
+  // C13: never write through a symlink (or into a directory) at broker-checklist.md.
+  return writeFileNoFollow(path.join(outDir, BROKER_CHECKLIST_FILE), text, { prefix: `--out-dir ${outDir}` });
 }
 
 // ---------------------------------------------------------------------------------------------------------

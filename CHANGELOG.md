@@ -185,6 +185,13 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   scope and listing blocks. The Reg Z ad scope is the nearest grouping block (`GROUPING_BLOCKS`: `section`,
   `article`, `aside`, `figure`, `li`, `table` ...) narrower than the page, not the widest block, and listing blocks
   grow no further than it. New test `packages/cli/test/compliance-page-wide.test.js`.
+- Review round 1, C13: `report.md`, `report.json` and `broker-checklist.md` are written through one no-follow
+  helper (`packages/cli/src/io/write-file.js`, used by `reporters/emit.js` and `api.js` `writeBrokerChecklist`,
+  so by `--out-dir`, `--broker-checklist`, `writeReportFiles` and the MCP `check` tool's `out_dir`). A target
+  that exists and is not a regular file (a symlink, a directory) is refused with exit 2 / `isError` naming the
+  path, and the link's target is neither changed nor created; a regular file is replaced through a `wx` temp
+  file renamed over it. `out_dir` itself may still be a symlink. New test
+  `packages/cli/test/out-dir-no-follow.test.js` and C13 cases in `packages/mcp/test/tools.test.js`.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 
