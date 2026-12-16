@@ -595,12 +595,12 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     and a `PASS B3:<name>` line for each new fixture.
   - Pass signal: `npm run acceptance` exits 0 and its output contains `ALL PASS` twice and no `FAIL`.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `test/repo/docs.test.js`, `test/repo/knowledge-compliance.test.js` and `test/repo/fixture-marks.test.js`
+  - [x] Test passes (pass signal observed)
+  - [x] `test/repo/docs.test.js`, `test/repo/knowledge-compliance.test.js` and `test/repo/fixture-marks.test.js`
         pass
-  - [ ] Every FOLLOW-UPS item marked "(planned: Step 7.x)" is either done with a reference or carries a note
-  - [ ] No regressions: full regression gate passes; `claude plugin validate .` exit 0
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] Every FOLLOW-UPS item marked "(planned: Step 7.x)" is either done with a reference or carries a note
+  - [x] No regressions: full regression gate passes; `claude plugin validate .` exit 0
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder, s7/7.10 at 803a838): `npm run acceptance` exit 0, `ALL PASS` twice, no FAIL, `PASS B3:<name>` for every fixture including the eight Wave B ones, `PASS B16:scope-regression` (125/125). docs, knowledge-compliance, fixture-marks and acceptance-script tests 60/60. Merge 5ee97a6; follow-up comment fix 377aeb2 (fixture-marks header names markup.js as the textRuns source), merge fbe7288. Stage validation by the boss on phase-2 at fbe7288 (clean tree): `npm test` exit 0 (1110 tests, 1109 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; `npm run acceptance` run twice: exit 0 both times, each with `ALL PASS` twice, `PASS B16:scope-regression`, 33 `PASS B3:<fixture>` lines plus goldens, 0 FAIL, B13 `claude plugin validate .` Validation passed, B15 coverage 99.74 / 94.20 / 99.05; retired-names `git grep` over `packages/` prints nothing (exit 1).
+- **Notes:** FOLLOW-UPS: C16, C6/C17, Fix 1–3, R2-1/2/3/5/6 and R3-1 marked done with step and commit; C8 stays open (license-label half done in 7.8, f0e0680; `identity.js` still matches names with `includes`); R1-1 is the PR description (rewritten for round 5). Some test comments still name the deleted `compliance-page-wide.test.js` as history (accepted). `claude plugin validate .` also lists a missing LICENSE as a plugin-directory note (D-007, UNLICENSED; verdict unchanged). CHANGELOG (7.10): docs and acceptance in sync; `phase-2.sh` gains `B16:scope-regression`.
