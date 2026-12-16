@@ -77,44 +77,79 @@ function markedLabels(page, person) {
 const TITLE_SEPARATOR = /^\s*(?:[,|/:(·–—]|-(?=\s))/u;
 /** Where a title window ends: the end of the clause (`.` `;`), a further bar, or the end of the line. */
 const WINDOW_END = /[.;|\n]/;
-/** Lower-case words that start prose rather than continue a title ("…, sales agent with …", "…, who helps …"). */
+/**
+ * Lower-case words that start prose rather than continue a title ("…, sales agent with …", "…, who helps …",
+ * "…, sales agent, and her managing broker …", "…, your agent, not the owner …").
+ */
 const PROSE_WORDS = new Set([
   'with', 'at', 'for', 'in', 'of', 'from', 'to', 'by', 'on', 'near', 'about', 'across', 'since', 'serving',
   'who', 'whom', 'whose', 'which', 'that', 'where', 'when',
+  'and', 'or', 'but', 'nor', 'not',
+  'her', 'his', 'their', 'our', 'your',
   'is', 'was', 'are', 'has', 'have', 'had', 'will', 'can', 'helps', 'help', 'works', 'work', 'sells', 'sell',
 ]);
+/** Of `PROSE_WORDS`, the ones that join two capitalised title words ("Owner and CEO") instead of ending the window. */
+const TITLE_JOINERS = new Set(['and', 'or']);
+/** A designation word (REALTOR®, ABR, CRS): a comma segment of only these does not yet close a `,` window. */
+const DESIGNATION = /^\p{Lu}{2,}$/u;
+const CAPITAL = /^\p{Lu}/u;
+const WORD = /[\p{L}\p{N}][\p{L}\p{N}'’&-]*/gu;
 /** The most words a title window holds after its separator. */
 export const TITLE_WINDOW_WORDS = 8;
+
+/** The first word of `text` at or after `from` ('' when none). */
+function nextWord(text, from) {
+  const word = new RegExp(WORD.source, WORD.flags);
+  word.lastIndex = from;
+  return word.exec(text)?.[0] ?? '';
+}
 
 /**
  * The title window after a licensee's name, or null when the name is not in a title position: the text
  * must start with a separator (`TITLE_SEPARATOR`), and the window runs from there to the first of the end
  * of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case prose word
- * (`PROSE_WORDS`), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" gives ", Broker,";
- * "Maren Okafor helps owners …" gives null.
+ * (`PROSE_WORDS`: prepositions, relative words, conjunctions and "not", possessives, a few verbs; "and" or
+ * "or" between two capitalised words, as in "Owner and CEO", joins them and does not end it), the
+ * first word after the `)` that closes a `(` separator, the first word after a second `,` once the first
+ * comma segment holds a word other than a designation (a `,` separator; "REALTOR®", "ABR" alone do not
+ * close it), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" and "Maren Okafor, Broker,
+ * REALTOR®" give ", Broker, "; "Maren Okafor, REALTOR®, Broker" gives ", REALTOR®, Broker"; "Maren
+ * Okafor (sales agent) and her broker …" gives " (sales agent) "; "Maren Okafor, or her broker, …" and
+ * "Maren Okafor helps owners …" give null.
  * @param {string} rest the line after the name (brokerage and team names already taken out)
  * @param {string[]} others the other people's names
  */
 export function titleWindow(rest, others = []) {
   const sep = TITLE_SEPARATOR.exec(rest);
   if (!sep) return null;
+  const from = sep[0].length;
+  const kind = sep[0].trim();
   let end = rest.length;
-  const stop = rest.slice(sep[0].length).search(WINDOW_END);
-  if (stop !== -1) end = sep[0].length + stop;
+  const stop = rest.slice(from).search(WINDOW_END);
+  if (stop !== -1) end = from + stop;
   const lower = rest.toLowerCase();
   for (const other of others) {
-    const j = lower.indexOf(other.toLowerCase(), sep[0].length);
+    const j = lower.indexOf(other.toLowerCase(), from);
     if (j !== -1 && j < end) end = j;
   }
-  const word = /[\p{L}\p{N}][\p{L}\p{N}'’&-]*/gu;
-  word.lastIndex = sep[0].length;
+  const close = kind === '(' ? rest.indexOf(')', from) : -1;
+  const word = new RegExp(WORD.source, WORD.flags);
+  word.lastIndex = from;
   let count = 0;
+  let titled = false; // a `,` window's first segment holds a word other than a designation
+  let last = from;
+  let prev = '';
   for (let m = word.exec(rest); m && m.index < end; m = word.exec(rest)) {
-    if (PROSE_WORDS.has(m[0]) || count === TITLE_WINDOW_WORDS) { end = m.index; break; }
+    const closed = (close !== -1 && m.index > close) || (kind === ',' && titled && rest.slice(last, m.index).includes(','));
+    const prose = PROSE_WORDS.has(m[0]) && !(TITLE_JOINERS.has(m[0]) && CAPITAL.test(prev) && CAPITAL.test(nextWord(rest, m.index + m[0].length)));
+    if (closed || prose || count === TITLE_WINDOW_WORDS) { end = m.index; break; }
+    if (!DESIGNATION.test(m[0])) titled = true;
+    last = m.index + m[0].length;
+    prev = m[0];
     count += 1;
   }
   const text = rest.slice(0, end);
-  return text.slice(sep[0].length).trim() ? text : null;
+  return text.slice(from).trim() ? text : null;
 }
 
 /**
