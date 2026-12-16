@@ -5,7 +5,7 @@ import { PAGE_KINDS } from '@website-engine/schema';
 import {
   pageFromHtml, pageKind, pageKindInfo, rulePagesInclude, contactPoints, identityLines, requiredLinks,
   visibleText, lineText, nearestCommonBlock, adjacent, marked, isHidden, elements, blockOf, locationOf,
-  PAGE_KIND_VALUES,
+  PAGE_KIND_VALUES, IDENTITY_PARTS, SCOPE_MARKS, markScope, textRuns, runText, sameRun, pageText, scopeVerdict,
 } from '../src/checks/compliance/markup.js';
 
 const doc = (body, head = '') => `<!doctype html><html lang="en"><head><title>T</title>${head}</head><body>${body}</body></html>`;
@@ -311,4 +311,141 @@ test('helpers work on pages loaded from dist (minimal fixture)', async () => {
   assert.equal(pageKind(home), 'home');
   assert.ok(visibleText(home).length > 0);
   assert.ok(Array.isArray(contactPoints(home)));
+});
+
+// ---- Stage 7 (Step 7.1): scope marks and the two readings (contract § Scope marks) ----
+
+test('SCOPE_MARKS: frozen table of the scope marks; IDENTITY_PARTS gains title', () => {
+  assert.ok(Object.isFrozen(SCOPE_MARKS));
+  assert.deepEqual(SCOPE_MARKS.map((m) => m.mark), [
+    'data-re-ad', 'data-re-listing-group', 'data-re-listing', 'data-re-contact-area', 'data-re-identity="title"',
+    'data-re-altered', 'data-re-consent-disclosure',
+  ]);
+  for (const m of SCOPE_MARKS) {
+    assert.ok(Object.isFrozen(m) && Object.isFrozen(m.rules), m.mark);
+    assert.equal(m.attribute, `data-re-${m.name}`, m.mark);
+    assert.equal(m.mark, m.value ? `${m.attribute}="${m.value}"` : m.attribute);
+    for (const k of ['values', 'scopes', 'renderedBy']) assert.ok(typeof m[k] === 'string' && m[k].length > 0, `${m.mark} ${k}`);
+    assert.ok(m.rules.length > 0 && m.rules.every((r) => /^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(r)), m.mark);
+    assert.equal(typeof m.containerOnly, 'boolean');
+  }
+  assert.deepEqual(SCOPE_MARKS.filter((m) => m.containerOnly).map((m) => m.mark), ['data-re-altered']);
+  assert.ok(IDENTITY_PARTS.includes('title'));
+  assert.ok(Object.isFrozen(IDENTITY_PARTS));
+});
+
+test('contract: the § Scope marks table lists exactly the marks in SCOPE_MARKS', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { REPO_ROOT } = await import('../../../test/helpers/paths.js');
+  const doc = fs.readFileSync(path.join(REPO_ROOT, 'docs', 'contracts', 'compliance-markup.md'), 'utf8');
+  const start = doc.indexOf('\n## Scope marks\n');
+  assert.ok(start >= 0, '§ Scope marks missing');
+  assert.ok(start < doc.indexOf('\n## Adjacency and block scope\n'), '§ Scope marks must come before § Adjacency');
+  const section = doc.slice(start + 1, doc.indexOf('\n## ', start + 1));
+  const rows = section.split('\n').filter((l) => /^\| `data-re-/.test(l));
+  const listed = rows.map((l) => l.split('|')[1].trim().replace(/^`|`$/g, ''));
+  assert.deepEqual(listed, SCOPE_MARKS.map((m) => m.mark));
+  for (const m of SCOPE_MARKS) {
+    const row = rows[listed.indexOf(m.mark)];
+    for (const r of m.rules) assert.ok(row.includes(`\`${r}\``), `${m.mark}: ${r} not in its row`);
+    assert.ok(row.includes(m.renderedBy), `${m.mark}: ${m.renderedBy} not in its row`);
+  }
+});
+
+test('markScope: the innermost visible mark at or above a node, else null', () => {
+  const p = page(`<main data-re-ad="financing" id="m">
+      <section data-re-ad id="outer"><div><p id="p1">x <span id="s1">y</span></p>
+        <aside data-re-ad="other" id="inner"><p id="p2">z</p></aside></div></section>
+      <p id="free">w</p>
+      <div data-re-ad hidden id="hid"><p id="p3">h</p></div>
+      <div style="display: none"><div data-re-listing="a" id="hid2"><p id="p4">h</p></div></div>
+    </main>`);
+  const el = (id) => byId(p, id);
+  assert.equal(markScope(el('s1'), 'ad'), el('outer'));
+  assert.equal(markScope(el('s1').childNodes[0], 'ad'), el('outer'), 'a text node is read through its parent');
+  assert.equal(markScope(el('p2'), 'ad'), el('inner'), 'innermost mark wins; any value counts');
+  assert.equal(markScope(el('inner'), 'ad'), el('inner'), 'a marked node is its own scope');
+  assert.equal(markScope(el('free'), 'ad'), el('m'), 'marks are trusted wherever they sit, main included');
+  assert.equal(markScope(el('p3'), 'ad'), el('m'), 'a hidden mark is skipped');
+  assert.equal(markScope(el('p4'), 'listing'), null, 'a mark inside a hidden element is skipped');
+  assert.equal(markScope(el('p1'), 'listing'), null);
+  assert.equal(markScope(null, 'ad'), null);
+  const unmarked = page('<p id="a">x</p>');
+  assert.equal(markScope(byId(unmarked, 'a'), 'ad'), null);
+});
+
+test('markScope: a data-re-identity="line" element counts as a contact area; other identity parts do not', () => {
+  const p = page(`<div data-re-contact-area id="area"><p data-re-identity=" Line " id="line">
+      <a href="tel:+14095550100" id="tel">call</a> <span data-re-identity="brokerage" id="b">B</span></p>
+      <a href="mailto:a@b.test" id="mail">mail</a></div>
+    <footer><span data-re-identity="brokerage"><a href="tel:+14095550101" id="tel2">call</a></span></footer>
+    <p data-re-identity="line" hidden><a href="tel:+14095550102" id="tel3">x</a></p>`);
+  const el = (id) => byId(p, id);
+  assert.equal(markScope(el('tel'), 'contact-area'), el('line'), 'the innermost of a line and an area');
+  assert.equal(markScope(el('mail'), 'contact-area'), el('area'));
+  assert.equal(markScope(el('tel2'), 'contact-area'), null, 'a brokerage part is not a contact area');
+  assert.equal(markScope(el('tel3'), 'contact-area'), null, 'a hidden line is skipped');
+  assert.equal(markScope(el('b'), 'identity'), el('b'), 'other names read data-re-<name> only');
+  assert.equal(markScope(el('tel'), 'listing-group'), null);
+});
+
+test('textRuns: the same runs as reg-z\'s copy (moved here; reg-z keeps its own until Step 7.4)', async () => {
+  const regz = await import('../src/checks/compliance/reg-z.js');
+  const p = page(`<div>Intro <b>bold</b><ul><li>one</li><li>two <img src="a.png" alt="pic"> x</li></ul>tail<br>end</div>
+    <p hidden>gone</p><script>no</script><p>  </p><main><p>a<span style="display:none">b</span>c</p></main>`);
+  const runs = textRuns(p);
+  assert.deepEqual(runs.map((r) => r.text), ['Intro bold', 'one', 'two pic x', 'tail end', 'ac']);
+  assert.deepEqual(runs, regz.textRuns(p));
+  assert.equal(runs[0].block, runs[3].block, 'text on both sides of a nested block shares the block');
+  assert.deepEqual(textRuns(pageFromHtml('<p>x</p>')).map((r) => r.text), ['x']);
+});
+
+test('runText: the text of the node\'s block without nested blocks', () => {
+  const p = page(`<div id="d">Lead <p id="p">Payment <b id="b">$1,900</b> a month<br>see terms</p>
+      <ul><li id="li">Down payment 10%</li></ul> after <img src="x.png" alt="chart"> <span hidden>no</span></div>
+    <section hidden><p id="h">hidden</p></section>`);
+  const el = (id) => byId(p, id);
+  assert.equal(runText(el('p')), 'Payment $1,900 a month see terms');
+  assert.equal(runText(el('b')), 'Payment $1,900 a month see terms', 'an inline node reads its block');
+  assert.equal(runText(el('b').childNodes[0]), 'Payment $1,900 a month see terms', 'a text node too');
+  assert.ok(!runText(el('p')).includes('Down payment'), 'the nested list is left out');
+  assert.equal(runText(el('d')), 'Lead after chart', 'nested p and ul left out, alt text in, hidden text out');
+  assert.equal(runText(el('li')), 'Down payment 10%');
+  assert.equal(runText(el('h')), '');
+  assert.equal(runText(p.tree()), '');
+  assert.equal(runText(null), '');
+});
+
+test('sameRun: true inside one block, false across sibling blocks', () => {
+  const p = page(`<div><p id="p1"><span id="s">Call</span> <a href="tel:+14095550100" id="a">555-0100</a></p>
+    <p id="p2"><b id="b">Harbor Realty</b></p></div>`);
+  const el = (id) => byId(p, id);
+  assert.equal(sameRun(el('s'), el('a')), true);
+  assert.equal(sameRun(el('s').childNodes[0], el('a')), true, 'a text node is read through its parent');
+  assert.equal(sameRun(el('p1'), el('s')), true);
+  assert.equal(sameRun(el('p1'), el('p2')), false);
+  assert.equal(sameRun(el('a'), el('b')), false);
+  assert.equal(sameRun(p.tree(), p.tree()), false, 'nodes with no block share no run');
+  assert.equal(sameRun(null, null), false);
+});
+
+test('pageText: the visible text of the whole page, memoised per parsed document', () => {
+  const p = page('<header><a href="tel:+14095550100">Call</a></header><main><p>Body <span hidden>x</span></p></main><footer>Harbor Realty</footer>');
+  assert.equal(pageText(p), visibleText(p));
+  assert.equal(pageText(p), 'Call\nBody\nHarbor Realty');
+  assert.equal(pageText(p), pageText(p));
+  const tree = p.tree();
+  const twin = { ...p, tree: () => tree };
+  assert.equal(pageText(twin), pageText(p));
+});
+
+test('scopeVerdict: the full truth table of the strict and lenient compositions', () => {
+  const rows = [
+    [{ strict: false, lenient: false }, 'pass'],
+    [{ strict: true, lenient: true }, 'rule'],
+    [{ strict: true, lenient: false }, 'unmarked'],
+    [{ strict: false, lenient: true }, 'unmarked'], // a correct caller never produces this row
+  ];
+  for (const [input, want] of rows) assert.equal(scopeVerdict(input), want, JSON.stringify(input));
 });
