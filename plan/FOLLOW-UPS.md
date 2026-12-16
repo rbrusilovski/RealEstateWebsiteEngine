@@ -51,7 +51,7 @@ when it is handled; never delete one.
 - [ ] C4 (For Phase 7): the four lookup tools (`compliance_requirements`, `team_name_check`, `fair_housing_lint`, `rule_info`) are MCP-only; Phase 7 either adds `re-engine lookup …` or records how exported plain skills cover them.
 - [ ] C5: replace the stale `DEPENDENCIES.md` Phase 2 audit paragraph with the audit result (0 vulnerabilities at f627982); phrase README/CHANGELOG as "Phase 2 adds …" rather than "is complete".
 - [ ] C5 (For Phase 3): MCP protocol 2026-07-28 `server/discover` support (Claude Code probes it first and falls back; ADR-0005).
-- [ ] C8: whole-word `phrasePattern` matching for licensee names in `identity.js` and `license-labels.js`. (planned: Step 7.8, license-labels half; identity half open)
+- [ ] C8: whole-word `phrasePattern` matching for licensee names in `identity.js` and `license-labels.js`. (license-labels half done in Phase 2 Step 7.8, commit f0e0680, merge edfecc4: `namesPerson` matches names whole-word through `phrasePattern`; identity half still open: `identity.js` still finds licensee names with `includes`)
 - [ ] C9: use the schema's `isTodo` in `realtor.js`, `consent.js`, `listings.js`.
 - [ ] C10: in `realtor.js`, compare the logo file size with `MAX_LOGO_BYTES` before reading; report `not-official` instead of crashing.
 - [ ] C11: make the `listings.js` `PATTERNS` cache per run.
@@ -68,16 +68,16 @@ when it is handled; never delete one.
 - [ ] C11: bound `endsWithNameIn`'s backward skip and cache it per separator; compute whitespace-token bounds once per line for `tokenAround` (pre-existing part); qualify the "linear time" claims in CHANGELOG and `realtor.js`; timing tests for a ~200 KB `realtor-` token and a dot run before a comma.
 - [x] C13: make `isPageWide` O(1) per call (cache root or page-wide flag per element). (done in Phase 2, aa93db8)
 - [ ] C15: test the no-follow helper's race path (mock `fs.renameSync`), temp-file cleanup after a failed rename and the non-regular `kindOf` branch.
-- [ ] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence. (planned: Step 7.8 removes `titleWindow`)
+- [x] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence. (done in Phase 2 Step 7.8, commit f0e0680, merge edfecc4: `titleWindow` is removed; a grep for it over `packages/` prints nothing)
 
 ## From Phase 2 review round 3 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-3/judgment.md)
 
-- [ ] C6/C17 (nit, pre-existing): a sold heading over a grid naming several listings, or directly in a page-wide block (also `<main><div class="container"><h1>Recently sold</h1>` with one card, and a lone card that is main's whole content), is not read into the cards' blocks. Such a heading should count for every card under it, but it needs an outline/heading-scope design that does not make a hero `h1` with "sold" a non-suppressible blocker (one option: a separate confirm-level rule for heading-derived sold claims). Probes `c6a`, `c6b`, `c6b2`, `c6c`, `c17`, `j_c2`, guard `j_fp_cont_divcard` (round-3 review files). Related: in `c6a` the closed card gets a false `LISTING-STATUS-LABEL`. (planned: Step 7.5, `data-re-listing-group`; unmarked headings give `NAR-12-7-UNMARKED`)
-- [ ] Fix 2 out of scope: a sold "ribbon" paragraph beside a card list (not a heading), and bio "sold" text in a shared plain-`div` wrapper with no card element (false `NAR-12-7`). (planned: Step 7.5)
+- [x] C6/C17 (nit, pre-existing): a sold heading over a grid naming several listings, or directly in a page-wide block (also `<main><div class="container"><h1>Recently sold</h1>` with one card, and a lone card that is main's whole content), is not read into the cards' blocks. Such a heading should count for every card under it, but it needs an outline/heading-scope design that does not make a hero `h1` with "sold" a non-suppressible blocker (one option: a separate confirm-level rule for heading-derived sold claims). Probes `c6a`, `c6b`, `c6b2`, `c6c`, `c17`, `j_c2`, guard `j_fp_cont_divcard` (round-3 review files). Related: in `c6a` the closed card gets a false `LISTING-STATUS-LABEL`. (done in Phase 2 Step 7.5, commit 59ccad3, merge 451b939: a `data-re-listing-group` heading counts for every card in it, and an unmarked sold heading gives the `-UNMARKED` twins; Step 7.9, commit 462e4ee, merge 0c68748, puts the probes in `test/fixtures/html/scope-probes/table.yaml`: `c6a` marked gives `NAR-12-7` alone, with no `LISTING-STATUS-LABEL`, and unmarked the three listing twins; `c6b`, `c6b2`, `c6c`, `j_c2` and the `j_fp_*` guards give their recorded results)
+- [x] Fix 2 out of scope: a sold "ribbon" paragraph beside a card list (not a heading), and bio "sold" text in a shared plain-`div` wrapper with no card element (false `NAR-12-7`). (done in Phase 2 Step 7.5, commit 59ccad3, merge 451b939: a ribbon paragraph inside a `data-re-listing-group` counts for its cards, and unmarked text is read run by run, so a bio gives at most a confirm twin, never `NAR-12-7`; the round 3 C8 bio probes are in `scope-probes/table.yaml`, Step 7.9, commit 462e4ee)
 - [ ] C11 (nit): add `rates: #%`, `rate: #%`, `rates at #%`, `rate at #%`, `interest rates at #%`, `arm(s) at #%`, guarded by `rate_exclusions` ("tax rate: 1.1%", "vacancy rate: 3%"), with a phrasing table test.
 - [ ] C15 (nit): bound `NUM`'s group repetition (`\d{1,3}(?:,\d{3}){1,5}(?:\.\d+)?`) or add `(?<!\d,)` before a placeholder; timing test with a 200 KB `1,111,…` run through `lintRegZ` and `lintRate`, each under 1 s.
-- [ ] Fix 1 out of scope (pre-existing): ", Sales Agent | Broker" ends the title window at the bar, so a title after a bar inside a comma window is not read. (planned: Step 7.8)
-- [ ] Fix 3 out of scope: a no-main page shell whose header or footer is not a landmark element, or with a sibling larger than the shell; also a shell nested in one body child (`<body><div id="app">shell + off-canvas nav</div>`). (planned: Steps 7.6 and 7.9, page-shell heuristics retired)
+- [x] Fix 1 out of scope (pre-existing): ", Sales Agent | Broker" ends the title window at the bar, so a title after a bar inside a comma window is not read. (done in Phase 2 Step 7.8, commit f0e0680, merge edfecc4: the title window is removed; ", Sales Agent | Broker" gives `TX-LICENSE-TITLE-UNMARKED`, and inside a marked `title` part `TX-LICENSE-TITLE`, in `compliance-links-labels.test.js`)
+- [x] Fix 3 out of scope: a no-main page shell whose header or footer is not a landmark element, or with a sibling larger than the shell; also a shell nested in one body child (`<body><div id="app">shell + off-canvas nav</div>`). (done in Phase 2 Steps 7.6, commit 9f31eb4, merge 94902b5, and 7.9, commit 462e4ee, merge 0c68748: the page-shell heuristics are retired; the round 3 C7 shell probes in `scope-probes/table.yaml` give `FL-IDENTITY` marked and `FL-IDENTITY-UNMARKED` unmarked)
 - [ ] Fix 5 out of scope (legal reading): whether "100% financing" / "no money down" copy is a §1026.24(d) down-payment trigger for `REGZ-TRIGGER`.
 - [ ] `knowledge/compliance/overview.md` gives "5.99% financing" as a rate-statement example; after fix 5 the engine flags "financing at 5.99%" but not that word order. Reword the example or add the template back with a guard.
 
@@ -89,12 +89,17 @@ when it is handled; never delete one.
 
 ## From Phase 2 review round 4 (closed early for the redesign; report in process/phases/phase-2/round-4/report.md)
 
-- [ ] R2-1 (C8 residual, custom-element wrapper), R2-2 (C5 residual, serial comma), R2-3 (sponsoring or
+- [x] R2-1 (C8 residual, custom-element wrapper), R2-2 (C5 residual, serial comma), R2-3 (sponsoring or
   supervising broker read as a TX title), R2-6 (section header subtitle): superseded by the scope redesign (D-017);
-  each probe is covered marked and unmarked (planned: Step 7.9; title shapes Step 7.8, listing shapes Step 7.5).
-- [ ] R3-1 = R2-4: a `rate_exclusions` word counts only across spaces or hyphens, never across sentence
-  punctuation (planned: Step 7.4).
-- [ ] R2-5: add `escalation`, `increase`, `listing` to `rate_exclusions` (planned: Step 7.4).
+  each probe is covered marked and unmarked (done in Phase 2 Step 7.9, commit 462e4ee, merge 0c68748: each probe
+  is a row of `test/fixtures/html/scope-probes/table.yaml`, run by `compliance-scope-regression.test.js` and by
+  `phase-2.sh` `B16:scope-regression` from Step 7.10; title shapes Step 7.8, commit f0e0680; listing shapes
+  Step 7.5, commit 59ccad3).
+- [x] R3-1 = R2-4: a `rate_exclusions` word counts only across spaces or hyphens, never across sentence
+  punctuation (done in Phase 2 Step 7.4, commits aef78af and fix 8e57dd5, merge 7f225df: `reg-z-triggers.yaml`
+  version 7).
+- [x] R2-5: add `escalation`, `increase`, `listing` to `rate_exclusions` (done in Phase 2 Step 7.4, commits
+  aef78af and fix 8e57dd5, merge 7f225df: `reg-z-triggers.yaml` version 7).
 - [ ] R1-1: PR description lists D-016 and the C6/C17 limit (to be handled by the boss's rewrite of the PR description;
   not a plan step).
 

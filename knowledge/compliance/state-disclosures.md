@@ -140,10 +140,12 @@ Reg. 2773) ([P] DRE RE 559, RE 27).
   identity part next to their name, and a prohibited label in the sales agent's marked parts, or forming the
   whole first segment after the name ("Maren Okafor, Broker"), is `TX-LICENSE-TITLE`. Any other prohibited
   label on a page that names the sales agent, outside the marked identity parts and the brokerage and team
-  names, may be the agent's title or describe someone or something else, so the engine reports this confirm.
-  Mark titles as the template does (a sponsoring broker's label goes inside the brokerage part), or have the
-  broker of record confirm the page and acknowledge it in `site.yaml` `compliance.acknowledged` with a
-  `target` naming the page.
+  names, may be the agent's title or describe someone or something else, so the engine reports this confirm. A
+  marked title or license-type part that belongs to no licensee, or a licensee part naming no person on the
+  site, is not trusted as marked: its text stays in the page text this confirm reads. Mark titles as the
+  template does (a sponsoring broker's label goes inside the brokerage part), or have the broker of record
+  confirm the page and acknowledge it in `site.yaml` `compliance.acknowledged` with a `target` naming the
+  page.
 
 Texas listing-status rules (`TX-LISTING-STATUS-STALE`) are in [MLS and IDX display](mls-idx-display.md).
 

@@ -254,6 +254,40 @@ end `ALL PASS`. No registry dependency was added in Phase 2.
   base rule's data file with the same scope and sources, declared by the base rule's producer, explained in its
   knowledge note and shown by the broker checklist and the MCP lookups; no check reports them yet. Data versions:
   reg-z-triggers 6, nar-code 6, consent 3, state-ca 6, state-fl 5, state-tx 7, state-ny 6.
+- Scope marks contract (Stage 7, Step 7.1): the compliance markup contract defines scope marks, the narrow and
+  wide readings, `scopeVerdict` and the nine `-UNMARKED` confirm twins; `markup.js` exports `SCOPE_MARKS`,
+  `markScope`, `textRuns`, `runText`, `sameRun`, `pageText` and `scopeVerdict` (D-017–D-021).
+- Fixtures with scope marks (Stage 7, Step 7.2): compliance fixtures now carry the template's scope marks, kept so
+  by `test/repo/fixture-marks.test.js`; the page-wide end-to-end cases moved into per-family
+  `packages/cli/test/compliance-scope-*.test.js` files.
+- Reg Z scope (Stage 7, Step 7.4): `compliance.reg-z` takes each ad's scope only from `data-re-ad` marks; outside
+  them it reads the run and the page, reporting `REGZ-TRIGGER-UNMARKED` where they disagree; rate exclusions apply
+  only across spaces or hyphens and add escalation, increase and listing (reg-z-triggers 7). New fixture
+  `regz-unmarked-split`.
+- Listing scope (Stage 7, Step 7.5): `compliance.listings` takes listing blocks only from `data-re-listing` cards
+  and their `data-re-listing-group` text, reads unmarked listing mentions run by run with the narrow and wide
+  readings, flags ungrouped cards, and no longer grows blocks or reads a listing page whole (D-018, D-021). New
+  fixtures `sold-heading-unmarked` and `sold-group-marked`.
+- FL identity scope (Stage 7, Step 7.6): `compliance.identity` takes each contact point's `FL-IDENTITY` scope only
+  from `data-re-contact-area` or identity-line marks; outside them it reads the run and the page, giving
+  `FL-IDENTITY-UNMARKED` when the brokerage is only elsewhere. New fixture `fl-contact-unmarked`.
+- Consent and altered-image scope (Stage 7, Step 7.7): `compliance.consent` and `compliance.altered-images` take
+  their scope from `data-re-consent-disclosure` and `data-re-altered` containers; outside them a part missing only
+  from the narrow reading gives `CONSENT-SMS-DISCLOSURE-UNMARKED` or `CA-ALTERED-IMAGE-UNMARKED` (`ALTERED-IMAGE`
+  keeps its id, read unmarked), with new fixtures `consent-disclosure-unmarked` and `altered-ca-unmarked` (D-017,
+  D-018, A26).
+- License titles (Stage 7, Step 7.8): `compliance.license-labels` blocks a prohibited title only in a marked
+  licensee, license-type or title part or as the whole first segment after the name, and reports any other
+  prohibited label on a page naming the licensee as `TX-LICENSE-TITLE-UNMARKED` / `NY-LICENSE-TYPE-UNMARKED`; the
+  title window is removed (D-020). New fixtures `tx-title-unmarked` and `tx-title-marked`.
+- Scope regression table (Stage 7, Step 7.9): new `packages/cli/test/compliance-scope-regression.test.js` runs every
+  round 2–4 review probe (`test/fixtures/html/scope-probes/`) marked and unmarked against `table.yaml`, and the good
+  fixtures with their scope marks stripped; `markup.js`'s page-wide, lone-wrapper, line-item, `scopeBlock` and
+  `adjacent` code and `compliance-page-wide.test.js` are removed, and `reg-z.js` no longer re-exports `textRuns`
+  (D-017, D-018). The page-wide, wrapper, line-item and title-window entries above describe code Stage 7 retired.
+- Docs and acceptance in sync (Stage 7, Step 7.10): the markup, check-plugin and data-file contracts and the
+  knowledge notes describe the marks-based scope as built; `phase-2.sh` gains `B16:scope-regression` (review rounds
+  2–4 regression, not a roadmap criterion), which runs the scope regression table.
 
 ## 0.1.0 (unreleased) - Phase 1 foundation
 

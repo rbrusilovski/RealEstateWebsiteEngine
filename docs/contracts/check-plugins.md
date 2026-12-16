@@ -155,7 +155,8 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
 - `compliance.identity` (`identity.js`; inputs `dist` and `site`, so it runs only in `check --site`; tags
   compliance, identity; rules `CA-IDENTITY`, `TX-IDENTITY`, `FL-IDENTITY`, `NY-IDENTITY`, `WA-IDENTITY`,
   `CA-LICENSE-NUMBER`, `CA-TEAM-LICENSE`, blockers in `data/compliance/states/*.yaml`, each scoped with
-  `applies_to.states` and `applies_to.pages`). Expected values come from site content: the brokerage's
+  `applies_to.states` and `applies_to.pages`, and `FL-IDENTITY-UNMARKED`, the confirm twin of `FL-IDENTITY`).
+  Expected values come from site content: the brokerage's
   `licensed_name` and `assumed_names`, its `phone` and `address.street`, the team name and members, and
   each person's `full_name` and `licenses` (TODO values are left out). A page's identity parts are found as
   `compliance-markup.md` § Identity line says: on a page with any `data-re-identity` mark only marked parts
@@ -167,9 +168,15 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   `licensee-or-team`; `broker-contact`, the brokerage's phone or street address): `every-page` reports
   each page whose kind the rule covers and that lacks an element (one finding per page, `evidence: { state,
   placement, page_kind, missing, marked }`); `home` does the same for pages of kind `home`, and one finding
-  at the dist root when the site has no homepage; `contact-points` reports each contact point
-  (`contactPoints`) with no required element adjacent to it (`adjacent`, same block narrower than the
-  page), located at the contact point with a key of its kind, value and ordinal. `CA-LICENSE-NUMBER`: on
+  at the dist root when the site has no homepage; `contact-points` judges each contact point (`contactPoints`)
+  by its scope (Stage 7 Step 7.6; `compliance-markup.md` § Identity line, "Next to each contact point"): inside a
+  contact area (`markScope(cp.element, 'contact-area')`: a `data-re-contact-area` or identity-line element) each
+  required element must lie in that area, else the rule (`evidence.reading: 'marked'`); outside every contact
+  area each element is a missing requirement judged by `scopeVerdict` over the contact point's run (`sameRun`) and
+  the page: the rule when the page lacks it, `FL-IDENTITY-UNMARKED` (the rule's twin; a rule with no twin reports
+  itself) when it is only elsewhere on the page (`evidence.reading: 'unmarked'`, with `narrow` and `wide`
+  `{ missing }`). One finding per contact point, located at it with a key of its kind, value and ordinal;
+  `evidence.missing` lists what the area (marked) or the run (unmarked) lacks. `CA-LICENSE-NUMBER`: on
   every page that names a person licensed in the rule's state (full name in the visible text or a marked
   `licensee` part, whether or not the page marks identity: fail closed), that person's license number must
   appear (marked pages: a marked `license-number` part; unmarked pages: a run of digits in the visible text;
@@ -204,25 +211,29 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   (`TX-IABS-LINK-SIZE`, `TX-CPN-LINK-SIZE`) and the NY notice above the fold
   (`NY-HOUSING-NOTICE-PLACEMENT`) are later-phase rules of `browser.prominence`.
 - `compliance.license-labels` (`license-labels.js`; inputs `dist` and `site`; tags compliance,
-  license-labels; rules `TX-LICENSE-TITLE`, `NY-LICENSE-TYPE`, blockers). For each person licensed in the
+  license-labels; rules `TX-LICENSE-TITLE`, `NY-LICENSE-TYPE`, blockers, and their confirm twins
+  `TX-LICENSE-TITLE-UNMARKED`, `NY-LICENSE-TYPE-UNMARKED`). For each person licensed in the
   rule's state (people files' `licenses[].state` and `type`), the `params.prohibited` entries that concern
   them (no `license_types`, or one of their types) are matched (`labelMatches`: `word`, whole words
   anywhere, case ignored, plural "s" too; `whole`, a segment of the text split on `,` `;` `|` `/` `·` and
   brackets equal to the label) against their `role_title` (finding at `/role_title` of the people file,
-  root `site`), against the `license-type` parts the identity line ties to them and the title window after
-  their name in the visible text of every page the rule covers (`titleWindow`: only where a separator
-  `,` `|` `/` `:` `(` `·` `–` `—` or ` - ` follows the name, up to the clause end `.` `;` or a further `|`,
-  the next person's name, the first lower-case prose word such as "with", "who", "helps", "and", "not" or
-  "her" ("and"/"or" between two capitalised words, "Owner and CEO", join them), the `)` closing a `(`
-  separator, a second `,` once the first segment holds a non-designation word, or eight words, so
-  "Maren Okafor helps owners…" and "Maren Okafor, sales agent, and her managing broker…" are no title; `compliance-markup.md` § Required links, last paragraph; one
-  finding per page, person and label, `evidence: { state, person, license_types, label, match, found,
-  source }`), and, with `check_site_url`, against the words of `site_url`'s host when every such person is
-  of a covered type (finding at `/site_url`). TX: a `sales_agent` is not called broker, owner, president or
-  CEO; NY: "sales associate" and "licensed sales agent" for anyone, plain "broker" for an associate broker
-  (`associate_real_estate_broker`, `associate_broker`). Whether a NY label states the right type is the
-  checklist-only `NY-LICENSE-TYPE-WORDING`. `licenseLabelRequirements(states, rules)` is exported for the
-  Step 6.5 lookup tool.
+  root `site`), against the words of `site_url`'s host with `check_site_url` when every such person is of a
+  covered type (finding at `/site_url`), and on every page the rule covers as `compliance-markup.md` § Required
+  links, last paragraph, says (Stage 7 Step 7.8, D-020): a label in a marked `licensee` part beyond the name or in
+  a `license-type` or `title` part the person owns (`evidence.reading: 'marked'`, located at the part), or forming
+  the whole first segment after the person's name (`firstSegment(rest)`; `evidence.reading: 'unmarked'`, located
+  at the page), is the rule; any other on a page naming the person (whole-word full name, `phrasePattern`), in the
+  page's visible text outside the brokerage and team names and every marked identity part with an owner, is the
+  twin (`evidence.reading: 'unmarked'`, located at the page): `scopeVerdict` with lenient = the marked parts and
+  the first segment, strict = lenient or the page. One page finding per page, person and label, keyed
+  `<page>|<person>|<label>`, `evidence: { state, person, license_types, label, match, found, source, reading }`
+  (`source` `markup` with `part`, or `text`; text findings add `narrow` and `wide` `{ found }`; the `role_title`
+  and `site_url` findings carry `source` `content` or `site_url` and no `reading`). The title window is removed.
+  TX: a `sales_agent` is not called broker, owner, president or CEO; NY: "sales associate" and "licensed sales
+  agent" for anyone, plain "broker" for an associate broker (`associate_real_estate_broker`,
+  `associate_broker`). Whether a NY label states the right type is the
+  checklist-only `NY-LICENSE-TYPE-WORDING`. `labelMatches(entry, text)` and `firstSegment(rest)` are pure;
+  `licenseLabelRequirements(states, rules)` is exported for the Step 6.5 lookup tool.
 - `compliance.fair-housing` (`fair-housing.js`; inputs none, commands `check` and `content-validate`; tags
   compliance, fair-housing; rules `FH-FAMILIAL-STATUS`, `FH-OCCUPANTS`, `FH-RELIGION`,
   `FH-RACE-NATIONAL-ORIGIN`, `FH-DISABILITY`, `FH-SEX-ORIENTATION-GENDER`, `FH-EXCLUSIVITY`,
@@ -290,38 +301,39 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
 - `compliance.reg-z` (`reg-z.js`, Step 4.3; no required input, command `check`; tags compliance, reg-z; rules
   `REGZ-TRIGGER`, blocker, `REGZ-TERM-MENTION`, confirm, and `REGZ-RATE-NO-APR`, confirm, in
   `data/compliance/reg-z-triggers.yaml`; the first two read the params of `REGZ-TRIGGER`, the third has its own
-  `rate_statements` and `rate_exclusions` and reads the APR and rate-change templates of `REGZ-TRIGGER`). It
-  reads each page's runs of visible
-  text (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden
-  elements skipped). A run that matches a trigger template (`params.triggers`: `down_payment`, `term`,
-  `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a dollar amount) is
-  checked in its **ad scope** (`adScope(block)`: the nearest grouping block around it narrower than the page,
-  a line item standing for its `ul`, `ol` or `dl` when that list is narrower than the page and a card item
-  being its own scope, else the nearest
-  container block, else its own block, with page-wideness decided by structure so a root
-  wrapper is never the scope; a run directly in a page-wide block is its own scope; compliance-markup.md
-  § Adjacency and block scope). The scope's
-  visible text must state the down payment (a `down_payment` template), the terms of repayment (a `term`
-  and a `payment` template), the APR (`params.disclosures.apr`, "6.875% APR", "annual percentage rate of
-  ...") and whether it may increase (`params.disclosures.rate_change`). One finding per scope with a missing
-  disclosure: `REGZ-TERM-MENTION` when every trigger in the scope's visible text is a `term` (no down payment,
+  `rate_statements` and `rate_exclusions` and reads the APR and rate-change templates of `REGZ-TRIGGER`; and
+  `REGZ-TRIGGER-UNMARKED`, the confirm twin of `REGZ-TRIGGER`). It reads each page's runs of visible text
+  (`textRuns(page)`: text inside one block with no block between, image `alt` text included, hidden elements
+  skipped). A run matches trigger templates (`lintRegZ(text, params)`, the pure matcher: `params.triggers`
+  `down_payment`, `term`, `payment`, `finance_charge`; `templatePattern`: `#` a number, `#%` a percentage, `$#` a
+  dollar amount) and rate templates (`lintRate(text, params)` over the `REGZ-RATE-NO-APR` params: a
+  `rate_statements` template, "Rates from 6.25%", "6.25% interest rate", "financing at 5.99%", "rate fixed at
+  6.5%"; "fixed" is tied to "rate" or a term and bare "#% fixed", "fixed at #%" and "#% financing" are not
+  templates, so fee, commission and escalation copy does not match; less a match whose whole word directly before
+  it, as written or with a trailing "s" or "es" removed, is in `rate_exclusions` ("cap rates from 5.5%", "property
+  taxes"), with only white space or hyphens (`-`, U+2010, U+2011) between, never other punctuation, so "No lender
+  fees. Rates from 6.25%." is a rate; overlapping matches count once). Scope comes only from `data-re-ad` marks
+  (Stage 7 Step 7.4; `compliance-markup.md` § Adjacency and block scope, Reg Z scope): runs with a trigger or
+  rate are grouped by their innermost visible mark (`markScope(run.block, 'ad')`), and a run in no mark is its own
+  unit. A **marked** ad's visible text must state the down payment (a `down_payment` template), the terms of
+  repayment (a `term` and a `payment` template), the APR (`params.disclosures.apr`, "6.875% APR", "annual
+  percentage rate of ...") and whether it may increase (`params.disclosures.rate_change`); one finding per mark
+  with a missing disclosure: `REGZ-TERM-MENTION` when every trigger in the mark is a `term` (no down payment,
   payment or finance charge; e.g. "the 30-year fixed averaged 6.5% this month", which the broker of record can
-  acknowledge as market commentary), else `REGZ-TRIGGER`; located at the scope's start tag with an excerpt of the first trigger's run; `evidence:
-  { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
-  `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
-  A run that states a rate (`lintRate(text, params)` over the `REGZ-RATE-NO-APR` params: a `rate_statements`
-  template, "Rates from 6.25%", "6.25% interest rate", "financing at 5.99%", "rate fixed at 6.5%"; "fixed" is
-  tied to "rate" or a term and bare "#% fixed", "fixed at #%" and "#% financing" are not templates, so fee,
-  commission and escalation copy does not match ("a 1.5% fixed fee", "commission is fixed at 2.5%"); less a
-  match whose whole word right before, as written or with a trailing "s" or "es" removed, is in
-  `rate_exclusions`, "cap rates from 5.5%", plurals such as "taxes" or "commissions" too; overlapping matches
-  count once) joins the same scopes.
-  A scope whose runs hold no trigger term but a rate gives `REGZ-RATE-NO-APR` when its visible text has no APR
-  template (12 CFR §1026.24(c)): one finding per scope, after `REGZ-TRIGGER` and `REGZ-TERM-MENTION` (a scope
-  with a trigger term gives only that trigger's finding, which already lists `apr` when missing); located like
-  the others, keyed by the first rate phrase; `evidence: { rates: [phrase], missing, scope, page_kind }`
-  (`missing` is `apr`, plus `rate_change` when no rate-change template is there; a scope with the APR and no
-  rate-change wording gives no finding).
+  acknowledge as market commentary), else `REGZ-TRIGGER`; a mark with a rate, no trigger term and no APR gives
+  `REGZ-RATE-NO-APR` (12 CFR §1026.24(c)); `evidence.scope` is the mark's tag name and `evidence.reading`
+  `marked`. An **unmarked** run with triggers passes when the run states every disclosure; a term-only run gives
+  `REGZ-TERM-MENTION`; otherwise `scopeVerdict` (a missing requirement: strict = missing from the run, lenient =
+  missing from the page's visible text, `pageText`, linted once per page) gives `REGZ-TRIGGER` when the page also
+  lacks a disclosure the run lacks, else `REGZ-TRIGGER-UNMARKED`. An unmarked run with a rate, no trigger term and
+  no APR in it gives `REGZ-RATE-NO-APR` with `apr_on_page`. Unmarked findings carry `scope: null`,
+  `evidence.reading: 'unmarked'` and `narrow` and `wide` `{ missing }`. Findings are located at the mark's (or the
+  run's block's) start tag with an excerpt of the first phrase's run, keyed by the folded first phrase and its
+  ordinal; `evidence: { triggers: [{ kind, phrase }], missing, scope, reading, page_kind }` (`missing` from
+  `down_payment`, `repayment_terms`, `apr`, `rate_change`, read in the mark or the run) or, for
+  `REGZ-RATE-NO-APR`, `{ rates: [phrase], missing, scope, reading, page_kind }` (`missing` is `apr`, plus
+  `rate_change` when no rate-change template is there). At most one Reg Z finding per mark or run: a trigger
+  term's finding already lists `apr` when it is missing.
 - `compliance.eho` (`eho.js`, Step 4.4; no required input, command `check`; tags compliance, eho; rule
   `EHO-STATEMENT` in `data/compliance/federal.yaml`, warn). Every built page whose kind the rule covers
   shows the Equal Housing Opportunity statement: a visible `data-re-eho` element holding one of
@@ -331,17 +343,26 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   params)` and `ehoStatement(page, params)` are exported.
 - `compliance.consent` (`consent.js`, Step 4.4; no required input, command `check`; tags compliance,
   consent; rules `CONSENT-SMS-DISCLOSURE`, `CONSENT-SMS-SEPARATE`, `CONSENT-SMS-UNCHECKED` in
-  `data/compliance/consent.yaml`, blockers). It reads every visible `<form>` that collects a phone number
-  (`phoneForms(page)`) and its consent controls (`consentControls(form, params, index)`; markup contract
-  § Consent, EHO and REALTOR® marks). Per form and rule, one finding listing its problems, located at the
-  form's start tag, keyed `form<n>` (the form's place among the page's phone forms); `evidence: { problems,
-  form_index, phone_fields, page_kind }` (plus `business_checked` for the disclosure rule). Problems:
+  `data/compliance/consent.yaml`, blockers, and `CONSENT-SMS-DISCLOSURE-UNMARKED`, the confirm twin of
+  `CONSENT-SMS-DISCLOSURE`). It reads every visible `<form>` that collects a phone number (`phoneForms(page)`) and
+  its consent controls (`consentControls(form, params, index)`; markup contract § Consent, EHO and REALTOR® marks).
+  `CONSENT-SMS-SEPARATE` and `CONSENT-SMS-UNCHECKED`: per form and rule, one finding listing its problems, located
+  at the form's start tag, keyed `form<n>` (the form's place among the page's phone forms); `evidence: { problems,
+  form_index, phone_fields, page_kind }`. The disclosure (Stage 7 Step 7.7; markup contract § SMS consent): per SMS
+  box, `disclosureReadings(box, form, index, page)` gives the form's `data-re-consent-disclosure` elements (marked),
+  else the narrow reading (the box's run, its label elements and `aria-describedby` targets) and the wide one (the
+  page); `disclosureVerdict(readings, params, ctx)` gives `CONSENT-SMS-DISCLOSURE` for a part missing from the
+  marks or from the page, `CONSENT-SMS-DISCLOSURE-UNMARKED` for a part missing only from the narrow reading
+  (`scopeVerdict`, a missing requirement). One finding per box, located at the form, keyed `form<n>` (`form<n>-box<k>`
+  from the second box on); `evidence: { problems, reading, narrow?, wide?, form_index, phone_fields,
+  page_kind, box_index, business_checked }` (`problems` from the marks, else the narrow reading; `narrow` and
+  `wide` `{ missing }` when unmarked). Problems:
   `CONSENT-SMS-SEPARATE`: `no-sms-box`, `sms-box-accepts-terms`, `terms-box-asks-for-texts`,
   `sms-control-not-checkbox`; `CONSENT-SMS-UNCHECKED`: `pre-checked`, `required`; `CONSENT-SMS-DISCLOSURE`:
   `business-not-named` (with `--site` only: the disclosure names none of the brokerage names, the team, a
   person's name or the site's display name), `condition-of-purchase`, `privacy-link`, `sms-terms-link` (a
   link counts when its text contains one of the labels and its target opens, as `targetProblem` in
-  `required-links.js`). Scripts are not run.
+  `required-links.js`; `disclosureProblems(disclosure, params, ctx)` is the pure checker). Scripts are not run.
 - `compliance.idx` (`idx.js`, Step 5.1; no required input, command `check`; tags compliance, idx; rules
   `IDX-DISCLAIMER`, `IDX-MLS-ICON`, `IDX-LISTING-FIRM`, `IDX-COPYRIGHT`, `IDX-NO-CONFIDENTIAL` in
   `data/compliance/mls/_strict-default.yaml` and `IDX-NO-COMPENSATION` in `data/compliance/federal.yaml`, all
@@ -358,30 +379,44 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   `blockProblems(block, values, params)` is the pure checker.
 - `compliance.listings` (`listings.js`, Step 5.2; inputs `dist` and `site`, command `check`; tags compliance,
   listings; rules `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL` (blockers) and
-  `LISTING-MLS-PHOTO-RIGHTS` (info, unverified) in `data/compliance/nar-code.yaml`; every site, member or not).
+  `LISTING-MLS-PHOTO-RIGHTS` (info, unverified) in `data/compliance/nar-code.yaml`, and the confirm twins
+  `NAR-12-7-UNMARKED`, `LISTING-SOLD-ROLE-UNMARKED`, `LISTING-STATUS-LABEL-UNMARKED`; every site, member or not).
   It reads the site's valid listings (`siteListings(site)`: `status`, `client_role`, `prior_firm_name`,
   `photo_rights`, image `rights`, street address) and every page's listing blocks (`listingBlocks(page,
-  listings)`, markup contract § Listing blocks and sold claims). Per block and rule, one finding located at the
-  block's start tag (at the page for a `listing` page read as one block), keyed `<listing id>#<n>` (the block's
-  place among that listing's blocks on the page); `evidence: { problem, listing, block, page_kind, ... }` with
+  listings)`, markup contract § Listing blocks and sold claims; Stage 7 Step 7.5): marked cards (`block:
+  'markup'`, the card's text plus its `data-re-listing-group` text) give the rules as `listingProblems` finds them
+  (`evidence.reading: 'marked'`), and a card outside every group also `NAR-12-7-UNMARKED` when only the page text
+  outside the other cards holds a sold word beside its active or pending listing; unmarked units (`block: 'run'`,
+  a run naming a content listing's address) give, per rule, `scopeVerdict` over `readingFacts` of the run and of
+  the page (`unmarkedProblems(d, narrow, wide)`): the rule or its twin, `evidence.reading: 'unmarked'` with
+  `narrow` and `wide` (`found` sold words or labels, `missing` requirements). Per unit and rule, one finding located at the card's or the run's
+  block's start tag, keyed `<listing id>#<n>` (the unit's place among that listing's units on the page);
+  `evidence: { problem, listing, block, reading, page_kind, ... }` with
   problems `not-in-content`, `status-not-closed`, `prior-firm-not-named` (`NAR-12-7`), `no-role`, `wrong-role`
   (`LISTING-SOLD-ROLE`, with `client_role`, `roles_named`, `marked`) and `no-status-label` (`LISTING-STATUS-LABEL`,
   with `status`). `LISTING-MLS-PHOTO-RIGHTS`: one info finding per listing with `photo_rights: mls` or an image
   with `rights: mls`, located at the listing file's `/photo_rights`, keyed by the listing id, for the broker to
-  confirm the MLS's terms. `listingProblems(block, listing, params, { inIdx, known })` is the pure checker. The MLS
+  confirm the MLS's terms. `listingProblems(text, listing, params, { inIdx, known, roleTexts })` is the pure checker
+  of a marked card. The MLS
   profile's `sold_display_allowed` is not read: it governs IDX display of MLS sold data, not the client's own
   closed transactions.
 - `compliance.altered-images` (`altered-images.js`, Step 5.3; no required input, command `check`; tags compliance,
   altered-images; rules `CA-ALTERED-IMAGE` (blocker, `states/CA.yaml`) and `ALTERED-IMAGE` (warn,
-  `federal.yaml`, `exclude_states: [CA]`)). One rule per run: `CA-ALTERED-IMAGE` when it is in scope (a site
+  `federal.yaml`, `exclude_states: [CA]`), and `CA-ALTERED-IMAGE-UNMARKED`, the confirm twin of
+  `CA-ALTERED-IMAGE`). One rule per run: `CA-ALTERED-IMAGE` when it is in scope (a site
   licensed in California, or a run without `--site`, where every rule is in scope: fail closed), else
   `ALTERED-IMAGE`. It reads every page's altered images, labels and original links as the markup contract
   § Altered images says (`alteredImages`, `alteredLabels`, `originalLinks`; content images with `altered: true`
-  only with `--site`, `contentAlteredImages(site)`). One finding per image that lacks an adjacent label
-  (`no-label`) or an adjacent original link that opens (`no-original-link`), located at the image's start tag,
-  keyed `img<n>` (its place among the page's altered images); `evidence: { problems, src, image (markup or
-  content), content_file, content_field, original_url, labels_marked, marked_labels_without_phrase, links_marked,
-  page_kind }`. `imageProblems(image, labels, links)` is the pure checker.
+  only with `--site`, `contentAlteredImages(site)`). Each image needs a label (`no-label`) and an original link
+  that opens (`no-original-link`) in its scope (Stage 7 Step 7.7): inside its `data-re-altered` container
+  (`imageScope(image)`) the container alone counts, else the rule (`evidence.reading: 'marked'`); outside every
+  container each is a missing requirement judged by `scopeVerdict` over the image's run (`sameRun`) and the page:
+  the rule when the page lacks it, else `CA-ALTERED-IMAGE-UNMARKED` in California and `ALTERED-IMAGE` (keeping its
+  id) elsewhere, `evidence.reading: 'unmarked'` with `narrow` and `wide` `{ missing }`. One finding per image,
+  located at the image's start tag, keyed `img<n>` (its place among the page's altered images); `evidence: {
+  problems, reading, narrow?, wide?, src, image (markup or content), content_file, content_field, original_url,
+  labels_marked, marked_labels_without_phrase, links_marked, page_kind }` (`problems` from the container, else the
+  narrow reading). `imageProblems(image, labels, links)` is the pure checker.
 - `compliance.staleness` (`staleness.js`, Step 5.4; input `site`, commands `check` and `content-validate`; tags
   compliance, staleness; rules `TX-LISTING-STATUS-STALE` (warn, `states/TX.yaml`), `LISTING-STATUS-STALE` (warn,
   `nar-code.yaml`, `exclude_states: [TX]`; decision D-012) and `STAT-STALE` (warn, `nar-code.yaml`)). It reads the
@@ -428,8 +463,9 @@ claim with two fixed readings and `scopeVerdict` (D-017, D-018). Where the verdi
 blocker is reported as its **confirm twin** `<ID>-UNMARKED` (D-019), never as a silent pass:
 
 - **Declared by the base rule's producer.** A twin's `check` is the base rule's producer, which lists the twin
-  in its `rules` (from Step 7.3) and reports it (from Steps 7.4–7.8) where `scopeVerdict` answers `unmarked`;
-  the base rule is reported where it answers `rule`.
+  in its `rules` through a separate twin map appended to them (`REGZ_TWINS`, `LISTING_TWINS`, `IDENTITY_TWINS`,
+  `CONSENT_TWINS`, `ALTERED_TWINS`, `LICENSE_LABEL_TWINS`; never in the rule lists its `run` loops over) and
+  reports it where `scopeVerdict` answers `unmarked`; the base rule is reported where it answers `rule`.
 - **No params.** A twin carries no `params` and has no `paramsSchemas` entry; its producer reads the base rule's
   params when it judges the claim. Severity `confirm`, `confidence: primary`, `non_suppressible: true`, the base
   rule's `applies_to` and `sources`; it is acknowledged through `compliance.acknowledged` like any confirm.
@@ -451,12 +487,15 @@ The nine twins, under their producers:
 | `compliance.license-labels` | `TX-LICENSE-TITLE` | `TX-LICENSE-TITLE-UNMARKED` |
 | `compliance.license-labels` | `NY-LICENSE-TYPE` | `NY-LICENSE-TYPE-UNMARKED` |
 
-**`evidence.reading`.** Every finding of these six producers' scope-dependent rules (the nine base rules, their
-twins and the three confirm and warn rules above) carries `evidence.reading`: `marked` when the claim sat inside
-a scope mark and the mark alone was judged, `unmarked` when it did not. An `unmarked` finding also carries
-`evidence.narrow` and `evidence.wide`, short summaries of the rule's problem under each reading (for a missing
-requirement, what is missing there, such as `{ missing: ['apr'] }`; for a forbidden neighbour, what was found
-there, such as `{ found: ['sold'] }`; empty when the problem does not hold under that reading). Report shape is
+**`evidence.reading`.** Every finding these six producers report on a built page for a scope-dependent rule (the
+nine base rules, their twins and the three confirm and warn rules above) carries `evidence.reading`: `marked`
+when the claim sat inside a scope mark and the mark alone was judged, `unmarked` when it did not (findings on
+content or site fields, such as a `role_title` or `site_url` label, carry none). An `unmarked` finding also
+carries `evidence.narrow` and `evidence.wide`, short summaries of the rule's problem under each reading (for a
+missing requirement, what is missing there, such as `{ missing: ['apr'] }`; for a forbidden neighbour, what was
+found there, such as `{ found: ['sold'] }`; an empty object, or an empty `missing` list for consent and altered
+images, when the problem does not hold under that reading). A TX or NY first segment is read from text, so its
+blocker carries `unmarked` with the label found under both readings. Report shape is
 unchanged (`report_version: 1`; `evidence` is free-form per rule).
 
 ## Severity by state and out-of-scope findings (A14, Phase 2)

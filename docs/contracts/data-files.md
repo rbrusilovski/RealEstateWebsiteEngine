@@ -87,7 +87,9 @@ staged", "digitally altered": the label next to an altered image) and `original_
 source, plan A4). Step 5.4 adds to `TX.yaml` (version 5) `TX-LISTING-STATUS-STALE` (`check: compliance.staleness`,
 warn, primary: 22 TAC §535.155(d)(14) [P]; `applies_to.states: [TX]`; `params.days: 10`, the calendar days after
 a listing's `status_date` at which an active or pending listing warns). Rule ids are global, so the rule for every
-other state is `LISTING-STATUS-STALE` in `nar-code.yaml` (decision D-012).
+other state is `LISTING-STATUS-STALE` in `nar-code.yaml` (decision D-012). Stage 7 Step 7.3 adds the confirm twins
+(no params) `CA-ALTERED-IMAGE-UNMARKED` (CA version 6), `FL-IDENTITY-UNMARKED` (FL version 5),
+`TX-LICENSE-TITLE-UNMARKED` (TX version 7) and `NY-LICENSE-TYPE-UNMARKED` (NY version 6).
 `test/repo/compliance-provenance.test.js` checks every rule under `data/compliance/`.
 
 ### Kind `mls-profile`
@@ -203,6 +205,7 @@ words, case ignored, as in a term list.
 | `CONSENT-SMS-UNCHECKED` | blocker | none (the box has no `checked`, `required` or `aria-required="true"`) |
 | `CONSENT-SMS-SEPARATE` | blocker | `sms_words` (label words that make an unmarked checkbox the SMS box: "text messages", "texts", "SMS" ...), `terms_acceptance` (label wording that accepts terms or privacy: "agree to the terms", "accept the privacy policy", "have read and agree" ...) |
 | `CONSENT-SMS-DISCLOSURE` | blocker | `not_a_condition` ("not a condition of purchase" ...), `privacy_link_labels` ("privacy policy", "privacy notice"), `sms_terms_link_labels` ("sms terms", "text message terms" ...) |
+| `CONSENT-SMS-DISCLOSURE-UNMARKED` | confirm (twin, version 3) | none: reads `CONSENT-SMS-DISCLOSURE`'s |
 | `CONSENT-10DLC-WORDING` | info, unverified, `engine.checklist` | none (frequency, rates, STOP/HELP wording) |
 
 ### REALTOR® marks and NAR Code rules
@@ -242,6 +245,7 @@ site; `applies_to.pages: [all]` except the photo rule, which concerns content; s
 | `NAR-12-7` | blocker | `sold_words` (`sold`): words that make a listing block a sold claim |
 | `LISTING-SOLD-ROLE` | blocker | `role_phrases`: `listing`, `buyer`, `both` phrase lists stating the client's role |
 | `LISTING-STATUS-LABEL` | blocker | `status_labels`: `closed` ("sold", "closed") and `pending` ("pending", "under contract" ...) |
+| `NAR-12-7-UNMARKED`, `LISTING-SOLD-ROLE-UNMARKED`, `LISTING-STATUS-LABEL-UNMARKED` | confirm (twins, version 6) | none: each reads its base rule's |
 | `LISTING-MLS-PHOTO-RIGHTS` | info (unverified: the per-MLS copyright claim is [UNVERIFIED]) | none |
 
 Step 5.4 adds two staleness rules to `nar-code.yaml` (version 4; check `compliance.staleness`, which reads site
@@ -305,6 +309,9 @@ optional `#anchor` (e.g. `docs/research/niche.md#2.2`); `data validate` checks t
 | `deferred` | optional `{ phase, reason }` (Phase 2): the rule is evaluated by roadmap phase `phase` (an integer 3 to 7, else `DATA-SCHEMA`; the lower bound is the phase after the one being built) and `reason` (at least 10 characters) says why; see Producers |
 | `fix` | default fix hint for findings |
 | `knowledge` | optional list of engine-relative paths that must exist |
+
+A confirm twin (`<ID>-UNMARKED`, Phase 2 Stage 7, D-019) has no `params` and no `paramsSchemas` entry: its
+producer, the base rule's, reads the base rule's params (`check-plugins.md` § Confirm twins).
 
 ## Provenance and confidence policy (`packages/schema/src/data/policy.js`)
 

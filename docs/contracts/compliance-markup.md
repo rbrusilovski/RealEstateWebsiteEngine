@@ -162,17 +162,21 @@ them (`labelMatches`, the rule's `params.prohibited`):
   whole **first segment** after the person's full name in the visible text: after optional white space, one
   separator (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), the text up to the next of those, `.`, `;`,
   `)` or the line end, equal to the label (case ignored, a plural "s" allowed): "Maren Okafor, Broker", "Maren
-  Okafor | Owner". The same titles inside a marked `title` part are blockers whatever their place.
+  Okafor | Owner". The same titles inside a marked `title` part are blockers whatever their place. A marked part
+  gives `evidence.reading: 'marked'`, located at the part; a first segment `evidence.reading: 'unmarked'` (it is
+  read from text, and holds under both readings), located at the page.
 - **Twin confirm** (`TX-LICENSE-TITLE-UNMARKED`, `NY-LICENSE-TYPE-UNMARKED`; the strict reading, the whole page,
   as for every forbidden neighbour): on a page whose visible text names the person (whole-word full name), the
   label anywhere in the page's visible text once the brokerage and team names and the text of every marked
   identity part are taken out (every part: `licensee`, `license-type`, `title`, `brokerage`, `team`,
   `license-number`, `license-states`, `broker-address`, `broker-phone`, whoever owns it; each marked part is
   judged by the blocker rule for its owner, so another licensee's marked `license-type` on a shared line gives
-  no twin), when the page has no blocker for that person and label; one per person and label per page. So
-  "Maren Okafor, Founder, Broker" in prose and "<h3>Maren Okafor</h3><p>Broker</p>" ask; "Sponsoring Broker:
-  Tidewater Lane Realty LLC" inside the marked `brokerage` part and "Sponsored by Tidewater Lane Realty LLC"
-  pass. Known cost (D-018, D-020): a label word in prose on such a page ("Maren Okafor helps owners ...") is a
+  no twin), when the page has no blocker for that person and label; one per person and label per page, located at
+  the page, `evidence.reading: 'unmarked'`. Fail closed: a `license-type` or `title` part with no marked
+  `licensee` in its line, and a `licensee` part naming none of the site's people, have no owner to judge them, so
+  their text stays in the page text the twin reads. So "Maren Okafor, Founder, Broker" in prose and
+  "<h3>Maren Okafor</h3><p>Broker</p>" ask; "Sponsoring Broker: Tidewater Lane Realty LLC" inside the marked
+  `brokerage` part and "Sponsored by Tidewater Lane Realty LLC" pass. Known cost (D-018, D-020): a label word in prose on such a page ("Maren Okafor helps owners ...") is a
   confirm.
 
 A sponsoring broker's label is placed inside the `brokerage` part. The title window and its word lists are
@@ -384,13 +388,6 @@ visible text holds the statement anywhere (an unmarked logo counts through its `
 
 ## Scope marks
 
-> **Status:** this section, and the sections it governs (§ Identity line's contact points, the title paragraph
-> of § Required links, § Listing blocks and sold claims, § Altered images, § SMS consent, § Adjacency and block
-> scope), are written ahead of the code (A22): the checks follow them from Steps 7.4–7.8, and `markup.js` keeps
-> its page-wide helpers (`isPageWide`, `blocksBelowPage`, `nearestGroupingBlock`, `scopeBlock`, `adjacent`,
-> `nearestCommonBlock`, `hasVisibleContent`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`; § Helper API no longer lists
-> them) until Step 7.9 removes them. Step 7.10 removes this line.
-
 Scope marks tell a check which text belongs together. Scope comes only from them (D-017): the check never
 guesses it from the page's structure. `SCOPE_MARKS` in `markup.js` holds this table.
 
@@ -488,7 +485,9 @@ inside the thing's scope mark, else judged with the two readings. Computed dista
 3's.
 
 **Reg Z scope (Step 4.3, `compliance.reg-z`; scope as of Stage 7 Step 7.4).** Runs are grouped by their
-innermost visible `data-re-ad` mark (`markScope(run.block, 'ad')`). A marked scope is one ad, read as a whole:
+innermost visible `data-re-ad` mark at or above the run's block (`markScope(run.block, 'ad')`), so the mark
+belongs on a block-level element (or above one): a mark on an inline element inside a block is not seen, and its
+runs get the unmarked reading (the stricter one). A marked scope is one ad, read as a whole:
 its visible text must state the down payment, the terms of repayment, the APR and whether it may increase (the
 disclosures of `REGZ-TRIGGER`'s params); one finding per mark with a missing disclosure: `REGZ-TERM-MENTION`
 when every trigger in it is a term of repayment ("30-year fixed" in market commentary), else `REGZ-TRIGGER`; a
@@ -498,7 +497,8 @@ finding per mark, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-N
 `REGZ-TRIGGER` on the first only). An unmarked run with a trigger: every disclosure in the run passes; a run
 whose triggers are all terms gives `REGZ-TERM-MENTION`; otherwise, a missing requirement, `REGZ-TRIGGER` when the
 page's visible text also lacks a disclosure the run lacks, else `REGZ-TRIGGER-UNMARKED` (through `scopeVerdict`).
-An unmarked run stating a rate with no APR in it gives `REGZ-RATE-NO-APR`, with `apr_on_page` in its evidence.
+An unmarked run stating a rate with no trigger term and no APR in it gives `REGZ-RATE-NO-APR` (a confirm keeps its
+id), with `apr_on_page` in its evidence.
 Unmarked findings carry `evidence.reading: 'unmarked'`. Hidden text never discloses. Put a payment or rate example
 and its disclosures inside one `data-re-ad` mark, as the template does.
 
@@ -507,8 +507,9 @@ and its disclosures inside one `data-re-ad` mark, as the template does.
 `packages/cli/src/checks/compliance/markup.js` (pure functions over a `Page` from the dist loader, or
 `pageFromHtml(html, { urlPath })` in tests): `pageKind`, `pageKindInfo`, `rulePagesInclude`,
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
-`data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `locationOf` (start-tag line and column for
-findings), and the scope helpers (§ Scope marks): `markScope(node, name)` (the innermost visible element at or
+`data-re-<name>`), `elements(node)` (every element below a node, depth first, hidden ones included; no
+`<template>` content), `visibleText`, `lineText`, `isHidden`, `blockOf`, `locationOf` (start-tag line and column
+for findings), and the scope helpers (§ Scope marks): `markScope(node, name)` (the innermost visible element at or
 above a node carrying `data-re-<name>`, else null; for `contact-area` also a `data-re-identity="line"` element),
 `textRuns(page)` (the page's runs, `{ block, text }`), `runText(node)` (the narrow reading: the text of
 `blockOf(node)` without nested blocks), `sameRun(a, b)` (`blockOf(a) === blockOf(b)`), `pageText(page)` (the

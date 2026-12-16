@@ -72,3 +72,23 @@ good ones, so each bad case fails on its target rule however the checks read sco
 
 `test/repo/fixture-marks.test.js` keeps every folder so. The one exception is a folder whose name contains
 `unmarked`: it holds a hand-built or partly marked page on purpose, to test what the checks do without marks.
+
+## Scope cases (Stage 7, Wave B)
+
+Each pair shows one family's reading with and without the marks (`docs/contracts/compliance-markup.md` § Scope
+marks): a defect inside a mark is the rule itself, and a verdict that depends on unmarked scope is the rule's
+`-UNMARKED` confirm twin, never a silent pass.
+
+| Folder | Step | Site | Expected open blocker/confirm |
+|---|---|---|---|
+| `regz-unmarked-split` | 7.4 | `harbor-solo-tx` | `REGZ-TRIGGER-UNMARKED` (`regz-payment-no-terms` without its `data-re-ad` marks) |
+| `sold-heading-unmarked` | 7.5 | `harbor-solo-tx` | `NAR-12-7-UNMARKED` (an unmarked "Recently sold" section over an active listing) |
+| `sold-group-marked` | 7.5 | `harbor-solo-tx` | `NAR-12-7` (the same section as a `data-re-listing-group` around a marked card) |
+| `fl-contact-unmarked` | 7.6 | `palmetto-team-fl` | `FL-IDENTITY-UNMARKED` (the brokerage only in the footer, no contact area) |
+| `consent-disclosure-unmarked` | 7.7 | `harbor-solo-tx` | `CONSENT-SMS-DISCLOSURE-UNMARKED` (the disclosure beside the box, not marked) |
+| `altered-ca-unmarked` | 7.7 | `./site` (cove-team-ca with a staged listing photo) | `CA-ALTERED-IMAGE-UNMARKED` (label and link in an unmarked `<figure>` caption) |
+| `tx-title-unmarked` | 7.8 | `harbor-solo-tx` | `TX-LICENSE-TITLE-UNMARKED` ("Maren Okafor, Founder, Broker" in prose) |
+| `tx-title-marked` | 7.8 | `harbor-solo-tx` | `TX-LICENSE-TITLE` ("Founder, Broker" in a marked `title` part) |
+
+The review probes of rounds 2–4, each marked and unmarked, are in `test/fixtures/html/scope-probes/` and run by
+`packages/cli/test/compliance-scope-regression.test.js` (Step 7.9).

@@ -40,6 +40,21 @@ test('phase-2.sh has B1..B15 with unique ids and ends ALL PASS or exit 1', () =>
   assert.ok(!/\bnode --test\b/.test(text.split('\n').filter((l) => !l.startsWith('TEST=')).join('\n')), 'run node:test through $TEST');
 });
 
+// Stage 7 Step 7.10: B16 runs the review rounds 2-4 scope regression table through $TEST, commented as a
+// regression check rather than a roadmap criterion.
+test('phase-2.sh B16:scope-regression runs the scope regression table through $TEST', () => {
+  const lines = read('scripts', 'acceptance', 'phase-2.sh').split('\n');
+  const at = lines.findIndex((l) => /^rc=\$\?; expect B16:scope-regression 0 "\$rc"$/.test(l));
+  assert.ok(at > 0, 'B16:scope-regression check missing');
+  assert.match(lines[at - 1], /^\$TEST packages\/cli\/test\/compliance-scope-regression\.test\.js\b/);
+  assert.ok(fs.existsSync(path.join(REPO_ROOT, 'packages', 'cli', 'test', 'compliance-scope-regression.test.js')));
+  let start = at - 2;
+  while (start > 0 && lines[start - 1].startsWith('#')) start -= 1;
+  const comment = lines.slice(start, at - 1).join(' ');
+  assert.match(comment, /rounds 2-4 regression/);
+  assert.match(comment, /not a roadmap acceptance criterion/);
+});
+
 // Each roadmap Phase 2 acceptance criterion (docs/research/roadmap.md, Phase 2 "Acceptance criteria", including
 // the MCP item from section 1.8), by a phrase quoted from the roadmap. The phrase must stand in the roadmap and in
 // a comment of phase-2.sh that is followed by a B-check before the next comment.

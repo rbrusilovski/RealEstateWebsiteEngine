@@ -39,15 +39,18 @@ must be included or linked.
 paint, landscape, views, utility poles, neighboring properties and the like. Basic edits (lighting, white
 balance, color correction, cropping, straightening, exposure) are not alterations.
 
-- `CA-ALTERED-IMAGE` (blocker, California): an image marked altered carries an adjacent "Virtually
-  staged / digitally altered" label and a link to the original.
+- `CA-ALTERED-IMAGE` (blocker, California): an altered image carries a "Virtually staged / digitally altered"
+  label and a link to the original next to it. The engine reads "next to it" from the `data-re-altered`
+  container (such as the image's `<figure>`): the label and the link must be inside it, wherever else the page
+  shows them.
 - `CA-ALTERED-IMAGE-UNMARKED` (confirm, California): the engine's template puts each altered image, its label
   and its original link in one container (such as a `<figure>`) marked `data-re-altered`, judged by
   `CA-ALTERED-IMAGE`. For an altered image outside such a container the engine reads the image's own block and
   the whole page: a label or link missing from the whole page is still `CA-ALTERED-IMAGE`, but one that is
   elsewhere on the page and not in the image's block may not be adjacent to it, so the engine reports this
-  confirm. Use the container as the template does, or have the broker of record confirm the placement and
-  acknowledge it in `site.yaml` `compliance.acknowledged` with a `target` naming the page.
+  confirm. A caption in an unmarked `<figure>` is such a case: it is not the image's own block. Use the
+  container as the template does, or have the broker of record confirm the placement and acknowledge it in
+  `site.yaml` `compliance.acknowledged` with a `target` naming the page.
 - `CA-AB723-EFFECTIVE-DATE` (unverified, info): the date from which the rule applies is taken as
   2026-01-01, California's default for new statutes, from secondary sources ([S]); the bill page read
   does not state it, so the broker confirms it.
@@ -56,10 +59,12 @@ balance, color correction, cropping, straightening, exposure) are not alteration
 
 `ALTERED-IMAGE` (warn, every state except California): the same label and original link. NAR Standard of
 Practice 12-10 bars misleading images nationally ([P]), so the engine applies the California pattern in
-all states as best practice, and blocks only in California.
+all states as best practice, and blocks only in California. It reads scope the same way and keeps its id
+outside the container: a label or link that is only elsewhere on the page gives this warn, with
+`evidence.reading: 'unmarked'` in the report.
 
 ## How the engine handles images
 
 Every listing image carries an `altered` flag and an `original_url`. When `altered` is true, the site
-renders the label and the link next to the image. The engine never AI-generates or alters property photos
+renders the label and the link next to the image, inside one `<figure>` marked `data-re-altered`. The engine never AI-generates or alters property photos
 itself.

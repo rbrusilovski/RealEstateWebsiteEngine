@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Phase 2 acceptance checks B1-B15 (plan/phase2/stage6.md Step 6.6). Each check maps to a roadmap Phase 2
-# acceptance criterion (docs/research/roadmap.md, "Phase 2: Compliance rules data and compliance checks",
-# "Acceptance criteria", and section 1.8 "MCP server"), named in the comment above it. Each check records
-# its exit code and prints PASS <id> or FAIL <id> expected=<n> got=<n>. Exits 1 if any check failed.
+# Phase 2 acceptance checks B1-B16 (plan/phase2/stage6.md Step 6.6; B16 Stage 7 Step 7.10). Checks B1-B15 each
+# map to a roadmap Phase 2 acceptance criterion (docs/research/roadmap.md, "Phase 2: Compliance rules data and
+# compliance checks", "Acceptance criteria", and section 1.8 "MCP server"), named in the comment above it; B16 is
+# the review rounds 2-4 scope regression (Stage 7), not a roadmap criterion. Each check records its exit code
+# and prints PASS <id> or FAIL <id> expected=<n> got=<n>. Exits 1 if any check failed.
 # `npm run acceptance` runs phase-1.sh (which reinstalls node_modules with `npm ci`) and then this script.
 set -u
 cd "$(dirname "$0")/../.." || exit 2
@@ -237,6 +238,13 @@ tail -n 1 "$TMP/schemas.log"
 npm run --silent test:coverage >"$TMP/coverage.log" 2>&1
 rc=$?; expect B15 0 "$rc"
 grep -E '^# (tests|pass|fail) |all files' "$TMP/coverage.log"
+
+# Review rounds 2-4 regression (plan Stage 7, D-017), not a roadmap acceptance criterion: every review probe in
+# test/fixtures/html/scope-probes/ gives its recorded result marked and unmarked, and every good fixture with its
+# scope marks stripped has no open blocker.
+$TEST packages/cli/test/compliance-scope-regression.test.js >"$TMP/b16.log" 2>&1
+rc=$?; expect B16:scope-regression 0 "$rc"
+grep -E '^# (tests|pass|fail) ' "$TMP/b16.log"
 
 if [ "$FAILED" = 0 ]; then echo "ALL PASS"; exit 0; fi
 echo "SOME FAILED"; exit 1
