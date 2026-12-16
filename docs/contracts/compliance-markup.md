@@ -142,10 +142,16 @@ nearest marked `licensee` before it in the same line (else the first after it). 
 page (fail closed), the title window after a licensee's full name, with the brokerage and team names taken
 out: only when a separator follows the name (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), and
 then up to the end of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case
-prose word ("with", "who", "helps", "and", "not", "her" ...; "and"/"or" between two capitalised words, as in
-"Owner and CEO", joins them), the `)` closing a `(` separator, a second `,` once the first segment holds a
-word other than a designation such as REALTOR®, or 8 words. Prose after a name ("Maren Okafor helps owners
-...", "Maren Okafor, sales agent, and her managing broker ...") is not a title (review C7, round 2 C8). No new mark was needed.
+prose word ("with", "who", "helps", "and", "not", "her" ...), the `)` closing a `(` separator, a further `,` in
+a `,` window once the first segment holds a word other than a designation such as REALTOR®, or 8 words. "and"
+or "or" joins instead of ending the window when the words on both sides of it are capitalised ("Owner and
+CEO") or the next word is the first word of one of the person's prohibited labels, case ignored ("sales agent
+and broker"). A further `,` does not end a `,` window when the word after it is capitalised, a designation, or
+the first word of one of the person's prohibited labels, case ignored, so a list of titles is read whole
+("Maren Okafor, Founder, Broker", "Maren Okafor, Sales Agent, Owner"); any other word after it ends the window.
+Prose after a name ("Maren Okafor helps owners ...", "Maren Okafor, sales agent, and her managing broker ...",
+"Maren Okafor, sales agent, then the managing broker ...") is not a title (review C7, round 2 C8, round 3 C5).
+No new mark was needed.
 
 ## Listing, IDX and image marks
 
