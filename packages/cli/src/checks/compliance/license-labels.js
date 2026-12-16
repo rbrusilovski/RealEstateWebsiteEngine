@@ -88,7 +88,10 @@ const PROSE_WORDS = new Set([
   'her', 'his', 'their', 'our', 'your',
   'is', 'was', 'are', 'has', 'have', 'had', 'will', 'can', 'helps', 'help', 'works', 'work', 'sells', 'sell',
 ]);
-/** Of `PROSE_WORDS`, the ones that join two capitalised title words ("Owner and CEO") instead of ending the window. */
+/**
+ * Of `PROSE_WORDS`, the ones that join two capitalised title words ("Owner and CEO"), or a title and a
+ * prohibited label ("sales agent and broker"), instead of ending the window.
+ */
 const TITLE_JOINERS = new Set(['and', 'or']);
 /** A designation word (REALTOR®, ABR, CRS): a comma segment of only these does not yet close a `,` window. */
 const DESIGNATION = /^\p{Lu}{2,}$/u;
@@ -109,17 +112,21 @@ function nextWord(text, from) {
  * must start with a separator (`TITLE_SEPARATOR`), and the window runs from there to the first of the end
  * of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case prose word
  * (`PROSE_WORDS`: prepositions, relative words, conjunctions and "not", possessives, a few verbs; "and" or
- * "or" between two capitalised words, as in "Owner and CEO", joins them and does not end it), the
- * first word after the `)` that closes a `(` separator, the first word after a second `,` once the first
- * comma segment holds a word other than a designation (a `,` separator; "REALTOR®", "ABR" alone do not
- * close it), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" and "Maren Okafor, Broker,
- * REALTOR®" give ", Broker, "; "Maren Okafor, REALTOR®, Broker" gives ", REALTOR®, Broker"; "Maren
- * Okafor (sales agent) and her broker …" gives " (sales agent) "; "Maren Okafor, or her broker, …" and
- * "Maren Okafor helps owners …" give null.
+ * "or" is a joiner instead, and does not end it, between two capitalised words, as in "Owner and CEO", or
+ * before the first word of one of `labels`, as in "sales agent and broker"), the first word after the `)`
+ * that closes a `(` separator, the first word after a second `,` once the first comma segment holds a word
+ * other than a designation (a `,` separator; "REALTOR®", "ABR" alone do not close it) unless that word is
+ * capitalised, a designation or the first word of one of `labels` (a title list such as "Founder, Broker"
+ * goes on), or `TITLE_WINDOW_WORDS` words. "Maren Okafor, Broker, with …" gives ", Broker, "; "Maren
+ * Okafor, Founder, Broker" gives ", Founder, Broker"; "Maren Okafor, sales agent, and her managing broker …"
+ * gives ", sales agent, "; "Maren Okafor (sales agent) and her broker …" gives " (sales agent) "; "Maren
+ * Okafor, or her broker, …" and "Maren Okafor helps owners …" give null.
  * @param {string} rest the line after the name (brokerage and team names already taken out)
  * @param {string[]} others the other people's names
+ * @param {string[]} labels the person's prohibited label texts (their first words, case ignored, keep a
+ *   title list or an "and"/"or" join going)
  */
-export function titleWindow(rest, others = []) {
+export function titleWindow(rest, others = [], labels = []) {
   const sep = TITLE_SEPARATOR.exec(rest);
   if (!sep) return null;
   const from = sep[0].length;
@@ -133,6 +140,9 @@ export function titleWindow(rest, others = []) {
     if (j !== -1 && j < end) end = j;
   }
   const close = kind === '(' ? rest.indexOf(')', from) : -1;
+  const firsts = new Set(labels.map((l) => norm(l).split(' ')[0]).filter(Boolean));
+  const isLabelStart = (w) => firsts.has(w.toLowerCase());
+  const goesOn = (w) => CAPITAL.test(w) || DESIGNATION.test(w) || isLabelStart(w); // after a further `,`
   const word = new RegExp(WORD.source, WORD.flags);
   word.lastIndex = from;
   let count = 0;
@@ -140,8 +150,11 @@ export function titleWindow(rest, others = []) {
   let last = from;
   let prev = '';
   for (let m = word.exec(rest); m && m.index < end; m = word.exec(rest)) {
-    const closed = (close !== -1 && m.index > close) || (kind === ',' && titled && rest.slice(last, m.index).includes(','));
-    const prose = PROSE_WORDS.has(m[0]) && !(TITLE_JOINERS.has(m[0]) && CAPITAL.test(prev) && CAPITAL.test(nextWord(rest, m.index + m[0].length)));
+    const closed = (close !== -1 && m.index > close)
+      || (kind === ',' && titled && rest.slice(last, m.index).includes(',') && !goesOn(m[0]));
+    const next = TITLE_JOINERS.has(m[0]) ? nextWord(rest, m.index + m[0].length) : '';
+    const joiner = TITLE_JOINERS.has(m[0]) && ((CAPITAL.test(prev) && CAPITAL.test(next)) || isLabelStart(next));
+    const prose = PROSE_WORDS.has(m[0]) && !joiner;
     if (closed || prose || count === TITLE_WINDOW_WORDS) { end = m.index; break; }
     if (!DESIGNATION.test(m[0])) titled = true;
     last = m.index + m[0].length;
@@ -156,9 +169,10 @@ export function titleWindow(rest, others = []) {
  * Label texts attached to a person in a page's visible text (every page, marked or not: fail closed): on
  * each line naming them in a title position, the title window after their name (`titleWindow`), with the
  * brokerage and team names taken out first (so "Okafor Brokers LLC" is no title). Prose that merely
- * follows the name ("Maren Okafor helps owners …") is no label.
+ * follows the name ("Maren Okafor helps owners …") is no label. `labels` are the person's prohibited label
+ * texts, passed on to `titleWindow`.
  */
-function textLabels(text, person, names, orgs) {
+function textLabels(text, person, names, orgs, labels) {
   const out = [];
   const others = names.filter((other) => norm(other) !== norm(person.name));
   for (let line of text.split('\n')) {
@@ -166,7 +180,7 @@ function textLabels(text, person, names, orgs) {
     const lower = line.toLowerCase();
     const name = person.name.toLowerCase();
     for (let i = lower.indexOf(name); i !== -1; i = lower.indexOf(name, i + name.length)) {
-      const win = titleWindow(line.slice(i + name.length), others);
+      const win = titleWindow(line.slice(i + name.length), others, labels);
       if (win) out.push({ text: win, element: null });
     }
   }
@@ -203,7 +217,7 @@ function checkRule(ctx, rule, pages, facts) {
     const text = visibleText(page);
     for (const person of people) {
       if (person.entries.length === 0) continue;
-      const labels = [...markedLabels(page, person), ...textLabels(text, person, names, orgs)];
+      const labels = [...markedLabels(page, person), ...textLabels(text, person, names, orgs, person.entries.map((e) => e.label))];
       for (const e of person.entries) {
         const hit = labels.find((l) => labelMatches(e, l.text));
         if (!hit) continue;
