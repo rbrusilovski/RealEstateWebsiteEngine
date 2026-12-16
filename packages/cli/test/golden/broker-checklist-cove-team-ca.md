@@ -6,7 +6,7 @@ Compliance checklist for review by your broker of record. Not legal advice.
 - License states: CA
 - Segment: team
 - Generated: 2026-12-15T12:00:00.000Z by re-engine 0.1.0; check result PASS (exit 0)
-- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 4, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
+- Data versions: consent 2, core-rules 8, example-nnrmls 1, fair-housing-terms 2, federal 5, nar-code 5, realtor-marks 2, reg-z-triggers 5, state-ca 5, state-fl 4, state-ny 5, state-tx 6, state-unsupported 1, state-wa 4, strict-default 2
 
 Every compliance rule below applies to this site's license states and segment and needs the broker of record: rules of severity confirm, whose findings fail `re-engine check` until they are acknowledged in site.yaml, and every unverified, secondary, checklist-only or later-phase rule, whether or not a check ran it. Mark each rule, then sign at the end.
 

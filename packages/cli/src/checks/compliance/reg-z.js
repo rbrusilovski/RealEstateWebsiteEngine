@@ -90,7 +90,8 @@ function compileRates(params) {
 
 /**
  * Rates of finance charge stated in a text (`REGZ-RATE-NO-APR` params): each `rate_statements` match, less those
- * whose whole word right before is in `rate_exclusions` ("cap rates from 5.5%"). Overlapping matches ("interest
+ * whose whole word right before is in `rate_exclusions` ("cap rates from 5.5%"), compared as folded and with a
+ * trailing "s" or "es" removed ("property taxes", "rents", "commissions"). Overlapping matches ("interest
  * rates from 6%" and "rates from 6%") are kept once, the earliest and longest. Pure.
  * @param {string} text
  * @param {any} params the `REGZ-RATE-NO-APR` params
@@ -102,8 +103,10 @@ export function lintRate(text, params) {
   const same = folded.length === raw.length;
   const c = compileRates(params);
   const before = (i) => /([\p{L}\p{N}]+)[^\p{L}\p{N}]*$/u.exec(folded.slice(Math.max(0, i - 40), i))?.[1] ?? '';
+  const excluded = (w) => c.exclusions.has(w) || (w.endsWith('s') && c.exclusions.has(w.slice(0, -1)))
+    || (w.endsWith('es') && c.exclusions.has(w.slice(0, -2)));
   const found = matchesIn(c.statements, folded)
-    .filter((m) => !c.exclusions.has(before(m.s)))
+    .filter((m) => !excluded(before(m.s)))
     .sort((a, b) => a.s - b.s || b.e - a.e);
   const out = [];
   let end = -1;

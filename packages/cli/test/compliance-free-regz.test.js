@@ -66,7 +66,7 @@ test('NAR-12-1 (nar-code.yaml version 2; 3 since Step 5.2; 4 since Step 5.4) and
   for (const g of ['toll-free', 'feel free', 'carefree', 'free of', 'freeway']) assert.ok(FREE.params.guards.includes(g), g);
   // version 2 since Step 6.4 (knowledge paths); 3 since review round 1 C1 (REGZ-TERM-MENTION); 4 since the
   // round-2 rate research (REGZ-RATE-NO-APR, D-014)
-  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 4]);
+  assert.deepEqual([REGZ.meta.id, REGZ.meta.kind, REGZ.meta.version], ['reg-z-triggers', 'rules', 5]);
   assert.deepEqual([TRIGGER.check, TRIGGER.severity, TRIGGER.confidence, TRIGGER.non_suppressible], [REGZ_PLUGIN_ID, 'blocker', 'primary', true]);
   assert.deepEqual([TERM.check, TERM.severity, TERM.confidence, TERM.non_suppressible, TERM.params], [REGZ_PLUGIN_ID, 'confirm', 'primary', true, undefined],
     'a term stated alone is acknowledgeable; it reads the templates of REGZ-TRIGGER');
@@ -324,28 +324,31 @@ test('a compliant ad listed as bullet points passes; the same list without its A
 
 const rates = (text) => lintRate(text, RATE.params).map((m) => m.phrase);
 
-test('REGZ-RATE-NO-APR (reg-z-triggers.yaml version 4): confirm, primary, all pages, own params and §1026.24(c) sources', () => {
+test('REGZ-RATE-NO-APR (reg-z-triggers.yaml version 4; 5 since review round 3): confirm, primary, all pages, own params and §1026.24(c) sources', () => {
   assert.deepEqual([RATE.check, RATE.severity, RATE.confidence, RATE.non_suppressible, RATE.applies_to],
     [REGZ_PLUGIN_ID, 'confirm', 'primary', true, { pages: ['all'] }], 'acknowledgeable: commentary is not an ad (comment 2(a)(2)-1.ii.E)');
   assert.deepEqual(Object.keys(RATE.params), ['rate_statements', 'rate_exclusions']);
   assert.deepEqual([RATE.sources[0].url, RATE.sources[0].evidence_label, RATE.sources[0].locator.startsWith('§1026.24(c)')],
     ['https://www.consumerfinance.gov/rules-policy/regulations/1026/24/', 'P', true]);
   assert.deepEqual(RATE.knowledge, ['knowledge/compliance/overview.md']);
-  for (const t of ['#% interest rate', 'rates from #%', 'rates as low as #%', '#% fixed', 'fixed at #%', '#% financing', 'bought down to #%']) {
+  for (const t of ['#% interest rate', 'rates from #%', 'rates as low as #%', '#% fixed rate', 'rate fixed at #%', 'rate is fixed at #%',
+    'rates fixed at #%', '#% fixed for # years', 'financing at #%', 'bought down to #%']) {
     assert.ok(RATE.params.rate_statements.includes(t), t);
   }
   for (const bare of ['#% rate', 'rate of #%', '#% interest']) assert.ok(!RATE.params.rate_statements.includes(bare), bare);
+  for (const loose of ['#% fixed', 'fixed at #%', '#% financing']) assert.ok(!RATE.params.rate_statements.includes(loose), `${loose} (review round 3, C10)`);
+  for (const w of ['fee', 'fees', 'price', 'dues', 'commission', 'tax', 'rent']) assert.ok(RATE.params.rate_exclusions.includes(w), w);
   for (const triggers of Object.values(TRIGGER.params.triggers)) assert.ok(!triggers.some((t) => /\brates?\b/.test(t)), 'a rate is not a §1026.24(d)(1) trigger');
 });
 
 test('lintRate: stated rates of finance charge match, overlapping templates once, as written', () => {
   assert.deepEqual(rates('Rates from 6.25% this week.'), ['Rates from 6.25%']);
   assert.deepEqual(rates('A 6.25% interest rate on a 30-year fixed.'), ['6.25% interest rate']);
-  assert.deepEqual(rates('A 30-year fixed at 6.25%.'), ['fixed at 6.25%']);
+  assert.deepEqual(rates('A 30-year loan with the rate fixed at 6.25%.'), ['rate fixed at 6.25%']);
   assert.deepEqual(rates('5/1 ARM: 5.5% intro rate.'), ['5.5% intro rate']);
   assert.deepEqual(rates('Seller credit: bought down to 4.99%!'), ['bought down to 4.99%']);
   assert.deepEqual(rates('Mortgage rates as low as 5.875 %.'), ['Mortgage rates as low as 5.875 %']);
-  assert.deepEqual(rates('Interest rates from 6% and 5.99% financing.'), ['Interest rates from 6%', '5.99% financing']);
+  assert.deepEqual(rates('Interest rates from 6% and financing from 5.99%.'), ['Interest rates from 6%', 'financing from 5.99%']);
   assert.deepEqual(rates('Financing at 6.1% interest.'), ['Financing at 6.1%']);
   const [m] = lintRate('Ask about RATES FROM 6.25%', RATE.params);
   assert.deepEqual([m.template, m.phrase, m.index], ['rates from #%', 'RATES FROM 6.25%', 10]);
@@ -358,6 +361,32 @@ test('lintRate: cap, vacancy, tax, commission, appreciation and other non-credit
     'A 3% rate of appreciation.', 'Appreciation rates from 4% a year.', 'We own a 50% interest in the lot.', 'Rental rates from 2% higher.',
     'Listed at $420,000.', 'Rent: $2,000 per month.', 'HOA dues $250 per month.', 'Serving Port Alder buyers for 20 years.', '',
   ]) assert.deepEqual(rates(t), [], t);
+});
+
+test('lintRate: fee, commission, escalation, price and loan-to-value percentages near "fixed" or "financing" do not match (review round 3, C10, C18)', () => {
+  for (const t of [
+    'We sell your home for a 1.5% fixed fee', 'Our listing commission is fixed at 2.5% of the sale price',
+    'Rent increases at Salt Cedar Flats are fixed at 3% a year', 'Listing fee: 1% fixed', 'Property taxes fixed at 2%',
+    'Seller pays 3% fixed closing costs', '100% financing available with USDA loans', 'We charge a 1% fixed commission',
+    'Our 2% fixed listing fee', 'Prices are fixed at 5% above appraisal',
+  ]) assert.deepEqual(rates(t), [], t);
+});
+
+test('lintRate: rates tied to "rate", a term or "financing at" still match; exclusions also match plurals', () => {
+  for (const [t, want] of [
+    ['Rates from 6.25%', ['Rates from 6.25%']],
+    ['a 6.5% fixed rate', ['6.5% fixed rate']],
+    ['fixed rate of 6.5%', ['fixed rate of 6.5%']],
+    ['a 30-year loan with the rate fixed at 6.5%', ['rate fixed at 6.5%']],
+    ['6.5% fixed for 30 years', ['6.5% fixed for 30 years']],
+    ['financing at 3.9%', ['financing at 3.9%']],
+    ['Our rate is fixed at 6.1% today.', ['rate is fixed at 6.1%']],
+    ['cap rates from 5.5%', []],
+    ['Tax rates fixed at 2% by the county.', []],
+    ['Commissions rates from 2%.', []],
+    ['Taxes rates from 1.2%.', []],
+    ['Rents rates from 3%.', []],
+  ]) assert.deepEqual(rates(t), want, t);
 });
 
 const RATE_ACK = { rule: REGZ_RATE_RULE, by: 'Fixture Broker', role: 'broker', date: '2026-12-15', note: 'Market commentary, not an ad for credit.', target: '/posts/market-update/' };
@@ -376,6 +405,8 @@ test('check: a rate alone on a home page is REGZ-RATE-NO-APR (confirm, exit 1); 
   assert.deepEqual([ok.exit, ok.findings], [0, []]);
   const aprOnly = await checkHome('<section><p>Rates from 6.25%, 6.41% APR.</p></section>');
   assert.deepEqual([aprOnly.exit, aprOnly.findings], [0, []], 'an APR with no rate-change fact gives no finding: the fact is required only when true');
+  const sameScope = await checkHome('<section><p>Rates from 6.25%.</p><p>6.41% APR; the rate is fixed and will not increase.</p></section>');
+  assert.deepEqual([sameScope.exit, sameScope.findings], [0, []], 'the APR in another p of the same section counts: the scope is judged, not the run (C18)');
   const sibling = await checkHome('<section><p>Rates from 6.25%.</p></section><section><p>6.41% APR, fixed.</p></section>');
   assert.deepEqual(sibling.findings.map((x) => [x.rule, x.evidence.scope]), [[REGZ_RATE_RULE, 'section']], 'a sibling block\'s APR does not count');
   const guards = await checkHome('<section><p>Cap rates from 5.5%; property tax rate of 1.1%; a 3% commission.</p></section>');
@@ -410,8 +441,8 @@ test('check: a rate on a post or listing page is held for the broker; a page-tar
   }
   const pay = await checkPost('Rates from 6.25%, payments of $1,850.', [RATE_ACK, { ...RATE_ACK, rule: REGZ_RULE }]);
   assert.deepEqual([pay.only.exit, pay.only.findings.map((f) => [f.rule, f.status])], [1, [[REGZ_RULE, 'open']]]);
-  const listing = await checkHome('<article><h2>14 Heron Way</h2><p>Listed at $420,000. 5.99% financing available.</p></article>');
-  assert.deepEqual(listing.findings.map((f) => [f.rule, f.evidence.rates]), [[REGZ_RATE_RULE, ['5.99% financing']]]);
+  const listing = await checkHome('<article><h2>14 Heron Way</h2><p>Listed at $420,000. Financing at 5.99% available.</p></article>');
+  assert.deepEqual(listing.findings.map((f) => [f.rule, f.evidence.rates]), [[REGZ_RATE_RULE, ['Financing at 5.99%']]]);
 });
 
 test('MARKET keeps its single REGZ-TERM-MENTION; regz-payment-no-terms and the good fixtures give no REGZ-RATE-NO-APR', async () => {

@@ -85,6 +85,7 @@ test('stdio: compliance_requirements for TX solo_agent home includes the TX link
     const ids = a.requirements.map((r) => r.id);
     assert.ok(ids.includes('TX-IABS-LINK'), 'TX-IABS-LINK');
     assert.ok(ids.includes('TX-CPN-LINK'), 'TX-CPN-LINK');
+    assert.ok(ids.includes('REGZ-RATE-NO-APR'), 'REGZ-RATE-NO-APR (every page kind; review round 3, C18)');
     assert.deepEqual(ids.filter((id) => id.startsWith('CA-')), []);
     assert.deepEqual(ids, [...ids].sort(), 'sorted by id');
     assert.deepEqual(a.state_support.supported, ['TX']);
@@ -225,6 +226,15 @@ test('in-process: optional arguments may be null or absent', async () => {
   assert.ok(a.requirements.some((r) => r.id.startsWith('WA-')));
   const t = (await tool('team_name_check').handler({ state: 'NY', name: 'Rivera Team', surnames: null })).structuredContent;
   assert.equal(t.ok, true);
+});
+
+test('in-process: rule_info returns REGZ-RATE-NO-APR as a confirm with its rate_statements param', async () => {
+  process.env.RE_ENGINE_NOW ??= DEFAULT_NOW;
+  const a = (await tool('rule_info').handler({ id: 'REGZ-RATE-NO-APR' })).structuredContent;
+  assertCited(a);
+  assert.equal(a.rule.id, 'REGZ-RATE-NO-APR');
+  assert.equal(a.rule.severity, 'confirm');
+  assert.ok(Array.isArray(a.rule.params.rate_statements) && a.rule.params.rate_statements.includes('rates from #%'), 'rate_statements param');
 });
 
 test('lookups write nothing: the repo tree is unchanged after every lookup call', async () => {

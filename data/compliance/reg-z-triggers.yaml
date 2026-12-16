@@ -18,7 +18,7 @@ meta:
   title: Regulation Z mortgage advertising trigger terms
   kind: rules
   domain: compliance
-  version: 4
+  version: 5
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -171,7 +171,10 @@ rules:
     params:
       # Phrases that state a rate of finance charge. Bare "#% rate" and "rate of #%" are left out: they match
       # "3% rate of appreciation" and "tax rate of 1.1%". "#% interest" alone is left out: it matches an ownership
-      # share ("a 50% interest in the property").
+      # share ("a 50% interest in the property"). "#% fixed", "fixed at #%" and "#% financing" are left out: they
+      # match fee, commission and escalation copy ("a 1.5% fixed fee", "commission is fixed at 2.5%", "rent
+      # increases fixed at 3%") and a loan-to-value ("100% financing"); "fixed" is tied to "rate" or a term
+      # instead (version 5, review round 3 C10).
       rate_statements:
         - "#% interest rate"
         - "at #% interest"
@@ -191,23 +194,25 @@ rules:
         - "rate as low as #%"
         - "rates starting at #%"
         - "rates starting from #%"
-        - "#% fixed"
         - "#% fixed rate"
-        - "fixed at #%"
         - "fixed rate of #%"
+        - "rate fixed at #%"
+        - "rate is fixed at #%"
+        - "rates fixed at #%"
+        - "#% fixed for # years"
         - "#% adjustable"
         - "#% arm"
         - "#% variable rate"
         - "#% intro rate"
         - "#% introductory rate"
-        - "#% financing"
         - "financing at #%"
         - "financing from #%"
         - "buy down to #%"
         - "buydown to #%"
         - "bought down to #%"
       # A whole word right before a match that makes it a rate other than a rate of finance charge
-      # ("cap rates from 5.5%", "vacancy rates as low as 3%").
+      # ("cap rates from 5.5%", "vacancy rates as low as 3%"). The word is compared as written and with a trailing
+      # "s" or "es" removed, so plurals are excluded too ("taxes", "rents", "commissions").
       rate_exclusions:
         - cap
         - capitalization
@@ -226,6 +231,10 @@ rules:
         - ownership
         - rental
         - rent
+        - fee
+        - fees
+        - price
+        - dues
     severity: confirm
     confidence: primary
     sources:

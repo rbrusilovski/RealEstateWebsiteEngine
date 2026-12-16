@@ -310,8 +310,12 @@ plugin; `index.js` exports the array registered in `checks/index.js`). Rule data
   { triggers: [{ kind, phrase }], missing, scope, page_kind }` (`missing` from `down_payment`,
   `repayment_terms`, `apr`, `rate_change`). `lintRegZ(text, params)` is the pure matcher.
   A run that states a rate (`lintRate(text, params)` over the `REGZ-RATE-NO-APR` params: a `rate_statements`
-  template, "Rates from 6.25%", "6.25% interest rate", "5.99% financing", less a match whose whole word right
-  before is in `rate_exclusions`, "cap rates from 5.5%"; overlapping matches count once) joins the same scopes.
+  template, "Rates from 6.25%", "6.25% interest rate", "financing at 5.99%", "rate fixed at 6.5%"; "fixed" is
+  tied to "rate" or a term and bare "#% fixed", "fixed at #%" and "#% financing" are not templates, so fee,
+  commission and escalation copy does not match ("a 1.5% fixed fee", "commission is fixed at 2.5%"); less a
+  match whose whole word right before, as written or with a trailing "s" or "es" removed, is in
+  `rate_exclusions`, "cap rates from 5.5%", plurals such as "taxes" or "commissions" too; overlapping matches
+  count once) joins the same scopes.
   A scope whose runs hold no trigger term but a rate gives `REGZ-RATE-NO-APR` when its visible text has no APR
   template (12 CFR §1026.24(c)): one finding per scope, after `REGZ-TRIGGER` and `REGZ-TERM-MENTION` (a scope
   with a trigger term gives only that trigger's finding, which already lists `apr` when missing); located like
