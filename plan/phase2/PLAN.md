@@ -207,14 +207,14 @@ Traceability (roadmap Phase 2 item → step):
 - Step 6.4 [x] Compliance knowledge files
 - Step 6.5 [x] MCP lookup tools
 - Step 6.6 [x] Phase 2 acceptance script and docs
-- Step 7.1 [~] Scope-marks contract and marks reader
-- Step 7.2 [~] Fixtures and scope tests ready for the switch
-- Step 7.3 [~] `-UNMARKED` confirm twins in data, knowledge, declarations and goldens
-- Step 7.4 [ ] Reg Z reads ad marks; two readings outside them; rate-exclusion fixes
-- Step 7.5 [ ] Listing blocks from listing marks and groups; two readings outside them
-- Step 7.6 [ ] FL identity next to contact points from contact areas; two readings outside them
-- Step 7.7 [ ] SMS consent disclosure and altered images from marks; two readings outside them
-- Step 7.8 [ ] License titles from title marks, the first segment and the page
+- Step 7.1 [x] Scope-marks contract and marks reader
+- Step 7.2 [x] Fixtures and scope tests ready for the switch
+- Step 7.3 [x] `-UNMARKED` confirm twins in data, knowledge, declarations and goldens
+- Step 7.4 [~] Reg Z reads ad marks; two readings outside them; rate-exclusion fixes
+- Step 7.5 [~] Listing blocks from listing marks and groups; two readings outside them
+- Step 7.6 [~] FL identity next to contact points from contact areas; two readings outside them
+- Step 7.7 [~] SMS consent disclosure and altered images from marks; two readings outside them
+- Step 7.8 [~] License titles from title marks, the first segment and the page
 - Step 7.9 [ ] Regression table over the review probes; page-wide heuristic retired
 - Step 7.10 [ ] Docs, knowledge, CHANGELOG, acceptance and follow-ups in sync
 

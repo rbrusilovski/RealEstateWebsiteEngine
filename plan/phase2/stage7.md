@@ -126,16 +126,16 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     when it holds under both and `unmarked` when it holds under exactly one; the contract table equals `SCOPE_MARKS`.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `docs/contracts/compliance-markup.md` and `docs/contracts/check-plugins.md` state the Design of this
+  - [x] Test passes (pass signal observed)
+  - [x] `docs/contracts/compliance-markup.md` and `docs/contracts/check-plugins.md` state the Design of this
         stage, including the nine twin ids and the status line
-  - [ ] No check plugin imports a new helper yet and no fixture result changes (`npm test` counts unchanged
+  - [x] No check plugin imports a new helper yet and no fixture result changes (`npm test` counts unchanged
         apart from the new unit tests)
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
-  - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage`
+  - [x] Committed on `phase-2`; CHANGELOG line recorded under Notes
+- **Status:** [x]
+- **Evidence:** Action on phase-2 after merge: exit 0, 28 tests, 28 pass. Branch commit b21c33e, merge e987db4. Files: docs/contracts/check-plugins.md, docs/contracts/compliance-markup.md, markup.js, compliance-markup.test.js. Wave A suite on phase-2 at bea248c: npm test exit 0 (938 tests, 937 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.74 / 94.15 / 98.74); claude plugin validate . Validation passed.
+- **Notes:** No failed attempts. scopeVerdict coerces truthy/falsy; markScope skips hidden marks; runText inserts a space where a nested block is cut out; SCOPE_MARKS adds `containerOnly` (data-re-altered) and `value` (title part). Rendered-by phases chosen: Phase 4 data-re-ad, data-re-contact-area, title; Phase 5 data-re-listing, data-re-listing-group, container data-re-altered; Phase 6 data-re-consent-disclosure. CHANGELOG (for 7.10): Compliance markup contract defines scope marks, the narrow and wide readings, scopeVerdict and the nine -UNMARKED confirm twins; markup.js exports SCOPE_MARKS, markScope, textRuns, runText, sameRun, pageText and scopeVerdict (D-017–D-021).
 
 ## Step 7.2: Fixtures and scope tests ready for the switch
 - **Goal:** every compliance fixture page carries the scope marks the engine's template will emit (so good
@@ -187,15 +187,15 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     FL contact point, phone form with disclosure text or altered image; every fixture keeps its `expect.yaml` result; the moved cases pass unchanged.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `git diff --stat` shows no `expect.yaml` change; `npm test`'s `# tests` equals the earlier count plus
+  - [x] Test passes (pass signal observed)
+  - [x] `git diff --stat` shows no `expect.yaml` change; `npm test`'s `# tests` equals the earlier count plus
         the fixture-marks tests (the moved cases counted once)
-  - [ ] `test/fixture-hygiene` and `phase-2.sh` B3 still pass
-  - [ ] No regressions: regression gate passes
-  - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] `test/fixture-hygiene` and `phase-2.sh` B3 still pass
+  - [x] No regressions: regression gate passes
+  - [x] Committed on `phase-2`; CHANGELOG line recorded under Notes
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 149/149; boss re-run of the scope, fixture-marks and page-wide files on phase-2: 122/122 pass; full fixture results unchanged (B3 in phase-2.sh ALL PASS). Branch commit bec251b, merge 8de682b. Files: 13 fixture pages, fixture README, test/repo/fixture-marks.test.js (27 tests), compliance-scope-{regz,listings,identity,altered}.test.js, helpers/scope-variants.js, compliance-page-wide.test.js. No expect.yaml change. Wave A suite on phase-2 at bea248c: npm test exit 0 (938 tests, 937 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.74 / 94.15 / 98.74); claude plugin validate . Validation passed.
+- **Notes:** Builder compared all 25 fixtures' full reports before and after marking: identical. regz-payment-no-terms marks the two <p>s (moved tests edit the <section> by pattern); IDX groups sit on the card <ul> (compliance-idx.test.js matches the exact section tag). The scopeBlock line-item test moved to the regz file. No marks on altered-ca's listing page (no content listings). CHANGELOG (for 7.10): Compliance fixtures now carry the template's scope marks, kept so by test/repo/fixture-marks.test.js; page-wide end-to-end cases moved into per-family compliance-scope-*.test.js files.
 
 ## Step 7.3: `-UNMARKED` confirm twins in data, knowledge, declarations and goldens
 - **Goal:** the nine twin rules exist in the compliance data with their producers declaring them, the knowledge
@@ -247,15 +247,15 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     `confidence: primary` is allowed by A3).
   - Pass signal: the command chain exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] No fixture result changes (no check reports a twin yet); `bash scripts/acceptance/phase-2.sh` ends
+  - [x] Test passes (pass signal observed)
+  - [x] No fixture result changes (no check reports a twin yet); `bash scripts/acceptance/phase-2.sh` ends
         `ALL PASS` (B8 counts computed from the data)
-  - [ ] Data versions bumped once each; knowledge notes and CHANGELOG updated
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (plugin source files changed)
-  - [ ] Committed on `phase-2`
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] Data versions bumped once each; knowledge notes and CHANGELOG updated
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage` (plugin source files changed)
+  - [x] Committed on `phase-2`
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 139/139, data validate PASS; boss: full suite below (phase-2.sh B8 lists 36 rules incl. all 28 TX/federal confirm and unverified rules). Branch commit cf28099, merge bea248c. Files: 7 data files (versions reg-z-triggers 6, nar-code 6, consent 3, CA 6, FL 5, TX 7, NY 6), 5 knowledge notes, 6 plugins (twin maps appended to rules only), 6 shape tests, 2 broker-checklist goldens (Rules 30 to 36), lookup.test.js, CHANGELOG.md. Wave A suite on phase-2 at bea248c: npm test exit 0 (938 tests, 937 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.74 / 94.15 / 98.74); claude plugin validate . Validation passed.
+- **Notes:** No failed attempts beyond four data-version asserts updated. data validate does not check producer declarations. Primary confirm rules go to the broker checklist, not rules_to_confirm, so report outputs did not change. CHANGELOG written by the step itself.
 
 ## Step 7.4: Reg Z reads ad marks; two readings outside them; rate-exclusion fixes
 - **Goal:** `compliance.reg-z` takes each ad scope only from `data-re-ad` marks, reads unmarked runs with the
@@ -308,7 +308,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] `data-files.md` updated; reg-z-triggers version 7; CHANGELOG line recorded under Notes
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -363,7 +363,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] CHANGELOG line recorded under Notes
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -400,7 +400,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] CHANGELOG line recorded under Notes
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -445,7 +445,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] CHANGELOG line recorded under Notes
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
@@ -494,7 +494,7 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] CHANGELOG line recorded under Notes
   - [ ] No regressions: regression gate passes, plus `npm run test:coverage`
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)
 
