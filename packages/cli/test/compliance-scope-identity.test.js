@@ -94,3 +94,44 @@ for (const [label, variant] of VARIANTS) {
     assert.deepEqual(flFindings(unmarked), [['FL-IDENTITY-UNMARKED', '/', 'phone', 'unmarked', ['brokerage']]]);
   });
 }
+
+// ---- review round 5, C9: an identity line nested in a contact area (probe r2-fl-nested-line) --------------
+
+/** fl-good's contact block (an identity line holding the phone and email links). */
+const CONTACT_BLOCK = /<div data-re-identity="line">\n<p><span data-re-identity="team">Delgado Team<\/span> at <span data-re-identity="brokerage">Coralline Key Realty LLC<\/span><\/p>\n<p>Cell: [\s\S]*?<\/div>/;
+/** The probe's contact block: a contact area with the brokerage line above a per-agent identity line holding the phone. */
+const NESTED_LINE = '<section data-re-contact-area>\n<p>The <span data-re-identity="team">Delgado Team</span> at <span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>\n<p data-re-identity="line"><span data-re-identity="licensee">Inez Delgado</span>, <span data-re-identity="license-type">sales associate</span>: <a data-re-contact="phone" href="tel:+12395550121">(239) 555-0121</a></p>\n</section>';
+const contactPage = (block) => ({ 'contact/index.html': (h) => { assert.match(h, CONTACT_BLOCK); return h.replace(CONTACT_BLOCK, block); } });
+
+for (const [label, variant] of [['as built', (h) => h], ['container div in main', container]]) {
+  test(`fl-good contact page with an identity line nested in a contact area that holds the brokerage above it (r2-fl-nested-line, ${label}): passes`, async () => {
+    const r = await checkVariant('fl-good', 'palmetto-team-fl', variant, contactPage(NESTED_LINE));
+    assert.deepEqual([r.exit, r.rules], [0, []]);
+  });
+}
+
+test('fl-good contact page, an identity line nested in a contact area with no brokerage anywhere in the area: FL-IDENTITY (marked)', async () => {
+  const noBrokerage = NESTED_LINE.replace(' at <span data-re-identity="brokerage">Coralline Key Realty LLC</span>', '');
+  const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, contactPage(noBrokerage));
+  assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
+  assert.deepEqual(flFindings(r), [['FL-IDENTITY', '/contact/', 'phone', 'marked', ['brokerage']]]);
+  // The brokerage just above the contact area is still outside it.
+  const above = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, contactPage(`<p><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>\n${noBrokerage}`));
+  assert.deepEqual([above.exit, above.rules], [1, ['FL-IDENTITY']]);
+  assert.deepEqual(flFindings(above), [['FL-IDENTITY', '/contact/', 'phone', 'marked', ['brokerage']]]);
+});
+
+test('fl-good contact page, the brokerage in an outer contact area but not in the innermost one around the phone line: FL-IDENTITY (marked)', async () => {
+  const inner = NESTED_LINE.replace(' at <span data-re-identity="brokerage">Coralline Key Realty LLC</span>', '').replace('<section data-re-contact-area>', '<div data-re-contact-area>').replace('</section>', '</div>');
+  const outer = `<section data-re-contact-area>\n<p><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>\n${inner}\n</section>`;
+  const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, contactPage(outer));
+  assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY']]);
+  assert.deepEqual(flFindings(r), [['FL-IDENTITY', '/contact/', 'phone', 'marked', ['brokerage']]]);
+});
+
+test('fl-good contact page, the r2-fl-nested-line block with its marks taken off: FL-IDENTITY-UNMARKED as before', async () => {
+  const unmarked = NESTED_LINE.replace('<section data-re-contact-area>', '<section>').replace('<p data-re-identity="line">', '<p>');
+  const r = await checkVariant('fl-good', 'palmetto-team-fl', (h) => h, contactPage(unmarked));
+  assert.deepEqual([r.exit, r.rules], [1, ['FL-IDENTITY-UNMARKED']]);
+  assert.deepEqual(flFindings(r), [['FL-IDENTITY-UNMARKED', '/contact/', 'phone', 'unmarked', ['brokerage']]]);
+});
