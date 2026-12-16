@@ -19,12 +19,14 @@
 # reads REGZ-TRIGGER's).
 # Version 7 (Step 7.4, review round 4 R2-4/R2-5/R3-1) reads rate_exclusions only across white space or hyphens and
 # adds "escalation", "increase" and "listing".
+# Version 8 (review round 5 C1): the fix of REGZ-TRIGGER, REGZ-TERM-MENTION and REGZ-RATE-NO-APR names the
+# data-re-ad mark (Stage 7 scope) instead of the retired "same block".
 meta:
   id: reg-z-triggers
   title: Regulation Z mortgage advertising trigger terms
   kind: rules
   domain: compliance
-  version: 7
+  version: 8
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -142,7 +144,7 @@ rules:
     last_verified: 2026-12-15
     verify_note: "Niche report §4.9: \"Mortgage ads (Reg Z §1026.24(d)): stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure of down payment, full repayment terms, and APR (using that term, noting if it can increase)\"; engine requirement: \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The phrase templates are the engine's reading of those terms in website copy (fail closed toward payment and rate examples; generic prices, rents and HOA dues are not templates). This rule reports an ad scope that states a down payment, a payment amount or a finance charge; a scope whose only trigger is a term of repayment is REGZ-TERM-MENTION. Re-read §1026.24(d)(1) and (d)(2) on the CFPB page."
     non_suppressible: true
-    fix: "Next to the payment or rate example, in the same block, state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
+    fix: "Next to the payment or rate example, inside the same data-re-ad mark (outside one, its run), state the down payment, the terms of repayment (number of payments and payment amount over the full term) and the annual percentage rate, saying whether it may increase; or take the example out."
     knowledge:
       - knowledge/compliance/overview.md
   - id: REGZ-TRIGGER-UNMARKED
@@ -186,7 +188,7 @@ rules:
     last_verified: 2026-12-15
     verify_note: "Niche report §4.9: \"stating a down payment, number of payments/term, payment amount, or finance charge triggers disclosure\" and \"MUST block mortgage payment/rate examples unless all Reg Z required terms are supplied\". The block stays on REGZ-TRIGGER for payment, down-payment and finance-charge examples; a term stated alone is held for the broker because market commentary is not an ad for credit (engine reading, review round 1 C1). Re-read §1026.24(d)(1) on the CFPB page."
     non_suppressible: true
-    fix: "If the text advertises a loan, add in the same block the down payment, the terms of repayment (number of payments and payment amount) and the annual percentage rate, saying whether it may increase. If it is market commentary and not an ad for credit, have the broker of record acknowledge it in site.yaml compliance.acknowledged."
+    fix: "If the text advertises a loan, add inside the same data-re-ad mark (outside one, its run) the down payment, the terms of repayment (number of payments and payment amount) and the annual percentage rate, saying whether it may increase. If it is market commentary and not an ad for credit, have the broker of record acknowledge it in site.yaml compliance.acknowledged."
     knowledge:
       - knowledge/compliance/overview.md
   - id: REGZ-RATE-NO-APR
@@ -292,6 +294,6 @@ rules:
     last_verified: 2026-12-15
     verify_note: "§1026.24(c): \"If an advertisement states a rate of finance charge, it shall state the rate as an \"annual percentage rate,\" using that term.\" Comment 2(a)(2)-1.ii lists as not advertisements \"E. Market-research or educational materials that do not solicit business.\" A stated rate is not a §1026.24(d)(1) trigger term. Found by the round-2 issue research loop (process/phases/phase-2/round-2/research-regz-rate/), not by the niche report, whose engine requirement N49 names \"payment/rate examples\"; severity confirm because the text alone cannot tell an ad from commentary (D-014). The phrase templates and exclusions are the engine's reading. Re-read §1026.24(c), (f)(2) and comments 24(c)-1, 2(a)(2)-1 and 2(a)(2)-2 on the CFPB pages."
     non_suppressible: true
-    fix: "If the text advertises a loan, state the APR next to the rate, in the same block and type size (\"6.25% interest rate, 6.41% APR\"), say whether it may increase, and for an adjustable or intro rate give each rate and how long it applies; or take the rate out. If it is market commentary, have the broker of record acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
+    fix: "If the text advertises a loan, state the APR next to the rate, inside the same data-re-ad mark (outside one, its run) and in the same type size (\"6.25% interest rate, 6.41% APR\"), say whether it may increase, and for an adjustable or intro rate give each rate and how long it applies; or take the rate out. If it is market commentary, have the broker of record acknowledge it in site.yaml compliance.acknowledged, with a target naming the page."
     knowledge:
       - knowledge/compliance/overview.md

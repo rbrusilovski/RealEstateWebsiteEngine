@@ -247,7 +247,7 @@ test('in-process: rule_info returns REGZ-TRIGGER-UNMARKED as a confirm citing §
   assert.deepEqual([a.rule.severity, a.rule.confidence, a.rule.check, a.rule.params], ['confirm', 'primary', 'compliance.reg-z', null]);
   assert.ok(a.rule.sources.some((s) => s.locator === '§1026.24(d)' && /consumerfinance\.gov/.test(s.url)), JSON.stringify(a.rule.sources));
   assert.ok(a.rule.knowledge.includes('knowledge/compliance/overview.md'));
-  assert.equal(a.data_versions['reg-z-triggers'], 7);
+  assert.equal(a.data_versions['reg-z-triggers'], 8);
 });
 
 test('in-process: compliance_requirements for TX lists TX-LICENSE-TITLE-UNMARKED and the national twins, and no CA, FL or NY twin', async () => {

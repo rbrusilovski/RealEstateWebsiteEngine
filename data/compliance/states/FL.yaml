@@ -2,12 +2,14 @@
 # (Florida, FREC). Step 3.4 adds the identity rules.
 # Version 5 (Step 7.3, D-017/D-019) adds FL-IDENTITY-UNMARKED, the confirm twin of FL-IDENTITY for a contact point
 # outside every contact area (no params; the plugin reads FL-IDENTITY's).
+# Version 6 (review round 5 C1/C10): FL-IDENTITY's verify_note and fix describe the contact-area scope of Stage 7
+# (the same-block reading is gone).
 meta:
   id: state-fl
   title: Florida state compliance profile
   kind: state-profile
   domain: compliance
-  version: 5
+  version: 6
   last_verified: 2026-12-15
   confidence: primary
   sources:
@@ -69,9 +71,9 @@ rules:
         retrieved: 2026-12-15
         locator: "61J2-10.025(1), (3)(a)"
     last_verified: 2026-12-15
-    verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked as the same block (docs/contracts/compliance-markup.md); computed distance is Phase 3's. Re-read 61J2-10.025."
+    verify_note: "Niche report §4.2, Florida bullet: \"all ads must include the licensed name of the brokerage firm ... on internet ads, the brokerage name must be adjacent to or immediately above or below the point of contact information\" (also §9, Placement row, Florida column, and §4.2 engine requirements: \"a compact identity line near every contact point (FL adjacency rule)\"). Adjacency is checked inside the same data-re-contact-area or identity line as the contact point; outside one, its run, else FL-IDENTITY-UNMARKED (docs/contracts/compliance-markup.md § Identity line, § Scope marks); computed distance is Phase 3's. Re-read 61J2-10.025."
     non_suppressible: true
-    fix: "Put the brokerage's licensed name in the same block as every phone number, e-mail link and contact form (directly above, below or beside it)."
+    fix: "Put the brokerage's licensed name directly above, below or beside every phone number, e-mail link and contact form, inside the same data-re-contact-area or identity line as the contact point; outside one, its run, else FL-IDENTITY-UNMARKED."
     knowledge:
       - knowledge/compliance/state-disclosures.md
   - id: FL-IDENTITY-UNMARKED
