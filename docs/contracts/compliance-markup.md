@@ -5,9 +5,13 @@ Code: `packages/cli/src/checks/compliance/markup.js` (helpers), `packages/schema
 contract" (written in Phase 2, rendered by the template from Phase 4).
 
 Built pages mark what compliance checks verify with `data-re-*` attributes, so a check finds the identity
-line, a contact point or a required link without guessing. Every check also has a heuristic fallback for
-pages that carry no marks (hand-built pages, sites not made from the template). Marks never weaken a check:
-a mark tells a check where to look, it never exempts anything.
+line, a contact point or a required link without guessing. Scope (which text one rule judges together:
+one financing ad, one listing card, one contact point's surroundings, one licensee's title) comes only from
+the scope marks (§ Scope marks); outside them a check reads two fixed readings and reports an acknowledgeable
+`confirm` wherever its verdict would depend on the scope, never a silent pass (D-017, D-018). Marks that find
+a thing (a contact point, a required link, an identity part) keep a heuristic fallback for pages that carry no
+marks (hand-built pages, sites not made from the template). Marks never weaken a check: a mark tells a check
+where to look, it never exempts anything.
 
 This file defines the marks and how checks read them. It states no legal requirement: which element a
 state or rule requires, with which label and where, lives in the rule data (`data/compliance/**`, rule
@@ -28,7 +32,8 @@ state or rule requires, with which label and where, lives in the rule data (`dat
   start new lines; white space inside a line collapses to one space. Text checks (fair-housing, "free",
   REALTOR®, Reg Z) read this text.
 - **Fail closed.** Where markup and heuristics could disagree, the contract picks the reading that reports
-  more, never less (see each section).
+  more, never less (see each section). Outside every scope mark, every pass holds under the strict reading
+  (§ Scope marks).
 
 ## Page kinds
 
@@ -89,6 +94,7 @@ order with `kind`, `value` (the `href`, the form's `action`, else the text), `so
 | `license-states` | the states of licensure |
 | `broker-address` | the broker's address |
 | `broker-phone` | the broker's phone number |
+| `title` | a licensee's displayed title or role ("Founder, Team Lead"); a scope mark (§ Scope marks), read by `compliance.license-labels` (§ Required links, last paragraph) |
 
 `identityLines(page, expected)` returns lines with their parts. With any `data-re-identity` mark on a page,
 only marks count on that page: each `line` holds the marked parts inside it (the innermost line owns a
@@ -104,7 +110,16 @@ names the expected value from site content (a marked `brokerage` naming another 
 digit for digit. A licensee counts as **named** on a page when their full name is in the page's visible
 text or in a marked `licensee` part, marked page or not (fail closed: a mention always triggers the
 license-number requirement, while only marks can meet it on a marked page). On unmarked pages the
-expected values include the brokerage phone's usual spellings. No new mark was needed.
+expected values include the brokerage phone's usual spellings.
+
+**Next to each contact point** (`FL-IDENTITY`, placement `contact-points`; Stage 7 Step 7.6). A contact point
+inside a contact area (`markScope(cp.element, 'contact-area')`: the innermost visible `data-re-contact-area`
+element or `data-re-identity="line"` element around it) passes only when each required element lies inside that
+area, else `FL-IDENTITY` (`evidence.reading: 'marked'`), wherever else on the page the element sits. A contact
+point in no contact area is judged with the two readings of § Scope marks, as a missing requirement: narrow,
+the element shares the contact point's run (`sameRun(element, cp.element)`); wide, the element is anywhere on
+the page. `FL-IDENTITY` when the page lacks the element, `FL-IDENTITY-UNMARKED` when it is only elsewhere
+(lenient by design, A29).
 
 ## Required links
 
@@ -137,39 +152,50 @@ exist for a rule on a page, only they count, and every marked link with a wrong 
 reported; an unmarked candidate with a bad target is reported only when no candidate on that page (for
 `NY-HOUSING-NOTICE`: on the site) satisfies the rule. Label sizes and "above the fold" are Phase 3's.
 
-`compliance.license-labels` (Step 3.5) reads the identity line's `license-type` parts: each belongs to the
-nearest marked `licensee` before it in the same line (else the first after it). It also reads, on every
-page (fail closed), the title window after a licensee's full name, with the brokerage and team names taken
-out: only when a separator follows the name (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), and
-then up to the end of the clause (`.`, `;`, a further `|`), the next person's name, the first lower-case
-prose word ("with", "who", "helps", "and", "not", "her" ...), the `)` closing a `(` separator, a further `,` in
-a `,` window once the first segment holds a word other than a designation such as REALTOR®, or 8 words. "and"
-or "or" joins instead of ending the window when the words on both sides of it are capitalised ("Owner and
-CEO") or the next word is the first word of one of the person's prohibited labels, case ignored ("sales agent
-and broker"). A further `,` does not end a `,` window when the word after it is capitalised, a designation, or
-the first word of one of the person's prohibited labels, case ignored, so a list of titles is read whole
-("Maren Okafor, Founder, Broker", "Maren Okafor, Sales Agent, Owner"); any other word after it ends the window.
-Prose after a name ("Maren Okafor helps owners ...", "Maren Okafor, sales agent, and her managing broker ...",
-"Maren Okafor, sales agent, then the managing broker ...") is not a title (review C7, round 2 C8, round 3 C5).
-No new mark was needed.
+`compliance.license-labels` (Step 3.5; titles as of Stage 7 Step 7.8, D-020) reads the identity line's
+`license-type` and `title` parts: each belongs to the nearest marked `licensee` before it in the same line
+(else the first after it). For each person licensed in the rule's state and each prohibited label that concerns
+them (`labelMatches`, the rule's `params.prohibited`):
+
+- **Blocker** (`TX-LICENSE-TITLE`, `NY-LICENSE-TYPE`; the lenient reading of a forbidden neighbour): the label is
+  in a marked `licensee` part beyond the name, in a `license-type` or `title` part the person owns, or it is the
+  whole **first segment** after the person's full name in the visible text: after optional white space, one
+  separator (`,` `|` `/` `:` `(` `·` `–` `—`, or `-` before a space), the text up to the next of those, `.`, `;`,
+  `)` or the line end, equal to the label (case ignored, a plural "s" allowed): "Maren Okafor, Broker", "Maren
+  Okafor | Owner". The same titles inside a marked `title` part are blockers whatever their place.
+- **Twin confirm** (`TX-LICENSE-TITLE-UNMARKED`, `NY-LICENSE-TYPE-UNMARKED`; the strict reading, the whole page,
+  as for every forbidden neighbour): on a page whose visible text names the person (whole-word full name), the
+  label anywhere in the page's visible text once the brokerage and team names and the text of every marked
+  identity part are taken out (every part: `licensee`, `license-type`, `title`, `brokerage`, `team`,
+  `license-number`, `license-states`, `broker-address`, `broker-phone`, whoever owns it; each marked part is
+  judged by the blocker rule for its owner, so another licensee's marked `license-type` on a shared line gives
+  no twin), when the page has no blocker for that person and label; one per person and label per page. So
+  "Maren Okafor, Founder, Broker" in prose and "<h3>Maren Okafor</h3><p>Broker</p>" ask; "Sponsoring Broker:
+  Tidewater Lane Realty LLC" inside the marked `brokerage` part and "Sponsored by Tidewater Lane Realty LLC"
+  pass. Known cost (D-018, D-020): a label word in prose on such a page ("Maren Okafor helps owners ...") is a
+  confirm.
+
+A sponsoring broker's label is placed inside the `brokerage` part. The title window and its word lists are
+removed. The `role_title` and site-URL checks are unchanged (`check-plugins.md`).
 
 ## Listing, IDX and image marks
 
 | Mark | On | Read by |
 |---|---|---|
-| `data-re-listing="<listing id>"` | a listing card or block, tying the text inside it to one content listing | Steps 5.2, 5.4 |
+| `data-re-listing="<listing id>"` | a listing card or block, tying the text inside it to one content listing; a scope mark (§ Scope marks) | Steps 5.2, 5.4, 7.5 |
+| `data-re-listing-group` | an element holding listing cards (a grid or section with its heading or ribbon; a lone card gets its own); a scope mark | Step 7.5 |
 | `data-re-sold-role` | the text stating the agent's role in a sold or closed listing ("Represented the buyer") | Step 5.2 |
 | `data-re-idx="block"` | an IDX block (vendor embed, facade or featured summary) | Step 5.1 |
 | `data-re-idx="disclaimer"`, `"mls-icon"`, `"listing-firm"`, `"copyright"`, `"last-updated"` | the parts of an IDX block, inside it | Step 5.1 |
-| `data-re-altered` | an `<img>` (or its `<figure>`) showing an altered or virtually staged image | Step 5.3 |
+| `data-re-altered` | an `<img>` showing an altered or virtually staged image, or a container such as its `<figure>`; on a container, a scope mark: the image's label and original link sit inside it | Steps 5.3, 7.7 |
 | `data-re-altered-label` | the visible label saying the image is altered | Step 5.3 |
 | `data-re-original-link` | the link to the unaltered original | Step 5.3 |
 
 Heuristics: a listings page of a site with an IDX vendor (`listing_mode: idx_vendor`) is checked even without an IDX
-mark (§ IDX blocks below);
-"Sold" text is tied to a listing by the listing's address near it (§ Listing blocks and sold claims below); an image is altered when its `src`
-matches a content image with `altered: true`. The altered label and original link must sit in the image's
-nearest common block.
+mark (§ IDX blocks below); a listing named in unmarked text is read run by run with the two readings of § Scope
+marks (§ Listing blocks and sold claims below); an image is altered when its `src` matches a content image with
+`altered: true`. The altered label and original link must sit inside the image's container mark, else they are
+judged with the two readings (§ Altered images below).
 
 ### IDX blocks (Step 5.1, `compliance.idx`)
 
@@ -202,48 +228,55 @@ nearest common block.
 - `data-re-idx="last-updated"` is not checked: whether the MLS requires it is the checklist-only
   `MLS-LAST-UPDATED`. Refresh frequency (`refresh_hours`) cannot be seen in built pages.
 
-### Listing blocks and sold claims (Step 5.2, `compliance.listings`)
+### Listing blocks and sold claims (Step 5.2, `compliance.listings`; scope as of Stage 7 Step 7.5)
 
-- **Listing blocks.** `listingBlocks(page, listings)` returns every visible `data-re-listing="<id>"` element (the
-  id is the content listing's file name, `content/listings/<id>.md`), plus, outside those elements, one block for
-  each place the page's visible text names a content listing's street address (`address.street`, its usual
-  street-type spelling also counts: "Court"/"Ct", "Street"/"St" ...; whole words, case ignored; never for a
-  listing with `display_address: false`). Such a block is the innermost element naming the address, grown block
-  by block while the block stays narrower than the page (not page-wide, § Adjacency and block scope), names no
-  other listing and holds no marked listing. Growth goes through grouping blocks: a card's `li` or `figure` takes
-  in the card around it and a "Recently sold" `section` heading over it, while a grid of cards for several listings
-  keeps one card per listing (review round 2, C4). Growth is bounded at the card (review round 3, C8): once the
-  block is, or has taken in, a **card boundary** (`li`, `dd`, `article`, `section`, `aside`), it takes in a parent
-  only when that parent is itself an `li` or `dd` (an item wrapping an `article` and a badge is one card), or
-  when every visible child of the parent other than the one holding the block is heading-like (`h1`–`h6`,
-  `hgroup`, or a `header`, which below the page is never a page landmark). Before the first card boundary growth
-  is unchanged (through `figure` and generic `div`s). So an agent bio ("Maren has sold more than 200 homes") in a
-  section, article or paragraph beside a listing's card is not read into the card's block. A listing block reads
-  wide, toward a sold claim, where a Reg Z scope reads narrow; both fail closed (every mention counts, marked
-  page or not). **Known limit** (review round 3, C6/C17): a sold heading or badge that sits directly in a
-  page-wide block (`<main>`, or a lone container in it: `<main><div class="container"><h1>Recently sold</h1>`
-  over one card, or a lone card that is the whole content of `main`), or over a grid naming several listings, is
-  not read into the cards' blocks; a sold "ribbon" paragraph beside a card list (not a heading) is not either. Mark
-  such cards with `data-re-listing` (Phase 5 renders the marks); a heading-scope design is a follow-up. A `listing` page with no
-  `data-re-listing` mark whose text names exactly one listing is that listing's block as a whole. Text that
-  names no listing ("has sold homes here since 2014") is not a listing claim.
-- **Sold claim.** A block shows a listing as sold when its visible text holds one of `NAR-12-7`
-  `params.sold_words` ("sold") or it holds a `data-re-sold-role` element.
+- **Listing blocks.** `listingBlocks(page, listings)` returns two kinds of unit:
+  - **Marked blocks** (`source: 'markup'`): every visible `data-re-listing="<id>"` element (the id is the content
+    listing's file name, `content/listings/<id>.md`). The text a marked block reads is the card's visible text
+    plus the visible text of each enclosing `data-re-listing-group` outside every card in that group (a "Recently
+    sold" heading, a ribbon), so a group's heading counts for every card inside it (D-021). The template puts
+    every card inside a group, a lone card too.
+  - **Unmarked units** (`source: 'run'`): one per run (§ Adjacency and block scope) that names a content
+    listing's street address (`address.street`, its usual street-type spelling also counts: "Court"/"Ct",
+    "Street"/"St" ...; whole words, case ignored; never for a listing with `display_address: false`) outside every
+    marked block, and one per run inside a marked card that names a content listing other than that card's own
+    (that listing's own unmarked unit). The narrow reading is the run naming the address (`runText`), the wide
+    reading the page's visible text (`pageText`).
+  No block grows, and a `listing` page with no marks is read run by run like any page (the listing-page
+  whole-body case is removed, D-021). Text that names no listing ("has sold homes here since 2014") is not a
+  listing claim.
+- **Sold claim.** The text read shows a listing as sold when it holds one of `NAR-12-7` `params.sold_words`
+  ("sold") or a `data-re-sold-role` element.
 - **Role** (`LISTING-SOLD-ROLE`). `data-re-sold-role` marks the text stating the client's role; with any such
-  mark in a block, only the marks' text counts there, else the block's text. The text states a role when it
+  mark in the text read, only the marks' text counts there, else the text read. The text states a role when it
   holds one of `params.role_phrases` for it (listing: "listing agent", "represented the seller" ...; buyer:
   "buyer's agent", "represented the buyer" ...; both: "represented both", "buyer and seller" ...); naming both
   the listing and the buyer side states `both`. A closed listing shown as sold (or with its closed status label)
   needs exactly its content `client_role`; "Sold by [agent]" states no role.
-- **Status label** (`LISTING-STATUS-LABEL`). A block of a `closed` or `pending` listing holds one of
-  `params.status_labels` for that status in its visible text (closed: "sold", "closed"; pending: "pending",
-  "under contract" ...). No mark: the label is read from the text.
-- **Participation** (`NAR-12-7`). A sold claim in a block whose `data-re-listing` id is not a content listing (other
-  than a block inside an IDX block, which shows another firm's listing), or whose listing's `status` is not
-  `closed`, is reported; so is a sold claim for a listing with `prior_firm_name` whose block does not name that
-  firm.
+- **Status label** (`LISTING-STATUS-LABEL`). The text read for a `closed` or `pending` listing holds one of
+  `params.status_labels` for that status (closed: "sold", "closed"; pending: "pending", "under contract" ...).
+  No mark: the label is read from the text.
+- **Participation** (`NAR-12-7`). A sold claim in a marked block whose `data-re-listing` id is not a content
+  listing (`not-in-content`; other than a block inside an IDX block, which shows another firm's listing), or
+  beside a listing whose `status` is not `closed` (`status-not-closed`), is reported; so is a sold claim for a
+  listing with `prior_firm_name` whose text read does not name that firm (`prior-firm-not-named`).
+- **Marked blocks** give these rules with their own severity and `evidence.reading: 'marked'`, whatever lies
+  outside the block (a bio "has sold 200 homes" outside the group of a marked active card gives nothing). One
+  addition, never a removal: a marked card outside every `data-re-listing-group` (a partly marked page) is also
+  read for `NAR-12-7`'s forbidden neighbour over the page's visible text outside the other marked cards, and
+  gives `NAR-12-7-UNMARKED` when only that wider text holds a sold word beside its active or pending listing;
+  its marked findings are unchanged.
+- **Unmarked units** go through `scopeVerdict` per rule, composed as § Scope marks says: `NAR-12-7`
+  `status-not-closed` (a sold word beside an active or pending listing) is a forbidden neighbour;
+  `LISTING-STATUS-LABEL` is a missing requirement; `LISTING-SOLD-ROLE` and `NAR-12-7` `prior-firm-not-named` are
+  conditional requirements (the closed listing is shown as sold by a sold word, a `data-re-sold-role` text or
+  its status label: strict takes that from the page and the role statement or prior firm from the run, lenient
+  the reverse). `rule` reports the base rule, `unmarked` its twin (`NAR-12-7-UNMARKED`,
+  `LISTING-SOLD-ROLE-UNMARKED`, `LISTING-STATUS-LABEL-UNMARKED`), each with `evidence.reading: 'unmarked'`.
+  So "412 Heron Way — Sold" in one run for an active listing is `NAR-12-7`, and a "Recently sold" heading over
+  an unmarked active card is `NAR-12-7-UNMARKED`.
 
-### Altered images (Step 5.3, `compliance.altered-images`)
+### Altered images (Step 5.3, `compliance.altered-images`; scope as of Stage 7 Step 7.7)
 
 - **Altered images.** `alteredImages(page, contentImages)` returns every visible image marked `data-re-altered`
   (the mark on an `<img>`, or the visible images inside a marked `<figure>` or other container; a marked element
@@ -259,9 +292,16 @@ nearest common block.
   href>` counts when its text holds one of `params.original_link_words` ("original", "unaltered") or its address
   names the same file as the content image's `original_url`. The target must open, as for required links (an
   http(s) address, or a file of the built site).
-- **Adjacent.** The image passes when a label and an original link that opens are each adjacent to it (their
-  nearest common block is narrower than the page, § Adjacency and block scope); a caption in the image's
-  `<figure>` is the usual place. Size and conspicuousness are Phase 3's.
+- **Scope.** An image inside a visible container carrying `data-re-altered` (`markScope`; the innermost such
+  container, never the `<img>` itself) needs a label and an original link that opens inside that container,
+  else the base rule (`CA-ALTERED-IMAGE` in California, the `ALTERED-IMAGE` warn elsewhere), `evidence.reading:
+  'marked'`, even with a label or link elsewhere on the page. A marked element holding no image is its own
+  container. An image marked on itself or matched from content, in no container mark, is judged with the two
+  readings of § Scope marks, each of the label and the link a missing requirement: narrow, it shares the image's
+  run (`sameRun`); wide, it is anywhere on the page. `rule` reports the base rule; `unmarked` reports
+  `CA-ALTERED-IMAGE-UNMARKED` in California, while the `ALTERED-IMAGE` warn keeps its id with
+  `evidence.reading: 'unmarked'`. A caption in an unmarked `<figure>` is not the image's run, so the template
+  marks the `<figure>`. Size and conspicuousness are Phase 3's.
 
 ## Consent, EHO and REALTOR® marks
 
@@ -269,7 +309,7 @@ nearest common block.
 |---|---|---|
 | `data-re-consent="sms"` | the SMS consent checkbox of a lead form | Step 4.4, Phase 6 |
 | `data-re-consent="terms"` | a terms or privacy acceptance control (never SMS consent) | Step 4.4, Phase 6 |
-| `data-re-consent-disclosure` | the consent disclosure text next to the SMS box | Step 4.4, Phase 6 |
+| `data-re-consent-disclosure` | the consent disclosure text next to the SMS box; a scope mark (§ Scope marks) | Steps 4.4, 7.7, Phase 6 |
 | `data-re-eho` | the Equal Housing Opportunity statement or logo | Step 4.4 |
 | `data-re-realtor-footnote` | the REALTOR® definition footnote | Step 4.2 |
 | `data-re-block-r` | the Block R logo `<img>`, or a container holding it | Step 4.2 |
@@ -299,14 +339,18 @@ included). The owning steps record any further detail here as they implement it.
   box), is bundled. A `data-re-consent="terms"` box whose label asks for texts is therefore read as both.
 - **Unchecked** (`CONSENT-SMS-UNCHECKED`): the SMS box has no `checked` attribute and is not `required` (nor
   `aria-required="true"`). The markup as served counts; scripts are not run.
-- **Disclosure** (`CONSENT-SMS-DISCLOSURE`): with any visible `data-re-consent-disclosure` element in the
-  form, those elements are the disclosure of every SMS box in it. Otherwise the disclosure of a box is its
-  label elements, its `aria-describedby` targets and its nearest block when that block is narrower than the
-  form and the page (fail closed: a box placed directly in the `<form>` has only its label). The disclosure's
-  visible text must name the business (with `--site`: a brokerage name, the team name, a person's full name
-  or the site's display name), contain one of `params.not_a_condition`, and hold a link whose text contains
-  one of `params.privacy_link_labels` and one whose text contains one of `params.sms_terms_link_labels`, each
-  with a target that opens (as for required links: an http(s) address or a file of the built site).
+- **Disclosure** (`CONSENT-SMS-DISCLOSURE`; scope as of Stage 7 Step 7.7). The disclosure has four parts: it
+  names the business (with `--site`: a brokerage name, the team name, a person's full name or the site's
+  display name), contains one of `params.not_a_condition`, and holds a link whose text contains one of
+  `params.privacy_link_labels` and one whose text contains one of `params.sms_terms_link_labels`, each with a
+  target that opens (as for required links: an http(s) address or a file of the built site). With any visible
+  `data-re-consent-disclosure` element in the form, those elements are the disclosure of every SMS box in it
+  (the marked reading): a missing part is `CONSENT-SMS-DISCLOSURE`, `evidence.reading: 'marked'`. Otherwise each
+  part is judged with the two readings of § Scope marks as a missing requirement: narrow, the SMS box's run
+  (`runText`, and the links in it) plus its label elements and its `aria-describedby` targets (A26); wide, the
+  page. One finding per box: `CONSENT-SMS-DISCLOSURE` when a part is missing from the page, else
+  `CONSENT-SMS-DISCLOSURE-UNMARKED` when a part is missing from the narrow reading, `evidence.reading:
+  'unmarked'`. An SMS box whose label carries the whole disclosure passes; the nearest-block reading is removed.
 
 ### Equal Housing Opportunity statement (Step 4.4, `compliance.eho`)
 
@@ -338,6 +382,92 @@ visible text holds the statement anywhere (an unmarked logo counts through its `
   state counts when its two-letter code (upper case) or its name appears there. An address ("TX 77999") is not
   a statement of licensure.
 
+## Scope marks
+
+> **Status:** this section, and the sections it governs (§ Identity line's contact points, the title paragraph
+> of § Required links, § Listing blocks and sold claims, § Altered images, § SMS consent, § Adjacency and block
+> scope), are written ahead of the code (A22): the checks follow them from Steps 7.4–7.8, and `markup.js` keeps
+> its page-wide helpers (`isPageWide`, `blocksBelowPage`, `nearestGroupingBlock`, `scopeBlock`, `adjacent`,
+> `nearestCommonBlock`, `hasVisibleContent`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`; § Helper API no longer lists
+> them) until Step 7.9 removes them. Step 7.10 removes this line.
+
+Scope marks tell a check which text belongs together. Scope comes only from them (D-017): the check never
+guesses it from the page's structure. `SCOPE_MARKS` in `markup.js` holds this table.
+
+| Mark | Values | Scopes | Rules judged inside it | Rendered by |
+|---|---|---|---|---|
+| `data-re-ad` | `financing`; any other or empty value is read the same (fail closed) | one financing ad or payment/rate example and its disclosures | `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR` | Phase 4 (every template component with a financing or payment/rate example, Phase 5 components included) |
+| `data-re-listing-group` | none | an element holding listing cards; its own text outside the cards (a "Recently sold" heading, a ribbon) is read into every `data-re-listing` card inside it | `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL` | Phase 5 (card grids and sections; a lone card gets its own group) |
+| `data-re-listing` | the content listing id | one listing card or block | `NAR-12-7`, `LISTING-SOLD-ROLE`, `LISTING-STATUS-LABEL`, `IDX-LISTING-FIRM` | Phase 5 (listing cards) |
+| `data-re-contact-area` | none | contact points and the identity shown next to them; a `data-re-identity="line"` element also counts as one | `FL-IDENTITY` | Phase 4 (header, footer and contact blocks) |
+| `data-re-identity="title"` | `title` (an identity part, § Identity line) | a licensee's displayed title or role ("Founder, Team Lead") | `TX-LICENSE-TITLE`, `NY-LICENSE-TYPE` | Phase 4 (people and identity components) |
+| `data-re-altered` | none | on a container such as a `<figure>` (not on the `<img>` itself): the altered image, its label and its original link | `CA-ALTERED-IMAGE`, `ALTERED-IMAGE` | Phase 5 (altered images) |
+| `data-re-consent-disclosure` | none | the SMS consent disclosure of every SMS box in its form | `CONSENT-SMS-DISCLOSURE` | Phase 6 (consent forms) |
+
+The scope of a thing is the **innermost visible mark** around it (`markScope(node, name)`; for `contact-area`
+an identity line counts too). Marks are trusted wherever they sit (A28): a `data-re-ad` on `<main>` or `<body>`
+makes the whole page one ad, and the check does not second-guess a mark; the template is tested to place them
+(Phase 4). Hidden marks are ignored, as every mark is (§ General rules).
+
+**Inside a mark** the rule runs on the mark's text with its own severity: a blocker stays a blocker, whatever
+lies outside the mark, and every finding carries `evidence.reading: 'marked'`. One addition, never a removal: a
+`data-re-listing` card outside every `data-re-listing-group` is a partly marked page, so `NAR-12-7`'s forbidden
+neighbour (a sold word beside an active or pending listing) is also read over the page's visible text outside
+the other marked cards, and gives `NAR-12-7-UNMARKED` when only that wider text has it (a "Recently sold"
+heading over an ungrouped card). A mention of another content listing inside a marked card is that listing's
+own unmarked unit (its run).
+
+**Outside every mark** (an unmarked page, or unmarked text on a page that marks other things, A18) the check
+reads two fixed readings and guesses no structure (D-018):
+
+- the **narrow reading** is the run: the content of one block-level element, not counting block-level elements
+  nested in it (`runText(node)`; two elements share it when `sameRun(a, b)`, that is `blockOf(a) ===
+  blockOf(b)`; § Adjacency and block scope). SMS consent adds the box's label and `aria-describedby` text (A26);
+- the **wide reading** is the whole page (`pageText(page)`, its visible text, marks included).
+
+Each unit to judge starts at a **claim** in unmarked text: a trigger term or rate statement, a contact point, a
+listing mention, an altered image, an SMS box, a licensee's name. The check asks whether the rule's **problem**
+holds under each reading. A problem is one of three kinds:
+
+| Kind | Examples | Strict composition | Lenient composition |
+|---|---|---|---|
+| **missing requirement** (a wider scope can only fix it) | Reg Z disclosures, the FL brokerage, a status label, a CA label or original link, consent text | the requirement is missing from the narrow reading | the requirement is missing from the wide reading |
+| **forbidden neighbour** (a wider scope can only add it) | a sold word beside an active listing, a prohibited label beside a licensee's name | the neighbour is in the wide reading | the neighbour is in the narrow reading |
+| **conditional requirement** (a neighbour makes a requirement apply) | a sold word or status label makes a closed listing "shown as sold", so it needs its role statement and, with a `prior_firm_name`, that firm | the neighbour is in the wide reading and the requirement is missing from the narrow one | the neighbour is in the narrow reading and the requirement is missing from the wide one |
+
+So strict holds whenever lenient does. The caller computes the problem under both compositions and
+`scopeVerdict({ strict, lenient })` decides:
+
+| `strict` | `lenient` | Verdict | Reported |
+|---|---|---|---|
+| false | false | `pass` | nothing |
+| true | true | `rule` | the rule itself (the problem cannot depend on scope) |
+| true | false | `unmarked` | the rule's `-UNMARKED` twin (a `confirm`); a confirm or warn rule keeps its id |
+| false | true | `unmarked` | as above (a correct caller never produces this row) |
+
+Every pass therefore holds under the strict composition: this is what "never silently pass" means (D-018, as
+amended by the plan review).
+
+**Twins** (D-019). Each blocker whose finding can depend on scope has a `confirm` twin `<ID>-UNMARKED` in its own
+data file: same `applies_to` and `sources`, `confidence: primary`, `non_suppressible: true`, no `params` (its
+producer reads the base rule's params; `check-plugins.md` § Confirm twins). A twin is acknowledged through
+`compliance.acknowledged` like any confirm; marking the block as the template does avoids it.
+
+| Base rule (blocker) | Twin (confirm) | Producer | Data file | Problem kind | Narrow reading |
+|---|---|---|---|---|---|
+| `REGZ-TRIGGER` | `REGZ-TRIGGER-UNMARKED` | `compliance.reg-z` | `reg-z-triggers.yaml` | missing requirement | the trigger's run |
+| `NAR-12-7` | `NAR-12-7-UNMARKED` | `compliance.listings` | `nar-code.yaml` | forbidden neighbour (`status-not-closed`); conditional (`prior-firm-not-named`) | the run naming the address |
+| `LISTING-SOLD-ROLE` | `LISTING-SOLD-ROLE-UNMARKED` | `compliance.listings` | `nar-code.yaml` | conditional requirement | the run naming the address |
+| `LISTING-STATUS-LABEL` | `LISTING-STATUS-LABEL-UNMARKED` | `compliance.listings` | `nar-code.yaml` | missing requirement | the run naming the address |
+| `FL-IDENTITY` | `FL-IDENTITY-UNMARKED` | `compliance.identity` | `states/FL.yaml` | missing requirement | the contact point's run |
+| `CA-ALTERED-IMAGE` | `CA-ALTERED-IMAGE-UNMARKED` | `compliance.altered-images` | `states/CA.yaml` | missing requirement | the image's run |
+| `CONSENT-SMS-DISCLOSURE` | `CONSENT-SMS-DISCLOSURE-UNMARKED` | `compliance.consent` | `consent.yaml` | missing requirement | the box's run, label and `aria-describedby` text |
+| `TX-LICENSE-TITLE` | `TX-LICENSE-TITLE-UNMARKED` | `compliance.license-labels` | `states/TX.yaml` | forbidden neighbour | lenient: the marked parts and the first segment; strict: the page |
+| `NY-LICENSE-TYPE` | `NY-LICENSE-TYPE-UNMARKED` | `compliance.license-labels` | `states/NY.yaml` | forbidden neighbour | as for TX (the code is shared) |
+
+Confirm and warn rules (`REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR`, `ALTERED-IMAGE`) keep their own id outside the
+marks. Every finding of these checks carries `evidence.reading`: `marked` or `unmarked` (`check-plugins.md`).
+
 ## Adjacency and block scope
 
 Block-level elements: `address`, `article`, `aside`, `blockquote`, `caption`, `details`, `dialog`, `dd`,
@@ -345,98 +475,56 @@ Block-level elements: `address`, `article`, `aside`, `blockquote`, `caption`, `d
 `li`, `main`, `nav`, `ol`, `p`, `pre`, `search`, `section`, `summary`, `table` and its row and cell
 elements, `ul`, plus `body` and `html`.
 
-**Page-wide blocks** (`isPageWide(el)`) are decided by structure, not by tag name alone (review round 1,
-C6), so that a framework's root wrapper (`<div id="app">`, `<div id="__next">`, `<div class="page">`) never
-makes the whole page one block. An element is page-wide when it is:
+**Runs.** A run is the visible text inside one block-level element with no block-level element between, image
+`alt` text included, hidden elements skipped (`textRuns(page)`; a block holding a nested block gives one run
+before it and one after it). `runText(node)` is the text of `blockOf(node)` (the nearest block-level element at
+or above the node) without the text of the blocks nested in it; two nodes share a run when `sameRun(a, b)`
+(`blockOf(a) === blockOf(b)`). The run is the narrow reading of § Scope marks and the page's visible text
+(`pageText(page)`) the wide one. No structure is guessed (A27): there is no page-wide, root-wrapper, line-item,
+card-part, small-sibling or page-shell test, and "adjacent" means only "inside the same scope mark" or, outside
+the marks, the two readings. A requirement that something sit next to a thing (the FL identity next to a contact
+point, an altered image's label and original link, an SMS box's disclosure, a Reg Z trigger's disclosures) is met
+inside the thing's scope mark, else judged with the two readings. Computed distance and prominence are Phase
+3's.
 
-- `html`, `body` or `main` (`PAGE_WIDE_BLOCKS`), or has `role="main"`;
-- an ancestor of a `main` element or of an element with `role="main"`;
-- a **lone wrapper**: an element that holds the whole visible content of `<body>` or of a page-wide element
-  (every other node beside it shows nothing: blank text, hidden elements, `script`, `style` ...) and is
-  neither a grouping block (below) nor a `header`, `footer`, `nav` or landmark role. The test repeats from each
-  element it adds, so a chain of them is page-wide: `<div id="app"><div class="page">` below `<body>`, and
-  `<main><div class="container"><div class="row">` below `main` (review round 2, C5). A lone `section` or
-  `article` in `main` stays narrower than the page. Below `<body>`, a **line block** is never a lone wrapper:
-  `p`, `ul`, `ol`, `dl`, `dt`, `blockquote`, `pre`, `address`, `h1`–`h6`, `hgroup`, `caption`, `figcaption`,
-  `summary` or a table row, cell or section (review round 3, C12), so a list that is the whole content of `main`
-  or of a container in it stays narrower than the page and its line items share it as one Reg Z scope. A `div`
-  or any other element, a custom element such as `<app-root>` included, still is one. A line block that holds the
-  whole visible content of `<body>` itself stays page-wide (its items keep their own scopes, review round 1).
-
-A page landmark (a `header`, `footer` or `nav`, or the ARIA roles `banner`, `contentinfo`, `navigation`) is not
-page-wide itself (a page footer stays one block) and does not make anything page-wide: a card's own `header`, a
-`blockquote`'s `footer` or a `header` inside an `li`, `figure` or `form` is part of its block (review round 2,
-C7).
-
-The **root wrapper chain** is the chain of lone wrappers from `<body>` down, stopping at a `main` or
-`role="main"` element. On a page with no `main` and no `role="main"`, the wrappers on it may have small visible
-siblings, which do not count: a skip link (an `<a>` to an in-page anchor, `href="#..."`,
-or an element showing only such links), a `dialog` or an element with `role="dialog"` or `alertdialog`, a
-cookie or announcement bar (`cookie` or `announcement` in its `id`, `class` or `aria-label`), or any node whose
-visible text is at most a tenth of the body's. The wrapper must then hold more than half of the body's visible
-text, and a `header`, `footer` or `nav` (or landmark role) beside it is never small (review round 2, C12). When
-more than one child of `<body>` is not small (an off-canvas `nav`, a sidebar), the **page shell** is the wrapper:
-the one child of `<body>` that has a `header` (or `role="banner"`) child and a `footer` (or
-`role="contentinfo"`) child of its own, taken only when it is the only such child and holds more than half of the
-body's visible text (review round 3, C7). The page-shell pick applies to the children of `<body>` only, and never
-on a page with a `main`; a shell whose header or footer is not such an element, or with a sibling larger than
-the shell, is not picked. Such a page has no main boundary otherwise: content beside the page landmarks is narrower than the page unless it
-is a lone wrapper. Templates mark the main content with `<main>` (Phase 4). Page-wideness
-is resolved once per page; `isPageWide` then answers in constant time.
-
-`nearestCommonBlock(a, b)` is the nearest block-level element at or above the two nodes' lowest common
-ancestor. Two things are **adjacent** (`adjacent(a, b)`) when that block is narrower than the page (not
-page-wide). Identity "next to each contact point" and "same block" requirements (a Reg Z trigger and its
-disclosures, an altered image and its label and original link) use this test; computed-distance and
-prominence measures are Phase 3's. An SMS consent box's nearest block counts towards its disclosure only when
-it is not page-wide (§ SMS consent).
-
-**Grouping blocks** (`GROUPING_BLOCKS`): `article`, `aside`, `dd`, `details`, `dialog`, `fieldset`, `figure`,
-`form`, `li`, `section`, `table`. `nearestGroupingBlock(node)` is the nearest one at or above a node that is
-narrower than the page, or null.
-
-**Reg Z block scope (Step 4.3, `compliance.reg-z`).** No mark: the check reads text. A trigger term's ad
-scope (`adScope(block)`, `scopeBlock(node)` in `markup.js`) is, walking up from the block that holds its run of
-text and stopping below the first page-wide block: the nearest grouping block, except that a list item (`li`,
-`dd`, `dt`) that is a **line item** (it holds only inline content, a single `p`, or a single block that holds no
-block-level element, such as `<span>Term</span><div>...</div>`) stands for its list (`ul`, `ol`, `dl`, through
-any `div` between) when that list is narrower than the page (a list that is page-wide leaves an `li` or `dd` its
-own scope), and a **card item** (it holds a heading, `figure`, `article` or an `img` that shows alt text, or two
-or more blocks, or one block holding blocks) is its own scope, as the same card in an `article` is (review round
-2, C6). A decorative image (`alt=""`, `role="presentation"` or `"none"`, or `aria-hidden="true"`), such as a
-check-mark icon before each term, does not make a card; an `img` with no `alt` does (review round 3, C9). Cards
-are not inferred from CSS classes. Whether an item is a line item is worked out once per item; with none, the nearest block
-that is not a line, list or table part (a `div`, a `header` ...: not `p`, `h1`–`h6`, `pre`, `address`,
-`blockquote`, `caption`, `figcaption`, `summary`, `hgroup`, `ul`, `ol`, `dl`, `dt` or a table row, cell or
-section); with none, the run's own block. A trigger in text directly inside a page-wide block (`body`, `main`, a
-root wrapper) has only its own run of text. Every required disclosure must appear in the scope's visible text.
-Hidden text never discloses. Put a payment or rate example and its disclosures in one `section`, `article`,
-`aside`, `figure` or `table`, in one list of line items (`ul`, `ol`, `dl`: its items are read together, so terms
-listed as bullet points count), in one card item, or in one `div` with no grouping block between. A scope whose only trigger is a term of
-repayment ("30-year fixed" in market commentary) gives the acknowledgeable `REGZ-TERM-MENTION` (confirm)
-instead of the `REGZ-TRIGGER` blocker. A stated rate ("Rates from 6.25%") uses the same scope: a scope with a
-rate, no trigger term and no APR in its visible text gives the acknowledgeable `REGZ-RATE-NO-APR` (confirm,
-§1026.24(c)). Each scope gives at most one Reg Z finding, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`,
-`REGZ-RATE-NO-APR`. Put a rate and its APR in one scope, as for a payment example.
+**Reg Z scope (Step 4.3, `compliance.reg-z`; scope as of Stage 7 Step 7.4).** Runs are grouped by their
+innermost visible `data-re-ad` mark (`markScope(run.block, 'ad')`). A marked scope is one ad, read as a whole:
+its visible text must state the down payment, the terms of repayment, the APR and whether it may increase (the
+disclosures of `REGZ-TRIGGER`'s params); one finding per mark with a missing disclosure: `REGZ-TERM-MENTION`
+when every trigger in it is a term of repayment ("30-year fixed" in market commentary), else `REGZ-TRIGGER`; a
+mark with a rate, no trigger term and no APR gives `REGZ-RATE-NO-APR` (confirm, §1026.24(c)); at most one Reg Z
+finding per mark, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR`, each with
+`evidence.reading: 'marked'`, whatever lies outside the mark (a payment-only mark beside a fully disclosed mark is
+`REGZ-TRIGGER` on the first only). An unmarked run with a trigger: every disclosure in the run passes; a run
+whose triggers are all terms gives `REGZ-TERM-MENTION`; otherwise, a missing requirement, `REGZ-TRIGGER` when the
+page's visible text also lacks a disclosure the run lacks, else `REGZ-TRIGGER-UNMARKED` (through `scopeVerdict`).
+An unmarked run stating a rate with no APR in it gives `REGZ-RATE-NO-APR`, with `apr_on_page` in its evidence.
+Unmarked findings carry `evidence.reading: 'unmarked'`. Hidden text never discloses. Put a payment or rate example
+and its disclosures inside one `data-re-ad` mark, as the template does.
 
 ## Helper API
 
 `packages/cli/src/checks/compliance/markup.js` (pure functions over a `Page` from the dist loader, or
 `pageFromHtml(html, { urlPath })` in tests): `pageKind`, `pageKindInfo`, `rulePagesInclude`,
 `contactPoints`, `identityLines`, `requiredLinks`, `marked(page, name, value?)` (visible elements with
-`data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `nearestCommonBlock`, `adjacent`,
-`locationOf` (start-tag line and column for findings), `isPageWide`, `blocksBelowPage` (the blocks at or above
-a node that are narrower than the page, nearest first), `nearestGroupingBlock`, `scopeBlock`, `hasVisibleContent`
-(whether a node shows visible text or `alt` text). Constants:
-`PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `PAGE_WIDE_BLOCKS`, `GROUPING_BLOCKS`. No rule logic lives here; plugins hold the rules.
+`data-re-<name>`), `visibleText`, `lineText`, `isHidden`, `blockOf`, `locationOf` (start-tag line and column for
+findings), and the scope helpers (§ Scope marks): `markScope(node, name)` (the innermost visible element at or
+above a node carrying `data-re-<name>`, else null; for `contact-area` also a `data-re-identity="line"` element),
+`textRuns(page)` (the page's runs, `{ block, text }`), `runText(node)` (the narrow reading: the text of
+`blockOf(node)` without nested blocks), `sameRun(a, b)` (`blockOf(a) === blockOf(b)`), `pageText(page)` (the
+wide reading: the page's visible text, memoised) and `scopeVerdict({ strict, lenient })` (`pass`, `rule` or
+`unmarked`). Constants: `PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `SCOPE_MARKS`
+(the § Scope marks table: `name`, `attribute`, `value`, `mark`, `values`, `scopes`, `rules`, `renderedBy`,
+`containerOnly`). No rule logic lives here; plugins hold the rules.
 
 ## Which phase renders each mark
 
 | Mark | Rendered by |
 |---|---|
-| `re-page-kind` meta, `data-re-contact`, `data-re-identity`, `data-re-required-link`, `data-re-eho`, `data-re-realtor-footnote`, `data-re-block-r` | Phase 4 (template core: layout, header, footer, contact blocks) |
-| `data-re-listing`, `data-re-sold-role`, `data-re-idx`, `data-re-altered`, `data-re-altered-label`, `data-re-original-link` | Phase 5 (listings, proof and neighborhood components) |
+| `re-page-kind` meta, `data-re-contact`, `data-re-identity` (the `title` part included), `data-re-contact-area`, `data-re-ad`, `data-re-required-link`, `data-re-eho`, `data-re-realtor-footnote`, `data-re-block-r` | Phase 4 (template core: layout, header, footer, contact blocks; `data-re-ad` on every component with a financing or payment/rate example, Phase 5 components included) |
+| `data-re-listing`, `data-re-listing-group`, `data-re-sold-role`, `data-re-idx`, `data-re-altered` (on the image's container), `data-re-altered-label`, `data-re-original-link` | Phase 5 (listings, proof and neighborhood components) |
 | `data-re-consent`, `data-re-consent-disclosure`, `data-re-contact="form"` on lead forms, `legal` page kinds | Phase 6 (lead capture, consent and legal pages) |
 
-Until then, Phase 2's compliance fixtures under `test/fixtures/html/compliance/` carry the marks (or rely on
-the heuristics) by hand.
+Until then, Phase 2's compliance fixtures under `test/fixtures/html/compliance/` carry the marks the template will
+emit by hand, scope marks included (folders whose name contains `unmarked` leave them out); the template must emit
+the same marks (plan FOLLOW-UPS, Phase 4).

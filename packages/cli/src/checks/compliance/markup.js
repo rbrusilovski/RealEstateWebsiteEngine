@@ -11,6 +11,60 @@ export const CONTACT_KINDS = Object.freeze(['phone', 'email', 'sms', 'form', 'ad
 /** `data-re-identity` part values (`line` marks the whole identity line). */
 export const IDENTITY_PARTS = Object.freeze([
   'brokerage', 'team', 'licensee', 'license-number', 'license-type', 'license-states', 'broker-address', 'broker-phone',
+  'title',
+]);
+
+const scopeMark = (m) => Object.freeze({ ...m, rules: Object.freeze([...m.rules]) });
+/**
+ * The scope marks (contract § Scope marks, Stage 7 / D-017): each tells a check which text belongs together.
+ * `attribute` is the attribute, `value` the one value that makes it a scope mark (null: any value, an empty one
+ * included), `mark` how the contract's table writes it, `containerOnly` that only a mark on an element holding
+ * the thing (not on the thing itself) is a scope, `rules` the rule ids judged inside the scope and `renderedBy` the
+ * roadmap phase whose template components emit it. `markScope(node, name)` finds them.
+ */
+export const SCOPE_MARKS = Object.freeze([
+  scopeMark({
+    name: 'ad', attribute: 'data-re-ad', value: null, mark: 'data-re-ad', containerOnly: false,
+    values: 'financing (any other or empty value is read the same: fail closed)',
+    scopes: 'one financing ad or payment/rate example and its disclosures',
+    rules: ['REGZ-TRIGGER', 'REGZ-TERM-MENTION', 'REGZ-RATE-NO-APR'], renderedBy: 'Phase 4',
+  }),
+  scopeMark({
+    name: 'listing-group', attribute: 'data-re-listing-group', value: null, mark: 'data-re-listing-group', containerOnly: false,
+    values: 'none (any value is ignored)',
+    scopes: 'an element holding listing cards; its own text outside the cards (a heading, a ribbon) is read into every card inside it',
+    rules: ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL'], renderedBy: 'Phase 5',
+  }),
+  scopeMark({
+    name: 'listing', attribute: 'data-re-listing', value: null, mark: 'data-re-listing', containerOnly: false,
+    values: 'the content listing id',
+    scopes: 'one listing card or block',
+    rules: ['NAR-12-7', 'LISTING-SOLD-ROLE', 'LISTING-STATUS-LABEL', 'IDX-LISTING-FIRM'], renderedBy: 'Phase 5',
+  }),
+  scopeMark({
+    name: 'contact-area', attribute: 'data-re-contact-area', value: null, mark: 'data-re-contact-area', containerOnly: false,
+    values: 'none (any value is ignored)',
+    scopes: 'contact points and the identity shown next to them (a data-re-identity="line" element also counts as one)',
+    rules: ['FL-IDENTITY'], renderedBy: 'Phase 4',
+  }),
+  scopeMark({
+    name: 'identity', attribute: 'data-re-identity', value: 'title', mark: 'data-re-identity="title"', containerOnly: false,
+    values: 'title',
+    scopes: "a licensee's displayed title or role",
+    rules: ['TX-LICENSE-TITLE', 'NY-LICENSE-TYPE'], renderedBy: 'Phase 4',
+  }),
+  scopeMark({
+    name: 'altered', attribute: 'data-re-altered', value: null, mark: 'data-re-altered', containerOnly: true,
+    values: 'none (any value is ignored)',
+    scopes: 'on a container such as a <figure>: the altered image, its label and its original link',
+    rules: ['CA-ALTERED-IMAGE', 'ALTERED-IMAGE'], renderedBy: 'Phase 5',
+  }),
+  scopeMark({
+    name: 'consent-disclosure', attribute: 'data-re-consent-disclosure', value: null, mark: 'data-re-consent-disclosure', containerOnly: false,
+    values: 'none (any value is ignored)',
+    scopes: 'the SMS consent disclosure of every SMS box in its form',
+    rules: ['CONSENT-SMS-DISCLOSURE'], renderedBy: 'Phase 6',
+  }),
 ]);
 
 /** Elements whose content is never visible text (parse5 keeps the content of most of these as raw text). */
@@ -343,6 +397,136 @@ export function requiredLinks(page, { rule, labels } = {}) {
 export function blockOf(node) {
   for (let n = node; n && n.tagName; n = n.parentNode) if (BLOCK_ELEMENTS.has(n.tagName)) return n;
   return null;
+}
+
+/**
+ * The scope a node sits in (contract § Scope marks): the innermost visible element at or above `node` carrying
+ * `data-re-<name>` (any value), else null. For `contact-area`, a `data-re-identity="line"` element also counts.
+ * Hidden marks are skipped (`isHidden`); marks are trusted wherever they sit, `<main>` and `<body>` included.
+ * @param {any} node a parse5 node (element or text)
+ * @param {string} name attribute name without the `data-re-` prefix (`ad`, `listing`, `listing-group` ...)
+ * @returns {any|null}
+ */
+export function markScope(node, name) {
+  const a = `data-re-${name}`;
+  for (let n = node; n; n = n.parentNode) {
+    if (!n.tagName) continue;
+    const hit = hasAttr(n, a) || (name === 'contact-area' && lower(attr(n, 'data-re-identity')) === 'line');
+    if (hit && !isHidden(n)) return n;
+  }
+  return null;
+}
+
+/**
+ * Runs of visible text (contract § Adjacency and block scope): the text inside one block-level element with no
+ * block between, image `alt` text included, hidden elements skipped, white space collapsed. A block that holds a
+ * nested block gives one run before it and one after it, each with that block as `block`.
+ * @param {any} page
+ * @returns {Array<{ block: any, text: string }>}
+ */
+export function textRuns(page) {
+  const body = [...elements(page.tree())].find((e) => e.tagName === 'body');
+  const runs = [];
+  let cur = null;
+  const flush = () => { if (cur && cur.text.trim()) runs.push({ block: cur.block, text: cur.text.replace(/\s+/g, ' ').trim() }); cur = null; };
+  const add = (block, s) => {
+    if (!cur || cur.block !== block) { flush(); cur = { block, text: '' }; }
+    cur.text += s;
+  };
+  const visit = (node, block) => {
+    if (node.nodeName === '#text') { add(block, node.value); return; }
+    if (!node.tagName || NEVER_TEXT.has(node.tagName) || isHidden(node)) return;
+    const isBlock = BLOCK_ELEMENTS.has(node.tagName);
+    if (isBlock) flush();
+    const own = isBlock ? node : block;
+    const alt = altOf(node);
+    if (alt) add(own, ` ${alt} `);
+    else if (node.tagName === 'br') add(own, ' ');
+    for (const child of node.childNodes ?? []) visit(child, own);
+    if (isBlock) flush();
+  };
+  if (body) visit(body, body);
+  flush();
+  return runs;
+}
+
+/** Text of a block without its nested blocks (a nested block stands as one space), memoised per block. */
+const runTexts = new WeakMap();
+function ownText(block) {
+  let s = runTexts.get(block);
+  if (s !== undefined) return s;
+  const visit = (node) => {
+    if (node.nodeName === '#text') return node.value;
+    if (!node.tagName || NEVER_TEXT.has(node.tagName) || hidesItself(node)) return '';
+    if (node !== block && BLOCK_ELEMENTS.has(node.tagName)) return ' ';
+    if (node.tagName === 'br') return ' ';
+    let t = altOf(node) ? ` ${altOf(node)} ` : '';
+    for (const c of node.childNodes ?? []) t += visit(c);
+    return t;
+  };
+  s = isHidden(block) ? '' : visit(block).replace(/\s+/g, ' ').trim();
+  runTexts.set(block, s);
+  return s;
+}
+
+/**
+ * The narrow reading of a node (contract § Scope marks): the visible text of `blockOf(node)` without the text of
+ * block-level elements nested in it, on one line ('' when the node has no block or the block is hidden).
+ * @param {any} node a parse5 node (element or text)
+ * @returns {string}
+ */
+export function runText(node) {
+  const block = blockOf(node?.tagName ? node : node?.parentNode);
+  return block ? ownText(block) : '';
+}
+
+/** Whether two nodes share a run (one narrow reading): `blockOf(a) === blockOf(b)`, never for nodes with no block. */
+export function sameRun(a, b) {
+  const block = blockOf(a?.tagName ? a : a?.parentNode);
+  return block !== null && block === blockOf(b?.tagName ? b : b?.parentNode);
+}
+
+const pageTexts = new WeakMap();
+/**
+ * The wide reading (contract § Scope marks): the visible text of the whole page (`visibleText(page)`), memoised
+ * per parsed document.
+ * @param {any} page
+ * @returns {string}
+ */
+export function pageText(page) {
+  const root = page.tree();
+  let s = pageTexts.get(root);
+  if (s === undefined) {
+    s = visibleText(page);
+    pageTexts.set(root, s);
+  }
+  return s;
+}
+
+/**
+ * The verdict for a claim in unmarked text (contract § Scope marks, D-018 as amended). The caller computes
+ * whether the rule's problem holds under the **strict** and under the **lenient** composition of the two
+ * readings, the narrow one (the run: `runText`, `sameRun`) and the wide one (the page: `pageText`):
+ * - a **missing requirement** (disclosures, the brokerage, a status label, an original link, consent text; a
+ *   wider scope can only fix it): strict = the requirement missing from the narrow reading, lenient = missing
+ *   from the wide reading;
+ * - a **forbidden neighbour** (a sold word beside an active listing, a prohibited label beside a licensee's
+ *   name; a wider scope can only add it): strict = the neighbour present in the wide reading, lenient = present
+ *   in the narrow reading;
+ * - a **conditional requirement** (a neighbour that makes a requirement apply: a sold word or status label
+ *   makes a closed listing need its role statement or prior firm): strict = the neighbour in the wide reading
+ *   and the requirement missing from the narrow one, lenient = the neighbour in the narrow reading and the
+ *   requirement missing from the wide one.
+ * So strict holds whenever lenient does, and every pass holds under the strict composition.
+ * @param {{ strict: boolean, lenient: boolean }} problem whether the problem holds under each composition
+ * @returns {'pass'|'rule'|'unmarked'} `pass` (neither), `rule` (both: report the rule itself) or `unmarked`
+ *   (exactly one, including the lenient-only row a correct caller never produces: report the rule's
+ *   `-UNMARKED` confirm twin, or the confirm or warn rule itself with `evidence.reading: 'unmarked'`)
+ */
+export function scopeVerdict({ strict, lenient }) {
+  if (strict && lenient) return 'rule';
+  if (strict || lenient) return 'unmarked';
+  return 'pass';
 }
 
 /**

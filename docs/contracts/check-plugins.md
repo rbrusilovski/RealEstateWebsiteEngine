@@ -421,6 +421,44 @@ confirm" with a `reason` (`checklist-only`, `checked from Phase N`), although no
 (Step 6.1) also builds "Rules to confirm" from data for the site's state independently of which plugins
 ran.
 
+## Confirm twins (`-UNMARKED`) and `evidence.reading` (Phase 2 Stage 7)
+
+Scope comes only from the scope marks of `compliance-markup.md` § Scope marks; outside them a check judges a
+claim with two fixed readings and `scopeVerdict` (D-017, D-018). Where the verdict depends on the reading, a
+blocker is reported as its **confirm twin** `<ID>-UNMARKED` (D-019), never as a silent pass:
+
+- **Declared by the base rule's producer.** A twin's `check` is the base rule's producer, which lists the twin
+  in its `rules` (from Step 7.3) and reports it (from Steps 7.4–7.8) where `scopeVerdict` answers `unmarked`;
+  the base rule is reported where it answers `rule`.
+- **No params.** A twin carries no `params` and has no `paramsSchemas` entry; its producer reads the base rule's
+  params when it judges the claim. Severity `confirm`, `confidence: primary`, `non_suppressible: true`, the base
+  rule's `applies_to` and `sources`; it is acknowledged through `compliance.acknowledged` like any confirm.
+- **Confirm and warn rules keep their id** (`REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR`, `ALTERED-IMAGE`): they
+  already allow acknowledgment, so outside the marks they are reported under their own id with
+  `evidence.reading: 'unmarked'`.
+
+The nine twins, under their producers:
+
+| Producer | Base rule (blocker) | Twin (confirm) |
+|---|---|---|
+| `compliance.reg-z` | `REGZ-TRIGGER` | `REGZ-TRIGGER-UNMARKED` |
+| `compliance.listings` | `NAR-12-7` | `NAR-12-7-UNMARKED` |
+| `compliance.listings` | `LISTING-SOLD-ROLE` | `LISTING-SOLD-ROLE-UNMARKED` |
+| `compliance.listings` | `LISTING-STATUS-LABEL` | `LISTING-STATUS-LABEL-UNMARKED` |
+| `compliance.identity` | `FL-IDENTITY` | `FL-IDENTITY-UNMARKED` |
+| `compliance.altered-images` | `CA-ALTERED-IMAGE` | `CA-ALTERED-IMAGE-UNMARKED` |
+| `compliance.consent` | `CONSENT-SMS-DISCLOSURE` | `CONSENT-SMS-DISCLOSURE-UNMARKED` |
+| `compliance.license-labels` | `TX-LICENSE-TITLE` | `TX-LICENSE-TITLE-UNMARKED` |
+| `compliance.license-labels` | `NY-LICENSE-TYPE` | `NY-LICENSE-TYPE-UNMARKED` |
+
+**`evidence.reading`.** Every finding of these six producers' scope-dependent rules (the nine base rules, their
+twins and the three confirm and warn rules above) carries `evidence.reading`: `marked` when the claim sat inside
+a scope mark and the mark alone was judged, `unmarked` when it did not. An `unmarked` finding also carries
+`evidence.narrow` and `evidence.wide`, short summaries of the rule's problem under each reading (for a missing
+requirement, what is missing there, such as `{ missing: ['apr'] }`; for a forbidden neighbour, what was found
+there, such as `{ found: ['sold'] }`; empty when the problem does not hold under that reading). Report shape is
+unchanged (`report_version: 1`; `evidence` is free-form per rule).
+
 ## Severity by state and out-of-scope findings (A14, Phase 2)
 
 A rule's severity never varies. A requirement whose severity differs by state is two rule ids: one scoped
