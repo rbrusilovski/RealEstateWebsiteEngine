@@ -18,9 +18,6 @@
 import { locationOf, markScope, pageKind, pageText, rulePagesInclude, scopeVerdict, textRuns, visibleText } from './markup.js';
 import { excerptAround, fold, spans } from './fair-housing.js';
 
-// Kept for importers of the Step 4.3 export; the one definition is markup.js's (Stage 7 Step 7.4).
-export { textRuns };
-
 export const REGZ_PLUGIN_ID = 'compliance.reg-z';
 export const REGZ_RULE = 'REGZ-TRIGGER';
 /** A term of repayment stated with no down payment, payment amount or finance charge in its scope (confirm). */

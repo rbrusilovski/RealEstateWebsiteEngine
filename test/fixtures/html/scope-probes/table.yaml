@@ -1,0 +1,454 @@
+# Scope regression table (Phase 2 Step 7.9; plan/phase2/stage7.md, PLAN.md A24; D-017-D-021).
+#
+# Every round 2-4 review probe (process/phases/phase-2/round-4/probes/ in the project files) is copied verbatim into
+# unmarked/<name>.html. marked/<name>.html holds the same visible content with the scope marks the engine's template
+# would emit (attributes, and a data-re-listing-group <div> where no element holds just the cards); where the probe's
+# point is free prose that no mark can carry, or the text is not an ad or a listing, the marked file equals the
+# unmarked one. packages/cli/test/compliance-scope-regression.test.js copies the row's fixture `dist`, puts the probe
+# in the homepage's <main> or <body> (`into`), runs `re-engine check --site <site> --only compliance --format json`
+# and compares the exit code and the exact set of open blocker and confirm rule ids with `marked` and `unmarked`.
+# (`--only compliance`: the probe pages are fragments, and the engine's HTML checks would add HTML-ONE-H1 where a
+# probe has no <h1>, which every review round set aside as an artifact of the probe pages.)
+#
+# `marked` is the correct legal result. `unmarked` gives a finding (blocker or confirm) wherever `marked` has one,
+# except a row whose `gap` names a phrase-coverage gap that is not scope. `origin` names the review round and
+# finding (round 3: process/phases/phase-2/round-3/; round 4: process/phases/phase-2/round-4/, where R2-n is the
+# code review's n-th finding). `note` records why a result differs from the plan's seed expectation.
+probes:
+  base:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 defense and judgment probe set, the control page (a licensee named in plain prose)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+
+  # ---- license titles (TX-LICENSE-TITLE, D-020) ----
+  c5_1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C5 ("Maren Okafor, Founder, Broker" failed open)
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  c5_2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C5 ("Maren Okafor, Sales Agent, Owner" failed open)
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  c5_3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C5 ("Maren Okafor, sales agent and broker" failed open)
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  c5_4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C5 (control, "Maren Okafor, Broker")
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+  c5_5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C5 (the round-2 prose case, "sales agent, and her managing broker review every offer")
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+    note: free prose no mark can carry; the marked file equals the unmarked one (A24)
+  r4_t1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-3 ("Sponsoring Broker:" on a signature line)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  r4_t2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-3 ("Supervising Broker" on a signature line)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  r4_t3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-3 probe set ("REALTOR®, Sales Agent, Sponsored by" a brokerage)
+    marked: { exit: 1, rules: [REALTOR-FOOTNOTE] }
+    unmarked: { exit: 1, rules: [REALTOR-FOOTNOTE] }
+    note: >-
+      no TX prohibited label (broker, owner, president, CEO ...) is on the line, so no title finding in either form;
+      REALTOR-FOOTNOTE is the page using the term REALTOR® without its definition, a rule that does not depend on scope
+  r4_t4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-2 (Oxford-comma title list "Founder, Team Lead, and Owner")
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+  r4_t5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-2 (Oxford-comma title list "Sales Agent, and Broker")
+    marked: { exit: 1, rules: [TX-LICENSE-TITLE] }
+    unmarked: { exit: 1, rules: [TX-LICENSE-TITLE-UNMARKED] }
+
+  # ---- listings (NAR-12-7, LISTING-SOLD-ROLE, LISTING-STATUS-LABEL; D-021) ----
+  c6a:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C6 (a) ("Recently sold" heading over a grid with active 412 Heron Way and closed 88 Pelican Court)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [LISTING-SOLD-ROLE-UNMARKED, LISTING-STATUS-LABEL-UNMARKED, NAR-12-7-UNMARKED] }
+  c6b:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C6 (b) ("Recently sold" h1 and one card in a container div)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  c6b2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C6 (b') (the same without the container)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  c6c:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C6 (c) (a lone card with a "Sold" badge as main's whole content)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  c17:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C17 ("Recently sold" list with a closed and an active card)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [LISTING-SOLD-ROLE-UNMARKED, LISTING-STATUS-LABEL-UNMARKED, NAR-12-7-UNMARKED] }
+  j_c2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C6 (the judge's card parts directly in main with a "Sold" badge)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_c4_cont_lone_section:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C6/C17 (the judge's "Recently sold" lone section in a container)
+    marked: { exit: 1, rules: [NAR-12-7] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  c8a:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: body
+    origin: round 3, C8 (bio "has sold more than 200 homes" beside a featured active listing, no main)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  c8b:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C8 (the same bio and featured sections inside main)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_c8_article:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C8 (article variant)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_c8_li:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C8 (li variant)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_fp_cont_article:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C6 false-positive guard (bio and an article card in a container)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_fp_cont_divcard:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C6 false-positive guard (bio and a div card in a container)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  j_fp_main_divcard:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3 judgment, C6 false-positive guard (bio and a div card directly in main)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  r4_i1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: body
+    origin: round 4 code review, checked interactions (the c8a shape in a no-main page shell beside an off-canvas nav)
+    marked: { exit: 1, rules: [TX-CPN-LINK, TX-IABS-LINK] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED, TX-CPN-LINK, TX-IABS-LINK] }
+    note: >-
+      the review ran it in body mode, which replaces tx-good's footer: the page then has no IABS or Consumer Protection
+      Notice link, so TX-IABS-LINK and TX-CPN-LINK are its correct result in both forms (the review named them as
+      expected); the listing part is exit 0 marked as seeded
+  r4_l1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-1 probe set (bio section and a div.featured card in a plain div)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  r4_l2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-6 (a section header's subtitle "who has sold more than 200 homes" over a card)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+    note: >-
+      the group holds the card only; the subtitle is section prose about the agent, so the template must not put it
+      inside the data-re-listing-group (a group's own text is read into every card)
+  r4_l3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-1 probe set (bio section and a linked a.card article)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  r4_l4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-1 (bio and card inside <astro-island>)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+  r4_l5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-1 (bio and an article card inside a custom element)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [NAR-12-7-UNMARKED] }
+
+  # ---- FL identity next to contact points (FL-IDENTITY) ----
+  c7a:
+    fixture: fl-good
+    site: palmetto-team-fl
+    into: body
+    origin: round 3, C7 (no-main page shell beside a body-level off-canvas nav; brokerage only in the footer)
+    marked: { exit: 1, rules: [FL-IDENTITY] }
+    unmarked: { exit: 1, rules: [FL-IDENTITY-UNMARKED] }
+  c7b:
+    fixture: fl-good
+    site: palmetto-team-fl
+    into: body
+    origin: round 3, C7 (the same shell without the nav)
+    marked: { exit: 1, rules: [FL-IDENTITY] }
+    unmarked: { exit: 1, rules: [FL-IDENTITY-UNMARKED] }
+  j_c7_sidebar:
+    fixture: fl-good
+    site: palmetto-team-fl
+    into: body
+    origin: round 3 judgment, C7 (the same shell beside a body-level sidebar)
+    marked: { exit: 1, rules: [FL-IDENTITY] }
+    unmarked: { exit: 1, rules: [FL-IDENTITY-UNMARKED] }
+
+  # ---- Reg Z (REGZ-TRIGGER, REGZ-TERM-MENTION, REGZ-RATE-NO-APR) ----
+  c9a:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C9 (three fully disclosed terms in a ul.terms, plain items)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  c9b:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C9 (each item starts with a decorative image)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  c9c:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C9 (each item a label span and a value div)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  c12:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C12 (the terms ul in main's lone container)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  r4_d1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4 code review, C12 row (D-016 check, the terms ul after a skip link)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  r4_d2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4 code review, C12 row (D-016 check, the terms ul between a header and a footer)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER-UNMARKED] }
+  c14:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C14 (4,000 payment paragraphs in one list item, no disclosure anywhere)
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  c18a:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C18 (a) (a rate and its APR in two paragraphs of one section)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r4_r1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 4, R2-4 = R3-1 ("No lender fees. Rates from 6.25%": an exclusion read across a sentence end)'
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r4_r2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-4 = R3-1 ("Low fees, rates as low as 5.99%")
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r4_r3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-4 ("Homes at every price. Mortgage rates from 6.1%")
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r4_r4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-5 (rent escalation rate copy is not a credit rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    note: not an ad, so the marked file equals the unmarked one
+  r4_r5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 4, R2-5 (listing rate copy is not a credit rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    note: not an ad, so the marked file equals the unmarked one
+  r4_r6:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 4 code review probe set ("Our rates: 30-year fixed at 6.25%", a loan term with a rate)'
+    marked: { exit: 1, rules: [REGZ-TERM-MENTION] }
+    unmarked: { exit: 1, rules: [REGZ-TERM-MENTION] }
+  c10_1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C10 ("a 1.5% fixed fee" is not a rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    note: not an ad, so the marked file equals the unmarked one
+  c10_2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C10 ("listing commission is fixed at 2.5%" is not a rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    note: not an ad, so the marked file equals the unmarked one
+  c10_3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C10 ("Rent increases ... fixed at 3% a year" is not a rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    note: not an ad, so the marked file equals the unmarked one
+  c10_4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C10 ("100% financing available" is not a rate)
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+  c10_5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C10 (control, "Rates from 6.25% this week")
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  c11_1:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 3, C11 ("Mortgage rates: 6.5%")'
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    gap: &c11 >-
+      phrase coverage, not scope: no rate_statements template matches this phrasing, so no rate is read marked or
+      unmarked; open follow-up "C11 (nit)" in plan/FOLLOW-UPS.md, From Phase 2 review round 3
+  c11_2:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C11 ("Rates at 6.25% this week")
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    gap: *c11
+  c11_3:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 3, C11 ("Today''s rate: 6.1%")'
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    gap: *c11
+  c11_4:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C11 ("Interest rates at 6% again")
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    gap: *c11
+  c11_5:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: round 3, C11 ("ARMs at 5.5% for qualified buyers")
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 0, rules: [] }
+    gap: *c11

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { PAGE_KINDS } from '@website-engine/schema';
 import {
   pageFromHtml, pageKind, pageKindInfo, rulePagesInclude, contactPoints, identityLines, requiredLinks,
-  visibleText, lineText, nearestCommonBlock, adjacent, marked, isHidden, elements, blockOf, locationOf,
+  visibleText, lineText, marked, isHidden, elements, blockOf, locationOf,
   PAGE_KIND_VALUES, IDENTITY_PARTS, SCOPE_MARKS, markScope, textRuns, runText, sameRun, pageText, scopeVerdict,
 } from '../src/checks/compliance/markup.js';
 
@@ -274,30 +274,18 @@ test('marked returns visible elements with a data-re attribute, optionally with 
   assert.equal(marked(p, 'idx').length, 2);
 });
 
-test('nearestCommonBlock and adjacent', () => {
+test('blockOf and locationOf', () => {
   const p = page(`
     <main id="main">
       <footer id="foot">
         <p id="p1"><span id="s1">Harbor Realty LLC</span> <a id="t1" href="tel:5125550100">512-555-0100</a></p>
-        <p id="p2"><a id="t2" href="tel:5125550101">512-555-0101</a></p>
       </footer>
-      <section id="sec"><a id="t3" href="tel:5125550102">Call</a></section>
-    </main>
-    <div id="out"><span id="s4">x</span></div>`);
+    </main>`);
   const el = (id) => byId(p, id);
-  assert.equal(nearestCommonBlock(el('s1'), el('t1')), el('p1'));
-  assert.equal(nearestCommonBlock(el('s1'), el('t2')), el('foot'));
-  assert.equal(nearestCommonBlock(el('s1'), el('t3')), el('main'));
-  assert.equal(nearestCommonBlock(el('s1'), el('s4')).tagName, 'body');
-  assert.equal(nearestCommonBlock(el('s1'), el('s1')), el('p1'));
-  assert.equal(nearestCommonBlock(el('p1'), el('s1')), el('p1'));
-  assert.equal(adjacent(el('s1'), el('t1')), true);
-  assert.equal(adjacent(el('s1'), el('t2')), true);
-  assert.equal(adjacent(el('s1'), el('t3')), false);
-  assert.equal(adjacent(el('s1'), el('s4')), false);
-  const other = page('<p id="z">z</p>');
-  assert.equal(nearestCommonBlock(el('s1'), byId(other, 'z')), null);
-  assert.equal(adjacent(el('s1'), byId(other, 'z')), false);
+  assert.equal(blockOf(el('s1')), el('p1'));
+  assert.equal(blockOf(el('t1')), el('p1'));
+  assert.equal(blockOf(el('p1')), el('p1'));
+  assert.equal(blockOf(el('foot')), el('foot'));
   assert.equal(blockOf(p.tree()), null);
   assert.deepEqual(locationOf({}), { line: null, column: null });
 });
@@ -390,13 +378,11 @@ test('markScope: a data-re-identity="line" element counts as a contact area; oth
   assert.equal(markScope(el('tel'), 'listing-group'), null);
 });
 
-test('textRuns: the same runs as reg-z\'s copy (moved here; reg-z keeps its own until Step 7.4)', async () => {
-  const regz = await import('../src/checks/compliance/reg-z.js');
+test('textRuns: runs break at blocks; text on both sides of a nested block shares the block', () => {
   const p = page(`<div>Intro <b>bold</b><ul><li>one</li><li>two <img src="a.png" alt="pic"> x</li></ul>tail<br>end</div>
     <p hidden>gone</p><script>no</script><p>  </p><main><p>a<span style="display:none">b</span>c</p></main>`);
   const runs = textRuns(p);
   assert.deepEqual(runs.map((r) => r.text), ['Intro bold', 'one', 'two pic x', 'tail end', 'ac']);
-  assert.deepEqual(runs, regz.textRuns(p));
   assert.equal(runs[0].block, runs[3].block, 'text on both sides of a nested block shares the block');
   assert.deepEqual(textRuns(pageFromHtml('<p>x</p>')).map((r) => r.text), ['x']);
 });

@@ -15,7 +15,7 @@ import { defaultPlugins } from '../src/checks/index.js';
 import { freeClaims, lintFreeClaims, FREE_CLAIMS_PLUGIN_ID, FREE_CLAIMS_RULE } from '../src/checks/compliance/free-claims.js';
 import {
   regZ, lintRegZ, lintRate, templatePattern, termOnly, REGZ_PLUGIN_ID, REGZ_RULE, REGZ_TERM_RULE, REGZ_RATE_RULE,
-  REGZ_DISCLOSURES, REGZ_TWINS, textRuns as regzTextRuns,
+  REGZ_DISCLOSURES, REGZ_TWINS,
 } from '../src/checks/compliance/reg-z.js';
 import { markScope, pageFromHtml, textRuns } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
@@ -188,11 +188,11 @@ test('lintRegZ: prices, rents, HOA dues, market moves and years of experience ar
   ]) assert.deepEqual(lintRegZ(t, TRIGGER.params).triggers, [], t);
 });
 
-test('textRuns (markup.js; reg-z.js re-exports it) and markScope: runs break at blocks; the ad scope is the innermost visible data-re-ad', () => {
+test('textRuns (markup.js, the one definition; reg-z.js no longer re-exports it) and markScope: runs break at blocks; the ad scope is the innermost visible data-re-ad', async () => {
   const page = pageFromHtml(`<html><body><main>Lead text <section data-re-ad><h2>A</h2><p>One <b>two</b><br>three<img alt="pic"></p>
     <p style="display:none">hidden</p><div data-re-ad="financing"><p>inner</p></div></section>tail<p data-re-ad hidden>gone</p></main></body></html>`);
   const runs = textRuns(page);
-  assert.equal(regzTextRuns, textRuns, 'one definition, in markup.js');
+  assert.equal((await import('../src/checks/compliance/reg-z.js')).textRuns, undefined, 'one definition, in markup.js');
   assert.deepEqual(runs.map((r) => [r.block.tagName, r.text]), [['main', 'Lead text'], ['h2', 'A'], ['p', 'One two three pic'], ['p', 'inner'], ['main', 'tail']]);
   assert.equal(markScope(runs[2].block, 'ad').tagName, 'section');
   assert.equal(markScope(runs[3].block, 'ad').tagName, 'div', 'the innermost mark');
