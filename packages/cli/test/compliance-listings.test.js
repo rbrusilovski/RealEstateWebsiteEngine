@@ -2,7 +2,9 @@
 // LISTING-SOLD-ROLE, LISTING-STATUS-LABEL and LISTING-MLS-PHOTO-RIGHTS in data/compliance/nar-code.yaml). A sold
 // listing shown with its role passes; "Sold by [agent]" without a role fails; harbor's own closed listing renders
 // with its role in tx-good; closed and pending listings need their status label; a sold claim needs a closed
-// listing the client took part in; MLS photos are listed for the broker (info).
+// listing the client took part in; MLS photos are listed for the broker (info). Stage 7 Step 7.5: listing blocks come
+// only from `data-re-listing` cards (with their groups' text); unmarked mentions are read with the two readings and
+// give the base rule or its `-UNMARKED` twin (more cases in compliance-scope-listings.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,15 +14,15 @@ import { parse as parseYaml } from 'yaml';
 import { main } from '../src/main.js';
 import { defaultPlugins } from '../src/checks/index.js';
 import {
-  listingsPlugin, listingBlocks, listingProblems, rolesNamed, streetVariants, countIn, siteListings,
-  LISTINGS_PLUGIN_ID, LISTING_RULES, LISTING_TWINS,
+  listingsPlugin, listingBlocks, listingProblems, readingFacts, unmarkedProblems, rolesNamed, streetVariants, countIn,
+  siteListings, LISTINGS_PLUGIN_ID, LISTING_RULES, LISTING_TWINS,
 } from '../src/checks/compliance/listings.js';
-import { pageFromHtml } from '../src/checks/compliance/markup.js';
+import { pageFromHtml, scopeVerdict } from '../src/checks/compliance/markup.js';
 import { REPO_ROOT, fixture } from '../../../test/helpers/paths.js';
 import { copyFixture, removeCopy, editYaml } from '../../../test/helpers/fixture-copy.js';
 
 const ENV = { RE_ENGINE_NOW: '2026-12-15T12:00:00.000Z' };
-const OURS = new Set(Object.values(LISTING_RULES));
+const OURS = new Set([...Object.values(LISTING_RULES), ...Object.values(LISTING_TWINS)]);
 const HARBOR = fixture('clients/harbor-solo-tx');
 const TX_GOOD = fixture('html/compliance/tx-good/dist');
 const NAR = parseYaml(fs.readFileSync(path.join(REPO_ROOT, 'data/compliance/nar-code.yaml'), 'utf8'));
@@ -31,6 +33,8 @@ const MAIN_START = SOLD.indexOf('<main>');
 const MAIN_END = SOLD.indexOf('</main>') + '</main>'.length;
 /** tx-good's sold page with its <main> content replaced by `inner` (with a heading when `inner` has no h1). */
 const soldPage = (inner) => `${SOLD.slice(0, MAIN_START)}<main>\n${inner.includes('<h1') ? '' : '<h1>Recently sold in Port Alder</h1>\n'}${inner}\n</main>${SOLD.slice(MAIN_END)}`;
+// A listing card as the template emits it; the tests put it in a `data-re-listing-group` (Step 7.5: an ungrouped card
+// under the page's "Recently sold" heading would also give NAR-12-7-UNMARKED for an active or pending listing).
 const card = (id, body) => `<li data-re-listing="${id}"><h2>${id}</h2>${body}</li>`;
 
 /**
@@ -107,8 +111,8 @@ test('sold-without-role: "Sold by Maren Okafor" with no role is LISTING-SOLD-ROL
   const r = await main(['check', dist, '--site', HARBOR, '--format', 'json'], { env: ENV, cwd: REPO_ROOT });
   assert.equal(r.exitCode, 1);
   const f = JSON.parse(r.stdout).findings.filter((x) => OURS.has(x.rule));
-  assert.deepEqual(f.map((x) => [x.rule, x.severity, x.location.page, x.evidence.problem, x.evidence.client_role, x.evidence.listing, x.evidence.block]),
-    [['LISTING-SOLD-ROLE', 'blocker', '/sold/', 'no-role', 'buyer', '88-pelican-ct', 'markup']]);
+  assert.deepEqual(f.map((x) => [x.rule, x.severity, x.location.page, x.evidence.problem, x.evidence.client_role, x.evidence.listing, x.evidence.block, x.evidence.reading]),
+    [['LISTING-SOLD-ROLE', 'blocker', '/sold/', 'no-role', 'buyer', '88-pelican-ct', 'markup', 'marked']]);
   assert.match(f[0].message, /without the client's role in the sale \(client_role buyer: the buyer side\)/);
 });
 
@@ -134,7 +138,7 @@ test('a role shown passes: marked or in the block text; a wrong role or "Sold by
     assert.deepEqual(ruleIds(r.findings), want, inner);
     assert.equal(r.exit, want.length > 0 ? 1 : 0, inner);
   }
-  const wrong = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('88-pelican-ct', '<p>Sold. Listing agent: Maren Okafor.</p>')}</ul>`) } });
+  const wrong = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('88-pelican-ct', '<p>Sold. Listing agent: Maren Okafor.</p>')}</ul>`) } });
   assert.deepEqual([wrong.findings[0].evidence.problem, wrong.findings[0].evidence.roles_named], ['wrong-role', ['listing']]);
   assert.match(wrong.findings[0].message, /states the role listing for listing 88-pelican-ct, but its client_role in content is buyer/);
 });
@@ -146,62 +150,69 @@ test('client_role both: naming both sides, or the listing and the buyer side, pa
     ['Listing agent and buyer\'s agent: Maren Okafor.', []],
     ['Represented the buyer.', ['LISTING-SOLD-ROLE']],
   ]) {
-    const r = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('88-pelican-ct', `<p>Sold.</p><p data-re-sold-role>${text}</p>`)}</ul>`) }, editListings: both });
+    const r = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('88-pelican-ct', `<p>Sold.</p><p data-re-sold-role>${text}</p>`)}</ul>`) }, editListings: both });
     assert.deepEqual(ruleIds(r.findings), want, text);
   }
 });
 
-test('unmarked pages: "Sold" text is tied to a listing by its street address (abbreviations included)', async () => {
-  const unmarked = (body) => soldPage(`<section><h2>Recently sold</h2><article><h3>88 Pelican Ct., Port Alder</h3>${body}</article><article><h3>412 Heron Way</h3><p>Active, $389,000.</p></article></section>`);
-  const ok = await checkListings({ files: { 'sold/index.html': unmarked('<p>Sold August 2026. Represented the buyer.</p>') } });
+test('unmarked pages: "Sold" text is tied to a listing by its street address (abbreviations included), run by run', async () => {
+  const unmarked = (run) => soldPage(`<section><h2>Our homes</h2><article><p>${run}</p></article></section>`);
+  const ok = await checkListings({ files: { 'sold/index.html': unmarked('88 Pelican Ct., Port Alder: sold August 2026; represented the buyer.') } });
   assert.deepEqual(ok.findings, []);
-  const bad = await checkListings({ files: { 'sold/index.html': unmarked('<p>Sold by Maren Okafor.</p>') } });
-  assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.block, f.location.line]), [['LISTING-SOLD-ROLE', 'address', 15]]);
-  // Each block grows to its card, the article, and stops there: the section around it also holds the other card
-  // (not only a heading) and names the other listing (review round 3, C8 and C16).
-  const page = pageFromHtml(unmarked('<p>Sold.</p>'), { urlPath: '/sold/' });
+  // "Sold by" in the run, and no role anywhere on the page: the rule itself, whatever the reading.
+  const bad = await checkListings({ files: { 'sold/index.html': unmarked('88 Pelican Ct.: Sold by Maren Okafor.') } });
+  assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.block, f.evidence.reading, f.location.line]), [['LISTING-SOLD-ROLE', 'run', 'unmarked', 15]]);
+  // The unit is the run naming the address; no block grows to its article or section (D-021).
+  const page = pageFromHtml(soldPage('<section><h2>Recently sold</h2><article><h3>88 Pelican Ct., Port Alder</h3><p>Sold.</p></article><article><h3>412 Heron Way</h3><p>Active, $389,000.</p></article></section>'), { urlPath: '/sold/' });
   const { listings } = siteListings({ entries: new Map([['listings', [
     { id: '88-pelican-ct', data: { status: 'closed', client_role: 'buyer', address: { street: '88 Pelican Court' } } },
     { id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } },
   ]]]) });
-  assert.deepEqual(listingBlocks(page, listings).map((u) => [u.listingId, u.element.tagName, u.source]), [['88-pelican-ct', 'article', 'address'], ['412-heron-way', 'article', 'address']]);
+  assert.deepEqual(listingBlocks(page, listings).map((u) => [u.listingId, u.element.tagName, u.source, u.text]), [['88-pelican-ct', 'h3', 'run', '88 Pelican Ct., Port Alder'], ['412-heron-way', 'h3', 'run', '412 Heron Way']]);
   // A generic sold claim with no listing address is not a listing claim.
   const generic = await checkListings({ files: { 'sold/index.html': soldPage('<p>Maren Okafor has sold homes along the marsh since 2014.</p>') } });
   assert.deepEqual(generic.findings, []);
 });
 
-test('a listing page naming one listing is that listing\'s block as a whole', async () => {
-  const lp = (body) => soldPage(`<h1>88 Pelican Court</h1>${body}`).replace('content="listings-index"', 'content="listing"');
-  const ok = await checkListings({ files: { 'listings/88-pelican-ct/index.html': lp('<p>Sold</p><p>Two bedrooms.</p><p>Maren Okafor represented the buyer.</p>') } });
-  assert.deepEqual(ok.findings, []);
-  const bad = await checkListings({ files: { 'listings/88-pelican-ct/index.html': lp('<p>Sold</p><p>Two bedrooms.</p>') } });
-  assert.deepEqual(bad.findings.map((f) => [f.rule, f.evidence.block, f.location.page, f.location.line]), [['LISTING-SOLD-ROLE', 'page', '/listings/88-pelican-ct/', null]]);
+test('a listing page is read like any page (D-021): unmarked runs give twins, a marked card passes', async () => {
+  const lp = (body) => soldPage(body).replace('content="listings-index"', 'content="listing"');
+  const unmarked = await checkListings({ files: { 'listings/88-pelican-ct/index.html': lp('<h1>88 Pelican Court</h1><p>Sold</p><p>Two bedrooms.</p><p>Maren Okafor represented the buyer.</p>') } });
+  assert.deepEqual(unmarked.findings.map((f) => [f.rule, f.severity, f.evidence.block, f.location.page, f.location.line]), [
+    ['LISTING-SOLD-ROLE-UNMARKED', 'confirm', 'run', '/listings/88-pelican-ct/', 14],
+    ['LISTING-STATUS-LABEL-UNMARKED', 'confirm', 'run', '/listings/88-pelican-ct/', 14],
+  ].sort());
+  assert.equal(unmarked.exit, 1);
+  const marked = await checkListings({ files: { 'listings/88-pelican-ct/index.html': lp('<article data-re-listing-group data-re-listing="88-pelican-ct"><h1>88 Pelican Court</h1><p>Sold</p><p>Two bedrooms.</p><p>Maren Okafor represented the buyer.</p></article>') } });
+  assert.deepEqual(marked.findings, []);
 });
 
 // ---- status label -------------------------------------------------------------------------------------
 
 test('closed and pending listings shown without their status label are LISTING-STATUS-LABEL', async () => {
-  const closedNoLabel = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('88-pelican-ct', '<p>Two bedrooms, two baths.</p>')}</ul>`) } });
+  const closedNoLabel = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('88-pelican-ct', '<p>Two bedrooms, two baths.</p>')}</ul>`) } });
   assert.deepEqual(closedNoLabel.findings.map((f) => [f.rule, f.evidence.status]), [['LISTING-STATUS-LABEL', 'closed']]);
   assert.equal(closedNoLabel.exit, 1);
-  const closedLabel = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('88-pelican-ct', '<p>Closed August 2026.</p><p data-re-sold-role>Buyer side</p>')}</ul>`) } });
+  const closedLabel = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('88-pelican-ct', '<p>Closed August 2026.</p><p data-re-sold-role>Buyer side</p>')}</ul>`) } });
   assert.deepEqual(closedLabel.findings, [], '"Closed" is a status label, with the role it needs');
   const pending = (d) => listing(d, '412-heron-way', (doc) => doc.setIn(['status'], 'pending'));
-  const heron = (body) => ({ 'listings/index.html': soldPage(`<ul>${card('412-heron-way', body)}</ul>`).replace('Sold homes', 'Listings') });
+  const heron = (body) => ({ 'listings/index.html': soldPage(`<ul data-re-listing-group>${card('412-heron-way', body)}</ul>`).replace('Sold homes', 'Listings') });
   const noLabel = await checkListings({ files: heron('<p>$389,000. Three bedrooms.</p>'), editListings: pending });
   assert.deepEqual(noLabel.findings.map((f) => [f.rule, f.evidence.status]), [['LISTING-STATUS-LABEL', 'pending']]);
   const label = await checkListings({ files: heron('<p>Under contract. $389,000.</p>'), editListings: pending });
   assert.deepEqual(label.findings, []);
   const active = await checkListings({ files: heron('<p>$389,000. Three bedrooms.</p>') });
   assert.deepEqual(active.findings, [], 'an active listing needs no label');
+  // Ungrouped, the same pending card sits under the page's "Recently sold" heading: the twin as well (D-021).
+  const ungrouped = await checkListings({ files: { 'listings/index.html': soldPage(`<ul>${card('412-heron-way', '<p>Under contract. $389,000.</p>')}</ul>`) }, editListings: pending });
+  assert.deepEqual(ungrouped.findings.map((f) => [f.rule, f.evidence.reading]), [['NAR-12-7-UNMARKED', 'unmarked']]);
 });
 
 // ---- NAR 12-7 -----------------------------------------------------------------------------------------
 
 test('NAR-12-7: a sold claim for a listing the content lacks, or whose status is not closed', async () => {
-  const unknown = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('9-gull-street', '<p>Sold. Represented the buyer.</p>')}</ul>`) } });
+  const unknown = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('9-gull-street', '<p>Sold. Represented the buyer.</p>')}</ul>`) } });
   assert.deepEqual(unknown.findings.map((f) => [f.rule, f.evidence.problem]), [['NAR-12-7', 'not-in-content']]);
-  const active = await checkListings({ files: { 'sold/index.html': soldPage(`<ul>${card('412-heron-way', '<p>Sold! Listing agent Maren Okafor.</p>')}</ul>`) } });
+  const active = await checkListings({ files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('412-heron-way', '<p>Sold! Listing agent Maren Okafor.</p>')}</ul>`) } });
   assert.deepEqual(active.findings.map((f) => [f.rule, f.evidence.problem, f.evidence.status]), [['NAR-12-7', 'status-not-closed', 'active']]);
   // Another firm's listing shown in an IDX block is not the client's claim.
   const idx = await checkListings({ files: { 'sold/index.html': soldPage(`<section data-re-idx="block"><ul>${card('mls-123', '<p>Sold. Listing courtesy of Sandpiper Coast Properties.</p>')}</ul></section>`) } });
@@ -214,7 +225,7 @@ test('NAR-12-7: a sale closed at a prior firm names that firm', async () => {
   assert.deepEqual(missing.findings.map((f) => [f.rule, f.evidence.problem, f.evidence.prior_firm_name]), [['NAR-12-7', 'prior-firm-not-named', 'Brackwater Realty (fictional)']]);
   const named = await checkListings({
     editListings: prior,
-    files: { 'sold/index.html': soldPage(`<ul>${card('88-pelican-ct', '<p>Sold in August 2026, closed while Maren Okafor was at Brackwater Realty (fictional).</p><p data-re-sold-role>Represented the buyer.</p>')}</ul>`) },
+    files: { 'sold/index.html': soldPage(`<ul data-re-listing-group>${card('88-pelican-ct', '<p>Sold in August 2026, closed while Maren Okafor was at Brackwater Realty (fictional).</p><p data-re-sold-role>Represented the buyer.</p>')}</ul>`) },
   });
   assert.deepEqual(named.findings, []);
 });
@@ -252,13 +263,49 @@ test('streetVariants, countIn and rolesNamed', () => {
   assert.deepEqual(rolesNamed('Sold by Maren Okafor', rp), []);
 });
 
-test('listingProblems is pure over a block, a listing and the params', () => {
-  const unit = (html) => ({ element: pageFromHtml(`<body><div>${html}</div></body>`).tree().childNodes[0].childNodes[1].childNodes[0], listingId: 'x', source: 'markup' });
+test('listingProblems is pure over the text read, a listing and the params', () => {
   const closed = { id: 'x', data: { status: 'closed', client_role: 'listing' } };
-  assert.deepEqual(listingProblems(unit('<p>Sold. Listing agent.</p>'), closed, PARAMS), {});
-  assert.deepEqual(Object.keys(listingProblems(unit('<p>Sold.</p>'), closed, PARAMS)), ['LISTING-SOLD-ROLE']);
-  assert.deepEqual(Object.keys(listingProblems(unit('<p>A townhouse.</p>'), closed, PARAMS)), ['LISTING-STATUS-LABEL']);
-  assert.deepEqual(listingProblems(unit('<p>Sold.</p>'), null, PARAMS, { known: true }), {}, 'an invalid entry is reported by CONTENT-SCHEMA');
-  assert.deepEqual(listingProblems(unit('<p>Sold.</p>'), null, PARAMS, { inIdx: true }), {});
-  assert.deepEqual(listingProblems(unit('<p>Three bedrooms.</p>'), null, PARAMS), {}, 'no claim, nothing to check');
+  assert.deepEqual(listingProblems('Sold. Listing agent.', closed, PARAMS), {});
+  assert.deepEqual(Object.keys(listingProblems('Sold.', closed, PARAMS)), ['LISTING-SOLD-ROLE']);
+  assert.deepEqual(Object.keys(listingProblems('A townhouse.', closed, PARAMS)), ['LISTING-STATUS-LABEL']);
+  assert.deepEqual(listingProblems('Closed in May.', closed, PARAMS, { roleTexts: ['Listing side'] }), {});
+  assert.deepEqual(listingProblems('Closed in May.', closed, PARAMS, { roleTexts: ['Maren Okafor'] })['LISTING-SOLD-ROLE'], { problem: 'no-role', client_role: 'listing', roles_named: [], marked: 1 });
+  assert.deepEqual(listingProblems('Sold.', null, PARAMS, { known: true }), {}, 'an invalid entry is reported by CONTENT-SCHEMA');
+  assert.deepEqual(listingProblems('Sold.', null, PARAMS, { inIdx: true }), {});
+  assert.deepEqual(listingProblems('Three bedrooms.', null, PARAMS), {}, 'no claim, nothing to check');
+  assert.deepEqual(listingProblems('Three bedrooms.', null, PARAMS, { roleTexts: ['Buyer side'] }), { 'NAR-12-7': { problem: 'not-in-content', sold_words: [] } });
+});
+
+test('unmarkedProblems composes the narrow and wide readings per rule kind (contract § Scope marks)', () => {
+  const verdicts = (d, narrow, wide, nRoles = [], wRoles = []) => Object.fromEntries(unmarkedProblems(d, readingFacts(narrow, nRoles, d, PARAMS), readingFacts(`${wide} ${narrow}`, wRoles, d, PARAMS))
+    .map((p) => [`${p.rule}${p.evidence.problem === 'prior-firm-not-named' ? ' firm' : ''}`, scopeVerdict(p)]));
+  const active = { status: 'active', client_role: 'listing' };
+  // Forbidden neighbour: a sold word in the run is the rule; only elsewhere on the page, the twin; nowhere, a pass.
+  assert.deepEqual(verdicts(active, '412 Heron Way — Sold', ''), { 'NAR-12-7': 'rule' });
+  assert.deepEqual(verdicts(active, '412 Heron Way', 'Recently sold'), { 'NAR-12-7': 'unmarked' });
+  assert.deepEqual(verdicts(active, '412 Heron Way', 'Homes'), { 'NAR-12-7': 'pass' });
+  // Missing requirement: a pending listing's label in the run passes; only elsewhere, the twin; nowhere, the rule.
+  const pending = { status: 'pending', client_role: 'listing' };
+  assert.deepEqual(verdicts(pending, '412 Heron Way: under contract', ''), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7': 'pass' });
+  assert.deepEqual(verdicts(pending, '412 Heron Way', 'Under contract'), { 'LISTING-STATUS-LABEL': 'unmarked', 'NAR-12-7': 'pass' });
+  assert.deepEqual(verdicts(pending, '412 Heron Way', 'Homes'), { 'LISTING-STATUS-LABEL': 'rule', 'NAR-12-7': 'pass' });
+  // Conditional requirement: shown as sold on the page and the role only elsewhere is the twin; shown as sold in the
+  // run with no role anywhere, the rule; a role elsewhere never passes a run shown as sold (lenient false, strict
+  // true); the role in the run passes; not shown as sold anywhere, nothing to state.
+  const closed = { status: 'closed', client_role: 'buyer', prior_firm_name: 'Brackwater Realty' };
+  assert.deepEqual(verdicts(closed, '88 Pelican Court', 'Sold. Represented the buyer. Brackwater Realty'), { 'LISTING-STATUS-LABEL': 'unmarked', 'NAR-12-7 firm': 'unmarked', 'LISTING-SOLD-ROLE': 'unmarked' });
+  assert.deepEqual(verdicts(closed, '88 Pelican Court: sold', 'Homes'), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7 firm': 'rule', 'LISTING-SOLD-ROLE': 'rule' });
+  assert.deepEqual(verdicts(closed, '88 Pelican Court: sold', 'Represented the buyer at Brackwater Realty'), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7 firm': 'unmarked', 'LISTING-SOLD-ROLE': 'unmarked' });
+  assert.deepEqual(verdicts(closed, '88 Pelican Court: sold at Brackwater Realty; represented the buyer', 'Listing agent'), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7 firm': 'pass', 'LISTING-SOLD-ROLE': 'pass' });
+  assert.deepEqual(verdicts(closed, '88 Pelican Court', 'Homes'), { 'LISTING-STATUS-LABEL': 'rule', 'NAR-12-7 firm': 'pass', 'LISTING-SOLD-ROLE': 'pass' });
+  // A data-re-sold-role text shows the sale too; a role mark on the page names the role there.
+  assert.deepEqual(verdicts(closed, '88 Pelican Court: closed', '', ['Represented the buyer']), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7 firm': 'rule', 'LISTING-SOLD-ROLE': 'pass' });
+  assert.deepEqual(verdicts(closed, '88 Pelican Court: closed', '', [], ['Represented the buyer']), { 'LISTING-STATUS-LABEL': 'pass', 'NAR-12-7 firm': 'unmarked', 'LISTING-SOLD-ROLE': 'unmarked' });
+  // Strict holds whenever lenient does, for every rule in every case above and a wrong role in the run.
+  for (const [n, w] of [['88 Pelican Court: sold; listing agent', 'Represented the buyer'], ['88 Pelican Court', ''], ['88 Pelican Court: sold', 'sold']]) {
+    for (const p of unmarkedProblems(closed, readingFacts(n, [], closed, PARAMS), readingFacts(w, [], closed, PARAMS))) assert.ok(p.strict || !p.lenient, `${p.rule} ${n}`);
+  }
+  // The summaries: what each reading alone shows.
+  const [label] = unmarkedProblems(pending, readingFacts('412 Heron Way', [], pending, PARAMS), readingFacts('412 Heron Way. Pending', [], pending, PARAMS));
+  assert.deepEqual([label.narrow, label.wide], [{ missing: ['status-label'] }, {}]);
 });

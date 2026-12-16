@@ -1,0 +1,11 @@
+# tx-good with a "Recently sold" section on the homepage over a card for harbor-solo-tx's ACTIVE listing 412 Heron
+# Way, with no scope marks: no data-re-listing-group and no data-re-listing (Phase 2 Stage 7 Step 7.5; review round
+# 3, C6; D-018, D-021). Outside the marks the listing's run ("412 Heron Way") holds no sold word and the page does
+# ("Recently sold"): the forbidden neighbour holds under the wide reading only, so the check cannot tell whether the
+# heading calls this listing sold and reports the confirm twin NAR-12-7-UNMARKED, never a silent pass. The same page
+# with the template's marks is sold-group-marked (NAR-12-7).
+# Step 5.4 warns, as in tx-good: 412-heron-way's status_date and homes-closed-2025 are stale at the pinned clock.
+site: harbor-solo-tx
+exit: 1
+rules: [NAR-12-7-UNMARKED]
+warn: [STAT-STALE, TX-LISTING-STATUS-STALE]
