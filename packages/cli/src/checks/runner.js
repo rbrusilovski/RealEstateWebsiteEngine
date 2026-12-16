@@ -16,6 +16,7 @@ import { CheckRegistry } from './registry.js';
 import { appliesTo, producerProblem, staleDeferredMessage, needsConfirmation, confirmReason } from '../rules/registry.js';
 import { getBrowser as defaultGetBrowser } from './browser-provider.js';
 import { defaultPlugins } from './index.js';
+import { stateSupport } from './compliance/state-support.js';
 
 /** Select plugins by --only (ids or tags), release mode and command. */
 export function selectPlugins(plugins, { only = [], release = false, command = 'check' }) {
@@ -232,8 +233,10 @@ export async function runChecks(opts, deps = {}) {
 
 /**
  * The `check` run with what a broker checklist needs (Step 6.1): the report, the rule registry, the loaded
- * site model (null without a site) and the run's scope.
- * @returns {Promise<{ report: any, rules: any, site: any, scope: Readonly<{ segment?: string, states?: string[] }> }>}
+ * site model (null without a site), the run's scope and the supported states with the federal-only
+ * profile's operator warning (`stateSupport`, review round 1 C2).
+ * @returns {Promise<{ report: any, rules: any, site: any, scope: Readonly<{ segment?: string, states?: string[] }>,
+ *   support: { supported: string[], warning: string, profile: string|null } }>}
  */
 export async function runCheckRun(opts, { plugins = defaultPlugins, getBrowser } = {}) {
   const { engineRoot, now, release = false, only = [], browser = true } = opts;
@@ -300,7 +303,7 @@ export async function runCheckRun(opts, { plugins = defaultPlugins, getBrowser }
     rules,
     compliance: listsComplianceRule(rulesToConfirm, rules),
   });
-  return { report, rules, site, scope };
+  return { report, rules, site, scope, support: stateSupport(data) };
 }
 
 /**

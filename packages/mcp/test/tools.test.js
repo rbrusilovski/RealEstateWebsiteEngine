@@ -158,6 +158,21 @@ test('stdio: check writes no file without out_dir, and report.md and report.json
   }
 });
 
+test('stdio: intake_validate carries the broker-review line for harbor-solo-tx and willamette-solo-or (review round 1, C3)', async () => {
+  const c = await started();
+  try {
+    for (const [site, exit] of [[HARBOR, 0], [fixture('clients', 'willamette-solo-or'), 1]]) {
+      const res = await callOver(c, 'intake_validate', { file: path.join(site, 'intake.yaml') });
+      assert.equal(res.isError, undefined, res.content?.[0]?.text);
+      assert.equal(res.structuredContent.result.exit_code, exit, site);
+      assert.equal(res.structuredContent.disclaimer, 'Compliance checklist for review by your broker of record. Not legal advice.', site);
+      assert.ok(res.structuredContent.findings.every((f) => f.category !== 'compliance'), site);
+    }
+  } finally {
+    await c.close();
+  }
+});
+
 test('stdio: check with broker_checklist and out_dir writes the same broker-checklist.md as the CLI (Step 6.1)', async () => {
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 're-engine-mcp-broker-'));
   const c = await started();

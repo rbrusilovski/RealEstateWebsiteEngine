@@ -95,9 +95,14 @@ file).
 
 Top-level keys: `report_version`, `kind` (`check`, `data-validate`, `data-stale`, `intake-validate`,
 `brief-validate`, `content-validate`), `tool { name, version }`, `disclaimer?` (Phase 2 Step 6.1: the
-string "Compliance checklist for review by your broker of record. Not legal advice.", present only when the
-report has a finding of category `compliance`, whatever its status, or lists a compliance-domain rule to
-confirm), `generated_at`, `inputs { dist, site,
+string "Compliance checklist for review by your broker of record. Not legal advice.", present only on a
+compliance report: one with a finding of category `compliance` or from a `compliance.*` producer (the
+finding's `check`), whatever its status, one that lists a compliance-domain rule to confirm, or one in which
+a `compliance.*` check plugin ran (`checks[]` status `ran` or `crashed`; review round 1, C3, roadmap "every
+compliance output" and §1.8). So `intake validate` (`compliance.team-name`, `compliance.state-support`)
+carries it on a clean pass and on an unsupported state or segment, whose findings are engine-category, and
+`content validate` and `check` carry it whenever their compliance plugins run; `brief validate`,
+`data validate` and `data stale` run no compliance plugin and do not), `generated_at`, `inputs { dist, site,
 files }` (absolute paths), `options { release, only, browser, days }`, `result { status: pass|fail|error,
 exit_code }`, `summary` (open findings per severity plus `suppressed` and `acknowledged` totals, counted
 over every finding of the run, including findings the report caps left out of `findings[]`),
@@ -134,7 +139,10 @@ field and selector) has newlines collapsed, the Markdown characters `\ [ ] ( ) !
 printed as given on the command line, never absolute (C20). A report with `disclaimer` (Phase 2 Step 6.1)
 starts with that line, then a blank line, then the title. Validate commands use the same reporter with
 their kind in the title. `check --broker-checklist` also writes `broker-checklist.md`
-(`packages/cli/src/reporters/broker-checklist.js`; contents in `docs/contracts/cli.md`).
+(`packages/cli/src/reporters/broker-checklist.js`; contents in `docs/contracts/cli.md`). The
+`INTAKE-STATE-UNSUPPORTED` / `INTAKE-SEGMENT-UNSUPPORTED` rules are engine-domain, so they are never in the
+checklist's rule list; the checklist names an unsupported state or segment, with those rules' findings and
+acknowledgments, in its own "Not checked by the engine" section (review round 1, C2).
 
 stdout carries the report in `--format md` (default) or `json`. `--out-dir DIR` (created if missing)
 also writes `report.md` and `report.json`. Usage errors go to stderr only, with no report.
