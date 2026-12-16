@@ -44,5 +44,17 @@ when it is handled; never delete one.
 - [ ] C15: cap the MCP stdio line buffer (answer `-32700`, drop to the next newline) with a `runStdio` test.
 - [ ] Boss (For Phase 3): `test/repo/test-globs.test.js` does not cover the `packages/mcp` workspace; `claude plugin validate` advises declaring `network.hosts` (plugin-directory advisory).
 
+## From Phase 2 review round 2 (upheld nits and pre-existing; judgment in process/phases/phase-2/round-2/judgment.md)
+
+- [ ] C1 (wording): `knowledge/compliance/overview.md` Reg Z paragraph: a payment, down payment or finance charge example blocks; a term stated alone is held as confirm (`REGZ-TERM-MENTION`, all page kinds).
+- [ ] C1 (pre-existing): a stated rate alone ("Rates from 6.25%") gives no Reg Z finding; research request in round 2 (see DECISIONS-LOG).
+- [ ] C3: `broker-checklist.js` imports `STATE_SUPPORT_RULES` / `STATE_SUPPORT_PLUGIN_ID` and an exported fallback warning from `state-support.js`; state and segment support obtained one way; `runner.js` stays generic.
+- [ ] C9 (C14 duplicate): check `report.md`, `report.json` and `broker-checklist.md` with `assertWritableTarget` before any write (CLI and MCP `check`); drop the `broker-checklist.md` exemption in the C13 test.
+- [ ] C10: broker checklist "Not checked" text says "only federal, national and the supported states' rules are" when a supported license state exists.
+- [ ] C11: bound `endsWithNameIn`'s backward skip and cache it per separator; compute whitespace-token bounds once per line for `tokenAround` (pre-existing part); qualify the "linear time" claims in CHANGELOG and `realtor.js`; timing tests for a ~200 KB `realtor-` token and a dot run before a comma.
+- [ ] C13: make `isPageWide` O(1) per call (cache root or page-wide flag per element).
+- [ ] C15: test the no-follow helper's race path (mock `fs.renameSync`), temp-file cleanup after a failed rename and the non-regular `kindOf` branch.
+- [ ] C16 (pre-existing): bound `titleWindow` to a prefix of `rest` (~200 chars) and pass an offset instead of slicing per occurrence.
+
 ## Open questions for Ricky (not blocking)
 - License: everything is `UNLICENSED`; `plugin.json` has no `license` field (D-007).
