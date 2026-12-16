@@ -8,18 +8,23 @@
 //   LISTING-STATUS-LABEL   a closed or pending listing shown on a page carries its status label.
 //   LISTING-MLS-PHOTO-RIGHTS  (info, unverified) a listing with MLS photos, for the broker to confirm the rights.
 //
-// Where it looks (docs/contracts/compliance-markup.md § Listing, IDX and image marks): every visible
-// `data-re-listing="<id>"` element is one listing block; outside them, each place a page's visible text names a
-// content listing's street address is one, grown block by block, through grouping blocks (a card's `li`,
-// `figure`, a "Recently sold" `section`), while it stays narrower than the page (structural `isPageWide`), names
-// no other listing and holds no marked listing (fail closed: a mention always counts, and reads wide); past a
-// card boundary (`li`, `dd`, `article`, `section`, `aside`) it takes in only an `li`/`dd` around the card or a
-// block whose other children are headings. A `listing` page with no listing mark that names exactly one listing
-// is that listing's block as a whole. The role is read from `data-re-sold-role` elements in the block, else from
-// the block's text. Text matching is whole words, case and accents ignored (`phrasesIn`).
+// Where it looks (docs/contracts/compliance-markup.md § Listing blocks and sold claims, § Scope marks; Stage 7 Step
+// 7.5, D-017, D-018, D-021): scope comes only from marks. Every visible `data-re-listing="<id>"` element is one listing
+// block, read as its own text plus the text of each enclosing `data-re-listing-group` outside the group's cards (a
+// "Recently sold" heading counts for every card under it); its findings keep their severity
+// (`evidence.reading: 'marked'`). A card outside every group is a partly marked page: a sold word beside its active
+// or pending listing that only the page text outside the other cards holds gives NAR-12-7-UNMARKED. Outside the
+// cards, each run naming a content listing's street address (and each run inside a card naming another content
+// listing) is one unit judged with two readings, the run and the page, through `scopeVerdict`: the base rule when
+// the problem holds under both, its `-UNMARKED` confirm twin when it holds under the strict composition only. No
+// block grows and a `listing` page is read like any other. Text matching is whole words, case and accents ignored
+// (`phrasesIn`).
 import { DEFAULT_MLS_PROFILE } from '../../site/mls-profile.js';
 import { toPointer } from '../../util/pointer.js';
-import { elements, isHidden, lineText, locationOf, marked, pageKind, rulePagesInclude, blockOf, isPageWide, hasVisibleContent } from './markup.js';
+import {
+  BLOCK_ELEMENTS, blockOf, elements, isHidden, lineText, locationOf, markScope, marked, pageKind, pageText, rulePagesInclude,
+  runText, scopeVerdict, textRuns,
+} from './markup.js';
 import { fold, phrasePattern } from './fair-housing.js';
 import { idxBlocks, phrasesIn } from './idx.js';
 
@@ -82,21 +87,6 @@ export function streetVariants(street) {
   return [...out.values()];
 }
 
-/** Card boundaries: once a listing block is, or has taken in, one of these, it grows only as `takesIn` allows. */
-const CARD_BOUNDARIES = new Set(['li', 'dd', 'article', 'section', 'aside']);
-const HEADING_LIKE = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'hgroup', 'header']);
-
-/**
- * Whether a listing block that is, or holds, a card boundary takes in `parent` (review round 3, C8): when the
- * parent is itself an `li` or `dd` (an item wrapping an `article` and a badge is one card), or when every visible
- * child of the parent other than the one holding the unit is heading-like (`h1`-`h6`, `hgroup`, `header`). The
- * parent is narrower than the page here, so a `header` in it is never a page landmark.
- */
-function takesIn(parent, unit) {
-  if (parent.tagName === 'li' || parent.tagName === 'dd') return true;
-  return (parent.childNodes ?? []).every((c) => contains(c, unit) || !hasVisibleContent(c) || HEADING_LIKE.has(c.tagName));
-}
-
 const PATTERNS = new Map();
 /** How many times `text` names one of `variants` (whole words, case and accents ignored). Pure. */
 export function countIn(text, variants) {
@@ -130,53 +120,89 @@ export function siteListings(site) {
   return { listings, invalidIds };
 }
 
+const NO_TEXT = new Set(['script', 'style', 'template', 'noscript', 'iframe', 'object', 'head', 'title']);
+const altText = (el) => ((el.tagName === 'img' || (el.tagName === 'input' && (attr(el, 'type') ?? '').toLowerCase() === 'image')) ? (attr(el, 'alt') ?? '') : '');
+
 /**
- * Listing blocks on a page: `{ element, listingId, source }`, where source is `markup` (a `data-re-listing`
- * element), `address` (a block around a listing's street address) or `page` (a `listing` page naming one listing).
+ * Visible text of `root` on one line, leaving out the elements in `skip` (each stands as one space) and, with
+ * `runOnly`, the block-level elements nested in it (the run's own text, as `runText`).
+ */
+function readText(root, { skip = null, runOnly = false } = {}) {
+  if (!root || isHidden(root)) return '';
+  const visit = (n, top) => {
+    if (n.nodeName === '#text') return n.value;
+    if (!n.tagName) return '';
+    if (!top && (skip?.has(n) || (runOnly && BLOCK_ELEMENTS.has(n.tagName)))) return ' ';
+    if (NO_TEXT.has(n.tagName) || (!top && isHidden(n))) return '';
+    let s = altText(n) ? ` ${altText(n)} ` : '';
+    for (const c of n.childNodes ?? []) s += visit(c, false);
+    return BLOCK_ELEMENTS.has(n.tagName) || n.tagName === 'br' ? ` ${s} ` : s;
+  };
+  return visit(root, true).replace(/\s+/g, ' ').trim();
+}
+
+/** The enclosing visible `data-re-listing-group` elements of a card, innermost first (the card itself included). */
+function groupsOf(card) {
+  const out = [];
+  for (let g = markScope(card, 'listing-group'); g; g = markScope(g.parentNode, 'listing-group')) out.push(g);
+  return out;
+}
+
+/**
+ * Listing units on a page (contract § Listing blocks and sold claims):
+ * - `{ source: 'markup', element, listingId, text, roleMarks, grouped }` for every visible `data-re-listing`
+ *   element: `text` is the card's visible text (cards nested in it left out) plus, for each enclosing
+ *   `data-re-listing-group`, the group's visible text outside its cards; `roleMarks` the `data-re-sold-role`
+ *   elements whose innermost card is this one, or which sit in one of its groups outside every card; `grouped`
+ *   whether any group encloses it;
+ * - `{ source: 'run', element, listingId, text, roleMarks }` for every run (its block) naming a content listing's
+ *   street address outside every marked card, or inside a marked card naming a content listing other than that
+ *   card's own: `text` is the run's own text (inline cards in it left out), the narrow reading; `roleMarks` the
+ *   `data-re-sold-role` elements in the run.
+ * Nothing grows and no page kind is special (D-021).
  * @param {any} page
  * @param {Array<{ id: string, variants: string[] }>} listings
  */
 export function listingBlocks(page, listings) {
-  const out = marked(page, 'listing').map((element) => ({ element, listingId: (attr(element, 'data-re-listing') ?? '').trim(), source: 'markup' }));
-  const markedEls = out.map((u) => u.element);
-  const body = [...elements(page.tree())].find((e) => e.tagName === 'body');
-  if (!body) return out;
-  // Mentions of a listing's address in an element's text outside the marked listing blocks inside it.
-  const mentions = (el, listing) => {
-    const own = countIn(lineText(el), listing.variants);
-    if (own === 0) return 0;
-    return own - markedEls.filter((m) => m !== el && contains(el, m)).reduce((n, m) => n + countIn(lineText(m), listing.variants), 0);
-  };
-  const onPage = listings.filter((l) => l.variants.length > 0 && mentions(body, l) > 0);
-  if (onPage.length === 0) return out;
-  if (markedEls.length === 0 && onPage.length === 1 && pageKind(page) === 'listing') {
-    return [{ element: body, listingId: onPage[0].id, source: 'page' }];
+  const cards = marked(page, 'listing');
+  const roleMarks = marked(page, 'sold-role');
+  const out = [];
+  for (const element of cards) {
+    const groups = groupsOf(element);
+    const nested = new Set(cards.filter((c) => c !== element && contains(element, c)));
+    const parts = [readText(element, { skip: nested })];
+    for (const g of groups) parts.push(readText(g, { skip: new Set(cards.filter((c) => contains(g, c))) }));
+    out.push({
+      element,
+      listingId: (attr(element, 'data-re-listing') ?? '').trim(),
+      source: 'markup',
+      text: parts.filter(Boolean).join(' \n '),
+      roleMarks: roleMarks.filter((m) => {
+        const card = markScope(m, 'listing');
+        return card === element || (card === null && groups.some((g) => contains(g, m)));
+      }),
+      grouped: groups.length > 0,
+    });
   }
-  const visible = [...elements(body)].filter((el) => !isHidden(el) && !markedEls.some((m) => contains(m, el)));
-  for (const listing of onPage) {
-    const others = onPage.filter((l) => l !== listing);
-    const holders = visible.filter((el) => mentions(el, listing) > 0);
-    const innermost = holders.filter((el) => !holders.some((h) => h !== el && contains(el, h)));
-    const seen = new Set();
-    for (const el of innermost) {
-      let unit = blockOf(el);
-      if (!unit || isPageWide(unit)) unit = el;
-      let carded = CARD_BOUNDARIES.has(unit.tagName) || [...elements(unit)].some((e) => CARD_BOUNDARIES.has(e.tagName));
-      for (;;) {
-        // Growth takes in grouping blocks (a "Recently sold" section around a card, a badge beside a figure ...)
-        // and stops below the page, short of another listing and short of a marked listing (review round 2, C4).
-        // Past a card boundary it takes in only an item around the card or a block adding headings to it, so a
-        // bio's "sold" in a sibling section is not read into the card (review round 3, C8).
-        const parent = unit.parentNode?.tagName ? blockOf(unit.parentNode) : null;
-        if (!parent || isPageWide(parent)) break;
-        if (others.some((l) => mentions(parent, l) > 0) || markedEls.some((m) => contains(parent, m))) break;
-        if (carded && !takesIn(parent, unit)) break;
-        unit = parent;
-        if (CARD_BOUNDARIES.has(unit.tagName)) carded = true;
-      }
-      if (seen.has(unit)) continue;
-      seen.add(unit);
-      out.push({ element: unit, listingId: listing.id, source: 'address' });
+  const named = listings.filter((l) => l.variants.length > 0);
+  if (named.length === 0) return out;
+  const seen = new Set();
+  for (const { block } of textRuns(page)) {
+    if (seen.has(block)) continue;
+    seen.add(block);
+    const card = markScope(block, 'listing');
+    const ownId = card ? (attr(card, 'data-re-listing') ?? '').trim() : null;
+    const inline = cards.filter((c) => !BLOCK_ELEMENTS.has(c.tagName) && blockOf(c) === block);
+    const text = inline.length > 0 ? readText(block, { skip: new Set(inline), runOnly: true }) : runText(block);
+    for (const l of named) {
+      if (l.id === ownId || countIn(text, l.variants) === 0) continue;
+      out.push({
+        element: block,
+        listingId: l.id,
+        source: 'run',
+        text,
+        roleMarks: roleMarks.filter((m) => blockOf(m) === block && markScope(m, 'listing') === card),
+      });
     }
   }
   return out;
@@ -196,38 +222,113 @@ export function rolesNamed(text, rolePhrases) {
 }
 
 /**
- * Problems of one listing block. Pure (no reporting).
- * @param {{ element: any, listingId: string, source: string }} unit
+ * What one reading of a listing shows (pure): the sold words, whether it shows the listing as sold (a sold word or
+ * a `data-re-sold-role` text), its status labels, whether it names the prior firm, the roles it states (from the
+ * role texts when there are any, else from the text) and whether that is exactly the content's `client_role`.
+ * @param {string} text
+ * @param {string[]} roleTexts the visible text of each `data-re-sold-role` element in the reading
+ * @param {any} d the content listing's data
+ * @param {Record<string, any>} params rule id -> params
+ */
+export function readingFacts(text, roleTexts, d, params) {
+  const soldWords = phrasesIn(text, params[LISTING_RULES.sold].sold_words);
+  const labels = LABELLED_STATUSES.includes(d?.status) ? phrasesIn(text, params[LISTING_RULES.status].status_labels[d.status]) : [];
+  const firmNamed = !d?.prior_firm_name || fold(text).replace(/\s+/g, ' ').includes(fold(d.prior_firm_name).replace(/\s+/g, ' ').trim());
+  const named = rolesNamed(roleTexts.length > 0 ? roleTexts.join(' \n ') : text, params[LISTING_RULES.role].role_phrases);
+  return {
+    soldWords,
+    soldShown: soldWords.length > 0 || roleTexts.length > 0,
+    labels,
+    firmNamed,
+    named,
+    roleOk: named.length === 1 && named[0] === d?.client_role,
+    roleMarks: roleTexts.length,
+  };
+}
+
+/**
+ * Problems of one text read as one listing's block (a marked card's text). Pure (no reporting).
+ * @param {string} text the text read
  * @param {{ id: string, data: any }|null} listing the content listing (null when the content holds none)
  * @param {Record<string, any>} params rule id -> params
- * @param {{ inIdx?: boolean, known?: boolean }} [opts] inIdx: the block sits in an IDX block; known: the id is an
- *   (invalid) content entry
+ * @param {{ inIdx?: boolean, known?: boolean, roleTexts?: string[] }} [opts] inIdx: the block sits in an IDX
+ *   block; known: the id is an (invalid) content entry; roleTexts: the text of each `data-re-sold-role` element in
+ *   the block
  * @returns {Record<string, any>} rule id -> evidence of the problem (absent when the block passes that rule)
  */
-export function listingProblems(unit, listing, params, { inIdx = false, known = false } = {}) {
+export function listingProblems(text, listing, params, { inIdx = false, known = false, roleTexts = [] } = {}) {
   const out = {};
-  const text = lineText(unit.element);
-  const soldWords = phrasesIn(text, params[LISTING_RULES.sold].sold_words);
-  const roleMarks = marked(unit.element, 'sold-role');
-  const soldShown = soldWords.length > 0 || roleMarks.length > 0;
   if (!listing) {
     // Another firm's listing in an IDX display, or an invalid entry (CONTENT-SCHEMA reports it): no claim to check.
-    if (soldShown && !inIdx && !known) out[LISTING_RULES.sold] = { problem: 'not-in-content', sold_words: soldWords };
+    const soldWords = phrasesIn(text, params[LISTING_RULES.sold].sold_words);
+    if ((soldWords.length > 0 || roleTexts.length > 0) && !inIdx && !known) out[LISTING_RULES.sold] = { problem: 'not-in-content', sold_words: soldWords };
     return out;
   }
   const d = listing.data;
-  const labels = LABELLED_STATUSES.includes(d.status) ? phrasesIn(text, params[LISTING_RULES.status].status_labels[d.status]) : [];
-  if (LABELLED_STATUSES.includes(d.status) && labels.length === 0) out[LISTING_RULES.status] = { problem: 'no-status-label', status: d.status };
-  if (soldWords.length > 0 && d.status !== 'closed') out[LISTING_RULES.sold] = { problem: 'status-not-closed', status: d.status, sold_words: soldWords };
-  if (d.status !== 'closed' || !(soldShown || labels.length > 0)) return out;
-  if (d.prior_firm_name && soldShown && !fold(text).replace(/\s+/g, ' ').includes(fold(d.prior_firm_name).replace(/\s+/g, ' ').trim())) {
-    out[LISTING_RULES.sold] = { problem: 'prior-firm-not-named', prior_firm_name: d.prior_firm_name };
+  const f = readingFacts(text, roleTexts, d, params);
+  if (LABELLED_STATUSES.includes(d.status) && f.labels.length === 0) out[LISTING_RULES.status] = { problem: 'no-status-label', status: d.status };
+  if (f.soldWords.length > 0 && d.status !== 'closed') out[LISTING_RULES.sold] = { problem: 'status-not-closed', status: d.status, sold_words: f.soldWords };
+  if (d.status !== 'closed' || !(f.soldShown || f.labels.length > 0)) return out;
+  if (f.soldShown && !f.firmNamed) out[LISTING_RULES.sold] = { problem: 'prior-firm-not-named', prior_firm_name: d.prior_firm_name };
+  if (!f.roleOk) out[LISTING_RULES.role] = { problem: f.named.length === 0 ? 'no-role' : 'wrong-role', client_role: d.client_role, roles_named: f.named, marked: f.roleMarks };
+  return out;
+}
+
+const uniq = (xs) => [...new Set(xs)];
+const shownBy = (f) => uniq([...f.soldWords, ...f.labels, ...(f.roleMarks > 0 ? ['data-re-sold-role'] : [])]);
+
+/**
+ * The verdict inputs for an unmarked unit (pure): for each scope-dependent rule that applies to the listing's
+ * status, `{ rule, strict, lenient, evidence, narrow, wide }`, composed as the contract's § Scope marks says from
+ * the narrow reading `n` (the run) and the wide reading `w` (the page), both `readingFacts`:
+ * `NAR-12-7` `status-not-closed` is a forbidden neighbour (a sold word), `LISTING-STATUS-LABEL` a missing
+ * requirement, `LISTING-SOLD-ROLE` and `NAR-12-7` `prior-firm-not-named` conditional requirements (shown as sold:
+ * strict from the page, lenient from the run; the role statement or prior firm: strict from the run, lenient from
+ * the page). The wide reading holds the narrow one, so whatever the run shows the page shows too (made explicit
+ * here, so strict holds whenever lenient does). `narrow` and `wide` summarise the problem under each reading alone.
+ * @param {any} d the content listing's data
+ * @param {ReturnType<typeof readingFacts>} n
+ * @param {ReturnType<typeof readingFacts>} w
+ */
+export function unmarkedProblems(d, n, w) {
+  const out = [];
+  const soldN = n.soldWords.length > 0;
+  const soldW = soldN || w.soldWords.length > 0;
+  const labelN = n.labels.length > 0;
+  const labelW = labelN || w.labels.length > 0;
+  const soldShownW = n.soldShown || w.soldShown;
+  const shownN = n.soldShown || labelN;
+  const shownW = shownN || soldShownW || labelW;
+  const firmW = n.firmNamed || w.firmNamed;
+  const roleOkW = n.roleOk || w.roleOk;
+  const wideFound = uniq([...shownBy(n), ...shownBy(w)]);
+  if (LABELLED_STATUSES.includes(d.status)) {
+    const miss = { missing: ['status-label'] };
+    out.push({ rule: LISTING_RULES.status, strict: !labelN, lenient: !labelW, evidence: { problem: 'no-status-label', status: d.status }, narrow: labelN ? {} : miss, wide: labelW ? {} : miss });
   }
-  const roleText = roleMarks.length > 0 ? roleMarks.map(lineText).join(' \n ') : text;
-  const named = rolesNamed(roleText, params[LISTING_RULES.role].role_phrases);
-  if (!(named.length === 1 && named[0] === d.client_role)) {
-    out[LISTING_RULES.role] = { problem: named.length === 0 ? 'no-role' : 'wrong-role', client_role: d.client_role, roles_named: named, marked: roleMarks.length };
+  if (d.status !== 'closed') {
+    const words = uniq([...n.soldWords, ...w.soldWords]);
+    out.push({ rule: LISTING_RULES.sold, strict: soldW, lenient: soldN, evidence: { problem: 'status-not-closed', status: d.status, sold_words: words }, narrow: soldN ? { found: n.soldWords } : {}, wide: soldW ? { found: words } : {} });
+    return out;
   }
+  if (d.prior_firm_name) {
+    out.push({
+      rule: LISTING_RULES.sold,
+      strict: soldShownW && !n.firmNamed,
+      lenient: n.soldShown && !firmW,
+      evidence: { problem: 'prior-firm-not-named', prior_firm_name: d.prior_firm_name },
+      narrow: n.soldShown && !n.firmNamed ? { found: shownBy(n), missing: ['prior-firm'] } : {},
+      wide: soldShownW && !firmW ? { found: wideFound, missing: ['prior-firm'] } : {},
+    });
+  }
+  out.push({
+    rule: LISTING_RULES.role,
+    strict: shownW && !n.roleOk,
+    lenient: shownN && !roleOkW,
+    evidence: { problem: n.named.length === 0 ? 'no-role' : 'wrong-role', client_role: d.client_role, roles_named: n.named, marked: n.roleMarks },
+    narrow: shownN && !n.roleOk ? { found: shownBy(n), missing: ['role'] } : {},
+    wide: shownW && !roleOkW ? { found: wideFound, missing: ['role'] } : {},
+  });
   return out;
 }
 
@@ -244,6 +345,16 @@ const MESSAGES = {
   [LISTING_RULES.status]: (e, id) => `shows listing ${id}, which is ${e.status} in content, without its status label (${e.status === 'closed' ? '"Sold" or "Closed"' : '"Pending" or "Under contract"'})`,
 };
 
+// How an unmarked finding reads: the twin's problem depends on which reading is the listing's text.
+const UNMARKED_LEAD = {
+  'status-not-closed': 'read with the rest of the page, the text',
+  'no-status-label': 'read alone, the text',
+  'prior-firm-not-named': 'read as the page showing the sale and the run naming it, the text',
+  'no-role': 'read as the page showing the sale and the run naming it, the text',
+  'wrong-role': 'read as the page showing the sale and the run naming it, the text',
+};
+const TWIN_TAIL = 'the engine reads which text belongs to a listing only from data-re-listing marks, so the broker of record confirms it, or the card is marked (data-re-listing inside a data-re-listing-group) as the template does';
+
 function checkPages(ctx, listings, invalidIds) {
   const pageRules = [LISTING_RULES.sold, LISTING_RULES.role, LISTING_RULES.status].filter((id) => ctx.applies(id));
   if (pageRules.length === 0) return;
@@ -254,23 +365,56 @@ function checkPages(ctx, listings, invalidIds) {
   const idxVendor = ctx.site?.config?.listing_mode === 'idx_vendor';
   for (const page of ctx.dist.pages) {
     const kind = pageKind(page);
+    const reportable = (id) => ctx.applies(id) && rulePagesInclude(ctx.rules.get(id), kind);
     const idx = idxBlocks(page, { idxVendor }).map((b) => b.element);
     const counts = new Map();
-    for (const unit of listingBlocks(page, listings)) {
+    const units = listingBlocks(page, listings);
+    // Per page, computed once: the wide reading's facts per listing, and the text outside every marked card.
+    const wideFacts = new Map();
+    let outsideCards = null;
+    const report = (ruleId, unit, n, message, evidence) => ctx.report(ruleId, {
+      message,
+      location: { root: 'dist', file: page.file, page: page.urlPath, ...locationOf(unit.element) },
+      key: `${unit.listingId || '(none)'}#${n}`,
+      evidence: { ...evidence, listing: unit.listingId, block: unit.source, page_kind: kind },
+    });
+    for (const unit of units) {
       const listing = byId.get(unit.listingId) ?? null;
       const n = (counts.get(unit.listingId) ?? 0) + 1;
       counts.set(unit.listingId, n);
-      const problems = listingProblems(unit, listing, params, { inIdx: idx.some((b) => contains(b, unit.element)), known: invalidIds.has(unit.listingId) });
-      for (const ruleId of pageRules) {
-        const ev = problems[ruleId];
-        if (!ev || !rulePagesInclude(ctx.rules.get(ruleId), kind)) continue;
-        const where = unit.source === 'markup' ? `The listing block on ${page.urlPath}` : `${page.urlPath}`;
-        ctx.report(ruleId, {
-          message: `${where} ${MESSAGES[ruleId](ev, unit.listingId)}.`,
-          location: { root: 'dist', file: page.file, page: page.urlPath, ...(unit.source === 'page' ? {} : locationOf(unit.element)) },
-          key: `${unit.listingId || '(none)'}#${n}`,
-          evidence: { ...ev, listing: unit.listingId, block: unit.source, page_kind: kind },
-        });
+      const roleTexts = unit.roleMarks.map(lineText);
+      if (unit.source === 'markup') {
+        const problems = listingProblems(unit.text, listing, params, { inIdx: idx.some((b) => contains(b, unit.element)), known: invalidIds.has(unit.listingId), roleTexts });
+        for (const ruleId of pageRules) {
+          const ev = problems[ruleId];
+          if (!ev || !rulePagesInclude(ctx.rules.get(ruleId), kind)) continue;
+          report(ruleId, unit, n, `The listing block on ${page.urlPath} ${MESSAGES[ruleId](ev, unit.listingId)}.`, { ...ev, reading: 'marked' });
+        }
+        // A card outside every group (a partly marked page, D-021): the sold word may sit in unmarked text over it.
+        const twin = LISTING_TWINS[LISTING_RULES.sold];
+        if (unit.grouped || !listing || listing.data.status === 'closed' || problems[LISTING_RULES.sold] || !reportable(twin)) continue;
+        // The page text outside the other cards is the text outside every card plus this card's own text.
+        outsideCards ??= readText([...elements(page.tree())].find((e) => e.tagName === 'body'), { skip: new Set(units.filter((u) => u.source === 'markup').map((u) => u.element)) });
+        const words = phrasesIn(`${outsideCards} \n ${unit.text}`, params[LISTING_RULES.sold].sold_words);
+        if (words.length === 0) continue;
+        report(twin, unit, n, `The listing block on ${page.urlPath} shows listing ${unit.listingId} (${listing.data.status} in content) outside every data-re-listing-group, and the page text outside the other listing cards says "${words.join('", "')}"; whether that calls this listing sold depends on scope: ${TWIN_TAIL}.`,
+          { problem: 'status-not-closed', status: listing.data.status, sold_words: words, reading: 'unmarked', narrow: {}, wide: { found: words } });
+        continue;
+      }
+      const d = listing.data;
+      const nf = readingFacts(unit.text, roleTexts, d, params);
+      if (!wideFacts.has(listing.id)) wideFacts.set(listing.id, readingFacts(pageText(page), marked(page, 'sold-role').map(lineText), d, params));
+      const wf = wideFacts.get(listing.id);
+      for (const p of unmarkedProblems(d, nf, wf)) {
+        const verdict = scopeVerdict({ strict: p.strict, lenient: p.lenient });
+        if (verdict === 'pass') continue;
+        const id = verdict === 'rule' ? p.rule : LISTING_TWINS[p.rule];
+        if (!reportable(id)) continue;
+        const base = MESSAGES[p.rule](p.evidence, unit.listingId);
+        const message = verdict === 'rule'
+          ? `${page.urlPath} names listing ${unit.listingId} outside every data-re-listing card, and both the run naming it and the whole page show the problem: the text ${base}.`
+          : `${page.urlPath} names listing ${unit.listingId} outside every data-re-listing card; ${UNMARKED_LEAD[p.evidence.problem]} ${base}, and read the other way it does not; ${TWIN_TAIL}.`;
+        report(id, unit, n, message, { ...p.evidence, reading: 'unmarked', narrow: p.narrow, wide: p.wide });
       }
     }
   }
