@@ -1,8 +1,9 @@
 # Scope regression table (Phase 2 Step 7.9; plan/phase2/stage7.md, PLAN.md A24; D-017-D-021).
 #
 # Every round 2-4 review probe (process/phases/phase-2/round-4/probes/ in the project files) is copied verbatim into
-# unmarked/<name>.html. marked/<name>.html holds the same visible content with the scope marks the engine's template
-# would emit (attributes, and a data-re-listing-group <div> where no element holds just the cards); where the probe's
+# unmarked/<name>.html; the round-5 rows (r5_*) hold the <main> content of the round-5 Reg Z probes
+# (process/phases/phase-2/round-5/probes/r2-regz-*) and the C11 and C12 shapes. marked/<name>.html holds the same
+# visible content with the scope marks the engine's template would emit (attributes, and a data-re-listing-group <div> where no element holds just the cards); where the probe's
 # point is free prose that no mark can carry, or the text is not an ad or a listing, the marked file equals the
 # unmarked one. packages/cli/test/compliance-scope-regression.test.js copies the row's fixture `dist`, puts the probe
 # in the homepage's <main> or <body> (`into`), runs `re-engine check --site <site> --only compliance --format json`
@@ -13,7 +14,7 @@
 # `marked` is the correct legal result. `unmarked` gives a finding (blocker or confirm) wherever `marked` has one,
 # except a row whose `gap` names a phrase-coverage gap that is not scope. `origin` names the review round and
 # finding (round 3: process/phases/phase-2/round-3/; round 4: process/phases/phase-2/round-4/, where R2-n is the
-# code review's n-th finding). `note` records why a result differs from the plan's seed expectation.
+# code review's n-th finding; round 5: process/phases/phase-2/round-5/charges.md). `note` records why a result differs from the plan's seed expectation.
 probes:
   base:
     fixture: tx-good
@@ -452,3 +453,102 @@ probes:
     marked: { exit: 0, rules: [] }
     unmarked: { exit: 0, rules: [] }
     gap: *c11
+
+  # ---- Reg Z, review round 5 (C7, C8, C11, C12): phrases split over blocks, rate exclusions across clauses ----
+  r5_dl:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-dl-marked: "Monthly payment" in a dt and "$1,850" in its dd, a down payment line below)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_dl_payment:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-dl-unmarked: a payment split over a dt and its dd, unmarked a silent pass at the head)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_estimate:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-estimate-marked: an "Est. payment" label div over a "$2,150/mo" value div)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_table:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-table-marked: a payment split over a th and its td)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_strong:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-strong-marked: "a monthly payment of" in one p, the amount in a strong in the next)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_stat:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C11 (stat tiles: each amount in one div, its label in the next)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_dl_colon:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C11 ("Down payment:" and "Payment:" in dts, the amounts in their dds)'
+    marked: { exit: 1, rules: [REGZ-TRIGGER] }
+    unmarked: { exit: 1, rules: [REGZ-TRIGGER] }
+  r5_rate_dd:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C7 (r2-regz-rate-dd-marked: "Rates from" in a dt, "6.25%" in its dd)'
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r5_full_stat:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C11 fix test (a full example as stat tiles: every disclosure in another block of the same ad)'
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TERM-MENTION, REGZ-TRIGGER-UNMARKED] }
+    note: >-
+      unmarked, each phrase split over two tiles is its own claim (no run holds it): the term-only one gives
+      REGZ-TERM-MENTION, the others the twin, since the page states the disclosures
+  r5_full_dl:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C11 fix test (a full example as a dl: every disclosure in another dt/dd pair of the same ad)'
+    marked: { exit: 0, rules: [] }
+    unmarked: { exit: 1, rules: [REGZ-TERM-MENTION, REGZ-TRIGGER-UNMARKED] }
+    note: >-
+      unmarked, the "360 monthly payments" dd is a term alone in its run (REGZ-TERM-MENTION) and each trigger
+      split over a dt and its dd gives the twin
+  r5_rate_dash:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C8 (r2-regz-rate-dash, r2-regz-rate-dash-marked: "No lender fees - rates from 5.99%", a spaced hyphen as a dash)'
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r5_rate_br:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C8 = C12 (r2-regz-rate-br: "No lender fees<br>Rates from 5.99%")'
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+  r5_rate_strong:
+    fixture: tx-good
+    site: harbor-solo-tx
+    into: main
+    origin: 'round 5, C12 ("<strong>No lender fees</strong> Rates from 5.99%": the exclusion word in another element)'
+    marked: { exit: 1, rules: [REGZ-RATE-NO-APR] }
+    unmarked: { exit: 1, rules: [REGZ-RATE-NO-APR] }

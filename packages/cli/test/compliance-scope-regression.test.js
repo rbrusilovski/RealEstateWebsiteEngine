@@ -1,6 +1,6 @@
 // Scope regression over the review probes (Phase 2 Step 7.9; plan/phase2/stage7.md, PLAN.md A24; D-017-D-021).
-// (1) Every round 2-4 review probe (test/fixtures/html/scope-probes/, copied from process/phases/phase-2/round-4/
-// probes/) is put into its base fixture's homepage, marked (the template's scope marks: the correct legal result,
+// (1) Every round 2-5 review probe (test/fixtures/html/scope-probes/, copied from process/phases/phase-2/round-4/
+// probes/; the round-5 Reg Z shapes, r5_*, from round-5/probes/ and the charges) is put into its base fixture's homepage, marked (the template's scope marks: the correct legal result,
 // the fail-open shapes of rounds 3-4 a blocker) and unmarked (a finding, blocker or confirm, wherever the marked
 // result has one; never a silent pass), and compared with table.yaml. (2) Every good state fixture with its scope
 // marks stripped (the attributes read from SCOPE_MARKS) gives no blocker: its new findings are confirms (the
@@ -21,10 +21,11 @@ const PROBES = fixture('html', 'scope-probes');
 const FORMS = ['marked', 'unmarked'];
 const TABLE = parseYaml(fs.readFileSync(path.join(PROBES, 'table.yaml'), 'utf8')).probes;
 const ROW_KEYS = new Set(['fixture', 'site', 'into', 'origin', 'marked', 'unmarked', 'gap', 'note']);
-/** The fail-open shapes of review rounds 3-4: marked, each must give an open blocker (stage 7, Step 7.9). */
+/** The fail-open shapes of review rounds 3-5: marked, each must give an open blocker (stage 7, Step 7.9; round 5, C7,
+ * C11). */
 const FAIL_OPEN = [
   'c5_1', 'c5_2', 'c5_3', 'c5_4', 'r4_t4', 'r4_t5', 'c6a', 'c6b', 'c6b2', 'c6c', 'c17', 'j_c2', 'c7a', 'c7b',
-  'j_c7_sidebar', 'c14',
+  'j_c7_sidebar', 'c14', 'r5_dl', 'r5_dl_payment', 'r5_estimate', 'r5_table', 'r5_strong', 'r5_stat', 'r5_dl_colon',
 ];
 
 const probeNames = (form) => fs.readdirSync(path.join(PROBES, form)).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5)).sort();
@@ -62,12 +63,12 @@ function putProbe(dir, into, probe) {
 
 test('table.yaml: one row per probe file, each naming its origin, base fixture and site; every probe has both forms', () => {
   const names = probeNames('unmarked');
-  assert.equal(names.length, 58, 'all 58 round 2-4 probes are copied');
+  assert.equal(names.length, 71, 'the 58 round 2-4 probes and the 13 round-5 Reg Z shapes');
   assert.deepEqual(probeNames('marked'), names, 'a marked form for every probe');
   assert.deepEqual(Object.keys(TABLE).sort(), names, 'a table row for every probe and no other');
   for (const [name, row] of Object.entries(TABLE)) {
     for (const k of Object.keys(row)) assert.ok(ROW_KEYS.has(k), `${name}: unknown key ${k}`);
-    assert.ok(typeof row.origin === 'string' && /^round [234]\b/.test(row.origin), `${name}: origin names the review round`);
+    assert.ok(typeof row.origin === 'string' && /^round [2-5]\b/.test(row.origin), `${name}: origin names the review round`);
     assert.ok(fs.existsSync(fixture('html', 'compliance', row.fixture, 'dist')), `${name}: fixture ${row.fixture}`);
     assert.ok(fs.existsSync(fixture('clients', row.site)), `${name}: site ${row.site}`);
     assert.ok(['main', 'body'].includes(row.into), `${name}: into is main or body`);

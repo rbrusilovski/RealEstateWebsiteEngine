@@ -2,7 +2,8 @@
 // for the engine's template output, so it carries the scope marks the template will emit
 // (docs/contracts/compliance-markup.md § Scope marks). Folders whose name contains `unmarked` are the exception:
 // they hold hand-built pages on purpose. For every other folder this test proves, with the checks' own matchers:
-//   - every run of text holding a Reg Z trigger term or rate statement sits inside a `data-re-ad`;
+//   - every Reg Z trigger term or rate statement sits inside a `data-re-ad`, also one whose words sit in different
+//     blocks (the check's own units, `regZUnits`);
 //   - every run naming a content listing's street address sits inside a `data-re-listing`, and every
 //     `data-re-listing` sits inside a `data-re-listing-group`;
 //   - every contact point on a Florida client's page sits inside a `data-re-contact-area` or an identity line
@@ -19,7 +20,7 @@ import { parse } from 'yaml';
 import { FIXTURES, REPO_ROOT } from '../helpers/paths.js';
 import { loadDist } from '../../packages/cli/src/dist/load-dist.js';
 import { contactPoints, elements, isHidden, lineText, pageFromHtml, textRuns } from '../../packages/cli/src/checks/compliance/markup.js';
-import { lintRate, lintRegZ } from '../../packages/cli/src/checks/compliance/reg-z.js';
+import { regZUnits } from '../../packages/cli/src/checks/compliance/reg-z.js';
 import { countIn, siteListings } from '../../packages/cli/src/checks/compliance/listings.js';
 import { phoneForms } from '../../packages/cli/src/checks/compliance/consent.js';
 import { alteredImages, contentAlteredImages } from '../../packages/cli/src/checks/compliance/altered-images.js';
@@ -78,12 +79,14 @@ function loadFixture(name) {
 export function missingMarks({ pages, listings, contentImages, states }) {
   const out = [];
   for (const page of pages) {
+    // Reg Z: the check's own units (a mark read as one text; outside the marks each run, and each phrase whose
+    // words sit in different unmarked blocks, review round 5 C11). Every unit outside a mark lacks one.
+    for (const unit of regZUnits(page, REGZ, RATE)) {
+      if (unit.kind === 'mark') continue;
+      const phrases = [...unit.triggers, ...unit.rates].map((m) => `"${m.phrase}"`).join(', ');
+      out.push(`${where(page, unit.run.block)}: Reg Z ${phrases} outside every data-re-ad${unit.kind === 'span' ? ' (split over blocks)' : ''}`);
+    }
     for (const run of textRuns(page)) {
-      const regz = lintRegZ(run.text, REGZ).triggers.map((t) => t.phrase);
-      const rates = lintRate(run.text, RATE).map((r) => r.phrase);
-      if ((regz.length > 0 || rates.length > 0) && !markAbove(run.block, has('ad'))) {
-        out.push(`${where(page, run.block)}: Reg Z ${[...regz, ...rates].map((p) => `"${p}"`).join(', ')} outside every data-re-ad`);
-      }
       for (const l of listings) {
         if (countIn(run.text, l.variants) > 0 && !markAbove(run.block, has('listing'))) {
           out.push(`${where(page, run.block)}: listing ${l.id} named outside every data-re-listing`);
@@ -126,6 +129,7 @@ test('missingMarks finds each kind of unmarked scope on a page built for the tes
   const page = (html) => pageFromHtml(html);
   const html = `<html><body><main>
 <p>Own it for a payment of $1,850 a month.</p>
+<dl><dt>Rates from</dt><dd>6.25%</dd></dl>
 <ul><li data-re-listing="412-heron-way"><h3>412 Heron Way</h3></li></ul>
 <p>Call <a href="tel:+12395550121">(239) 555-0121</a>.</p>
 <p data-re-contact-area>Write to <a href="mailto:inez@delgado-team.test">inez@delgado-team.test</a>.</p>
@@ -134,10 +138,10 @@ test('missingMarks finds each kind of unmarked scope on a page built for the tes
 </main></body></html>`;
   const listings = siteListings({ entries: new Map([['listings', [{ id: '412-heron-way', data: { status: 'active', client_role: 'listing', address: { street: '412 Heron Way' } } }]]]) }).listings;
   const found = missingMarks({ pages: [page(html)], listings, contentImages: [], states: ['FL'] });
-  for (const want of ['outside every data-re-ad', 'outside every data-re-listing-group', 'contact point outside', 'holds no data-re-identity="brokerage" part', 'no data-re-consent-disclosure', 'altered image outside']) {
+  for (const want of ['outside every data-re-ad', '"Rates from 6.25%" outside every data-re-ad (split over blocks)', 'outside every data-re-listing-group', 'contact point outside', 'holds no data-re-identity="brokerage" part', 'no data-re-consent-disclosure', 'altered image outside']) {
     assert.ok(found.some((f) => f.includes(want)), `${want}: ${found.join('; ')}`);
   }
-  const marked = html.replace('<p>Own', '<p data-re-ad="financing">Own').replace('<ul>', '<ul data-re-listing-group>')
+  const marked = html.replace('<p>Own', '<p data-re-ad="financing">Own').replace('<dl>', '<dl data-re-ad="financing">').replace('<ul>', '<ul data-re-listing-group>')
     .replace('<p>Call', '<p data-re-identity="line"><span data-re-identity="brokerage">Coralline Key Realty LLC</span>. Call')
     .replace('<p data-re-contact-area>Write', '<p data-re-contact-area><span data-re-identity="brokerage">Coralline Key Realty LLC</span>. Write')
     .replace('<form>', '<form data-re-contact-area><p><span data-re-identity="brokerage">Coralline Key Realty LLC</span></p>').replace('<label><input', '<label data-re-consent-disclosure><input')

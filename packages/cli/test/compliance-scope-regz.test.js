@@ -201,3 +201,107 @@ for (const [label, variant] of VARIANTS) {
     assert.deepEqual(regzOf(r).map((f) => [f.rule, f.evidence.reading, f.evidence.triggers.map((t) => t.phrase)]), [[TWIN, 'unmarked', ['payment of $1,850']]]);
   });
 }
+
+// ---- review round 5, C7/C11: a mark is judged from its own text, whatever blocks its phrases span ------------
+
+const SPANNING = {
+  'r2-regz-dl-marked': '<section data-re-ad="financing"><h2>Own 14 Heron Way</h2><dl><dt>Monthly payment</dt><dd>$1,850</dd><dt>Down payment</dt><dd>10%</dd></dl></section>',
+  'r2-regz-estimate-marked': '<article data-re-ad="financing"><h2>412 Heron Way</h2><div class="est"><div class="label">Est. payment</div><div class="value">$2,150/mo</div></div></article>',
+  'r2-regz-table-marked': '<table data-re-ad="financing"><tr><th>Payment</th><td>$1,850 a month</td></tr><tr><th>Term</th><td>30 years</td></tr></table>',
+  'r2-regz-strong-marked': '<div data-re-ad="financing"><p>Own it for a monthly payment of</p><p><strong>$1,850</strong></p></div>',
+  'C11 stat tiles': '<section data-re-ad="financing"><div class="stat"><div>3.5%</div><div>down payment</div></div><div class="stat"><div>$1,850</div><div>monthly payment</div></div></section>',
+  'C11 dl with colons': '<section data-re-ad="financing"><dl><dt>Down payment:</dt><dd>$10,000</dd><dt>Payment:</dt><dd>$1,850 a month</dd></dl></section>',
+};
+for (const [label, html] of Object.entries(SPANNING)) {
+  test(`${label}: a trigger split over blocks of one data-re-ad is REGZ-TRIGGER (marked)`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop(html));
+    assert.deepEqual([r.exit, r.rules], [1, [REGZ_RULE]]);
+    const [f, ...rest] = regzOf(r);
+    assert.deepEqual(rest, [], 'one finding per mark');
+    assert.deepEqual([f.rule, f.severity, f.evidence.reading, f.evidence.scope], [REGZ_RULE, 'blocker', 'marked', html.match(/^<(\w+)/)[1]]);
+    assert.ok(f.evidence.triggers.every((t) => !t.phrase.includes('\n')), 'phrases are reported on one line');
+  });
+}
+
+test('r2-regz-rate-dd-marked: a rate split over a dt and its dd in a data-re-ad is REGZ-RATE-NO-APR (marked)', async () => {
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop('<dl data-re-ad="financing"><dt>Rates from</dt><dd>6.25%</dd></dl>'));
+  assert.deepEqual([r.exit, r.rules], [1, [REGZ_RATE_RULE]]);
+  assert.deepEqual(regzOf(r).map((f) => [f.evidence.reading, f.evidence.scope, f.evidence.rates]), [['marked', 'dl', ['Rates from 6.25%']]]);
+});
+
+const FULL_SPLIT = {
+  'stat tiles': `<section data-re-ad="financing"><div class="stat"><div>10%</div><div>down payment</div></div>
+<div class="stat"><div>$2,388</div><div>monthly payment</div></div><div class="stat"><div>360</div><div>monthly payments</div></div>
+<div class="stat"><div>6.875%</div><div>APR</div></div><div class="stat"><div>Fixed rate</div><div>will not increase</div></div></section>`,
+  dl: `<section data-re-ad="financing"><dl><dt>Down payment:</dt><dd>$42,000 (10%)</dd><dt>Payment:</dt><dd>$2,388 a month</dd>
+<dt>Term:</dt><dd>360 monthly payments</dd><dt>APR:</dt><dd>6.875%</dd><dt>Rate:</dt><dd>fixed rate; it will not increase</dd></dl></section>`,
+};
+for (const [label, html] of Object.entries(FULL_SPLIT)) {
+  test(`a marked ${label} ad with the down payment, term, APR and rate-change lines in other blocks of the mark passes`, async () => {
+    const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop(html));
+    assert.deepEqual([r.exit, regzOf(r)], [0, []]);
+  });
+}
+
+test('a nested data-re-ad keeps its text: the outer mark is judged without it', async () => {
+  const html = `<section data-re-ad="financing"><p>Own it for a payment of $1,850 a month.</p>
+<div data-re-ad="financing"><p>${FULL}</p></div></section>`;
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop(html));
+  assert.deepEqual([r.exit, r.rules], [1, [REGZ_RULE]]);
+  assert.deepEqual(regzOf(r).map((f) => [f.evidence.scope, f.evidence.triggers.map((t) => t.phrase)]), [['section', ['payment of $1,850']]]);
+});
+
+test('r2-regz-dl-unmarked: a trigger split over unmarked blocks gives a finding (exit 1), never a silent pass', async () => {
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h,
+    atTop('<section><h2>Own 14 Heron Way</h2><dl><dt>Monthly payment</dt><dd>$1,850</dd></dl></section>'));
+  assert.deepEqual([r.exit, r.rules], [1, [REGZ_RULE]], 'tx-good states no disclosure anywhere');
+  const [f] = regzOf(r);
+  assert.deepEqual([f.evidence.reading, f.evidence.scope, f.evidence.triggers.map((t) => t.phrase), f.evidence.narrow, f.evidence.wide],
+    ['unmarked', null, ['payment $1,850'], ALL_MISSING, ALL_MISSING]);
+  // With the disclosures elsewhere on the page, the twin.
+  const twin = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h,
+    atTop(`<section><h2>Own 14 Heron Way</h2><dl><dt>Monthly payment</dt><dd>$1,850</dd></dl></section>\n<p>${FULL}</p>`));
+  assert.deepEqual([twin.exit, twin.rules], [1, [TWIN]]);
+  // A full example split over unmarked blocks: no run holds a trigger, so its narrow reading is the phrase alone and
+  // the page's disclosures give the confirm twin, never a pass and never a blocker.
+  const full = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop(FULL_SPLIT.dl.replace(' data-re-ad="financing"', '')));
+  // (The "360 monthly payments" dd is a term alone in its run: REGZ-TERM-MENTION, as before.)
+  assert.deepEqual([full.exit, full.rules], [1, [REGZ_TERM_RULE, TWIN]]);
+  const spanned = regzOf(full).filter((x) => x.rule === TWIN);
+  assert.deepEqual(spanned.map((x) => [x.evidence.reading, x.evidence.triggers.map((t) => t.phrase)]), [
+    ['unmarked', ['Down payment: $42,000', 'payment: $42,000']], ['unmarked', ['Payment: $2,388']],
+  ], 'one unit per stretch of runs a phrase spans (a dt and its dd)');
+  assert.match(spanned[0].message, /in one block \(its words sit in different blocks\); the page states them elsewhere/);
+});
+
+test('a rate split over unmarked blocks is REGZ-RATE-NO-APR (unmarked)', async () => {
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop('<dl><dt>Rates from</dt><dd>6.25%</dd></dl>'));
+  assert.deepEqual([r.exit, r.rules], [1, [REGZ_RATE_RULE]]);
+  assert.deepEqual(regzOf(r).map((f) => [f.evidence.reading, f.evidence.rates, f.evidence.apr_on_page]), [['unmarked', ['Rates from 6.25%'], false]]);
+  const cap = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop('<dl><dt>Cap rates from</dt><dd>5.5%</dd></dl>'));
+  assert.deepEqual(regzOf(cap), [], 'an exclusion in the same run still applies');
+});
+
+// ---- review round 5, C8/C12: rate exclusions stop at a dash, a line break and an element boundary -----------
+
+const RATE_COPY = {
+  'r2-regz-rate-dash': '<section><h2>Buy with us</h2><p>No lender fees - rates from 5.99% this week.</p></section>',
+  'r2-regz-rate-br': '<section><h2>Buy with us</h2><p>No lender fees<br>Rates from 5.99% this week.</p></section>',
+  'strong badge': '<section><h2>Buy with us</h2><p><strong>No lender fees</strong> Rates from 5.99% this week.</p></section>',
+};
+for (const [label, html] of Object.entries(RATE_COPY)) {
+  for (const mark of [false, true]) {
+    const form = mark ? 'marked' : 'unmarked';
+    test(`${label} (${form}): the rate after an exclusion word in another clause is REGZ-RATE-NO-APR`, async () => {
+      const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h, atTop(mark ? ad(html) : html));
+      assert.deepEqual([r.exit, r.rules], [1, [REGZ_RATE_RULE]]);
+      assert.deepEqual(regzOf(r).map((f) => [f.evidence.reading, f.evidence.rates.map((p) => p.toLowerCase())]), [[form, ['rates from 5.99%']]]);
+    });
+  }
+}
+
+test('the strong badge in its own p, as the judge ran it: <section data-re-ad><p><strong>No lender fees</strong> Rates from 5.99% ...', async () => {
+  const r = await checkVariant('tx-good', 'harbor-solo-tx', (h) => h,
+    atTop('<section data-re-ad="financing"><p><strong>No lender fees</strong> Rates from 5.99% this week.</p></section>'));
+  assert.deepEqual([r.exit, r.rules], [1, [REGZ_RATE_RULE]]);
+});

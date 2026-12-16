@@ -382,9 +382,23 @@ test('textRuns: runs break at blocks; text on both sides of a nested block share
   const p = page(`<div>Intro <b>bold</b><ul><li>one</li><li>two <img src="a.png" alt="pic"> x</li></ul>tail<br>end</div>
     <p hidden>gone</p><script>no</script><p>  </p><main><p>a<span style="display:none">b</span>c</p></main>`);
   const runs = textRuns(p);
-  assert.deepEqual(runs.map((r) => r.text), ['Intro bold', 'one', 'two pic x', 'tail end', 'ac']);
+  assert.deepEqual(runs.map((r) => r.text), ['Intro bold', 'one', 'two pic x', 'tail\nend', 'ac']);
   assert.equal(runs[0].block, runs[3].block, 'text on both sides of a nested block shares the block');
   assert.deepEqual(textRuns(pageFromHtml('<p>x</p>')).map((r) => r.text), ['x']);
+});
+
+test('textRuns: a <br> is a line break in run text and never joining white space; bounds mark inline element edges (review round 5, C8, C12)', () => {
+  const runs = (html) => textRuns(page(html)).map((r) => [r.text, r.bounds]);
+  assert.deepEqual(runs('<p>No lender fees<br>Rates from 5.99%</p>'), [['No lender fees\nRates from 5.99%', []]]);
+  assert.deepEqual(runs('<p>a <br> <br>\n b<br></p><p><br>c</p>'), [['a\nb', []], ['c', []]], 'spaces around and runs of breaks collapse to one break; none at the ends');
+  assert.deepEqual(runs('<p>a\n  b</p>'), [['a b', []]], 'a source line break is white space');
+  assert.deepEqual(runs('<p><strong>No lender fees</strong> Rates from 5.99%</p>'), [['No lender fees Rates from 5.99%', [0, 14]]]);
+  assert.deepEqual(runs('<p>Low <em> taxes </em> rates</p>'), [['Low taxes rates', [3, 9]]], 'a bound sits where the text stood when the element began or ended, before any space');
+  assert.deepEqual(runs('<p>one <img src="x.png" alt="pic"> two</p>'), [['one pic two', [3, 7]]], 'alt text is its own element');
+  assert.deepEqual(runs('<p>x<span hidden>y</span>z</p>'), [['xz', []]], 'a hidden element leaves no bound');
+  for (const r of textRuns(page('<div>a <b>b</b><p>c</p><i>d</i> e<br>f</div>'))) {
+    assert.ok(r.bounds.every((b, i) => b >= 0 && b <= r.text.length && (i === 0 || b > r.bounds[i - 1])), `${r.text}: ${r.bounds}`);
+  }
 });
 
 test('runText: the text of the node\'s block without nested blocks', () => {

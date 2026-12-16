@@ -474,7 +474,8 @@ elements, `ul`, plus `body` and `html`.
 
 **Runs.** A run is the visible text inside one block-level element with no block-level element between, image
 `alt` text included, hidden elements skipped (`textRuns(page)`; a block holding a nested block gives one run
-before it and one after it). `runText(node)` is the text of `blockOf(node)` (the nearest block-level element at
+before it and one after it). In a run's text a `<br>` is a line break (`\n`), never joining white space, and the
+run's `bounds` give the offsets where an inline element (or an image's alt text) starts or ends. `runText(node)` is the text of `blockOf(node)` (the nearest block-level element at
 or above the node) without the text of the blocks nested in it; two nodes share a run when `sameRun(a, b)`
 (`blockOf(a) === blockOf(b)`). The run is the narrow reading of § Scope marks and the page's visible text
 (`pageText(page)`) the wide one. No structure is guessed (A27): there is no page-wide, root-wrapper, line-item,
@@ -484,23 +485,37 @@ point, an altered image's label and original link, an SMS box's disclosure, a Re
 inside the thing's scope mark, else judged with the two readings. Computed distance and prominence are Phase
 3's.
 
-**Reg Z scope (Step 4.3, `compliance.reg-z`; scope as of Stage 7 Step 7.4).** Runs are grouped by their
-innermost visible `data-re-ad` mark at or above the run's block (`markScope(run.block, 'ad')`), so the mark
-belongs on a block-level element (or above one): a mark on an inline element inside a block is not seen, and its
-runs get the unmarked reading (the stricter one). A marked scope is one ad, read as a whole:
-its visible text must state the down payment, the terms of repayment, the APR and whether it may increase (the
-disclosures of `REGZ-TRIGGER`'s params); one finding per mark with a missing disclosure: `REGZ-TERM-MENTION`
-when every trigger in it is a term of repayment ("30-year fixed" in market commentary), else `REGZ-TRIGGER`; a
-mark with a rate, no trigger term and no APR gives `REGZ-RATE-NO-APR` (confirm, §1026.24(c)); at most one Reg Z
-finding per mark, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR`, each with
+**Reg Z scope (Step 4.3, `compliance.reg-z`; scope as of Stage 7 Step 7.4 and review round 5).** Runs are
+grouped by their innermost visible `data-re-ad` mark at or above the run's block (`markScope(run.block, 'ad')`), so
+the mark belongs on a block-level element (or above one): a mark on an inline element inside a block is not seen,
+and its runs get the unmarked reading (the stricter one). A marked scope is one ad, read as a whole: its runs,
+joined by line breaks and without the runs of a nested mark (they belong to the inner mark), are one text, and
+every `data-re-ad` mark holding text is judged from it, so a trigger or rate whose label and amount sit in
+different blocks of the mark (a `<dt>` and its `<dd>`, a table header and its cell, stat tiles) is found (C7,
+C11). That text must state the down payment, the terms of repayment, the APR and whether it may increase (the
+disclosures of `REGZ-TRIGGER`'s params), in any block of the mark; one finding per mark with a missing disclosure:
+`REGZ-TERM-MENTION` when every trigger in it is a term of repayment ("30-year fixed" in market commentary), else
+`REGZ-TRIGGER`; a mark with a rate, no trigger term and no APR gives `REGZ-RATE-NO-APR` (confirm, §1026.24(c)); at
+most one Reg Z finding per mark, in the order `REGZ-TRIGGER`, `REGZ-TERM-MENTION`, `REGZ-RATE-NO-APR`, each with
 `evidence.reading: 'marked'`, whatever lies outside the mark (a payment-only mark beside a fully disclosed mark is
 `REGZ-TRIGGER` on the first only). An unmarked run with a trigger: every disclosure in the run passes; a run
 whose triggers are all terms gives `REGZ-TERM-MENTION`; otherwise, a missing requirement, `REGZ-TRIGGER` when the
 page's visible text also lacks a disclosure the run lacks, else `REGZ-TRIGGER-UNMARKED` (through `scopeVerdict`).
 An unmarked run stating a rate with no trigger term and no APR in it gives `REGZ-RATE-NO-APR` (a confirm keeps its
-id), with `apr_on_page` in its evidence.
+id), with `apr_on_page` in its evidence. The text outside every mark is also read as one (its runs joined by line
+breaks): a trigger or rate that no single unmarked run holds (its words sit in different blocks) is a claim whose
+narrow reading is the phrase alone, so it never passes: `REGZ-TERM-MENTION` when it is only terms, else
+`REGZ-TRIGGER` when the page lacks a disclosure and `REGZ-TRIGGER-UNMARKED` when the page states them all; a rate
+gives `REGZ-RATE-NO-APR`; one finding per stretch of runs such phrases span, located at its first run's block.
 Unmarked findings carry `evidence.reading: 'unmarked'`. Hidden text never discloses. Put a payment or rate example
 and its disclosures inside one `data-re-ad` mark, as the template does.
+
+**Rate exclusions** (`REGZ-RATE-NO-APR` params `rate_exclusions`: "cap rates", "tax rates" ...). The excluded word
+counts only when it stands directly before the rate statement, joined to it by plain horizontal white space or by
+one hyphen with no space around it ("vacancy-rates"), and in the same element: a line break (`<br>`), a spaced
+hyphen or hyphen run (" - ", " -- "), any other punctuation, or the start or end of an inline element between the
+two (`textRuns` `bounds`; "`<strong>`No lender fees`</strong>` Rates from 5.99%") ends the word's phrase, and the
+rate is judged (review round 4, R3-1; round 5, C8, C12).
 
 ## Helper API
 
@@ -511,7 +526,8 @@ and its disclosures inside one `data-re-ad` mark, as the template does.
 `<template>` content), `visibleText`, `lineText`, `isHidden`, `blockOf`, `locationOf` (start-tag line and column
 for findings), and the scope helpers (§ Scope marks): `markScope(node, name)` (the innermost visible element at or
 above a node carrying `data-re-<name>`, else null; for `contact-area` also a `data-re-identity="line"` element),
-`textRuns(page)` (the page's runs, `{ block, text }`), `runText(node)` (the narrow reading: the text of
+`textRuns(page)` (the page's runs, `{ block, text, bounds }`: a `<br>` is `\n` in `text`, `bounds` the offsets of
+inline element edges), `runText(node)` (the narrow reading: the text of
 `blockOf(node)` without nested blocks), `sameRun(a, b)` (`blockOf(a) === blockOf(b)`), `pageText(page)` (the
 wide reading: the page's visible text, memoised) and `scopeVerdict({ strict, lenient })` (`pass`, `rule` or
 `unmarked`). Constants: `PAGE_KIND_VALUES`, `CONTACT_KINDS`, `IDENTITY_PARTS`, `BLOCK_ELEMENTS`, `SCOPE_MARKS`
