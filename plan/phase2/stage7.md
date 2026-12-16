@@ -554,19 +554,19 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
     stated.
   - Pass signal: the test command exits 0.
 - **Completion criteria:**
-  - [ ] Test passes (pass signal observed)
-  - [ ] `git grep -n -E "isPageWide|pageWideSet|loneWrapper|isPageShell|isSmallSibling|scopeBlock|blocksBelowPage|nearestGroupingBlock|isLineItem|takesIn|CARD_BOUNDARIES|titleWindow|adScope|adjacent\(" -- packages/`
+  - [x] Test passes (pass signal observed)
+  - [x] `git grep -n -E "isPageWide|pageWideSet|loneWrapper|isPageShell|isSmallSibling|scopeBlock|blocksBelowPage|nearestGroupingBlock|isLineItem|takesIn|CARD_BOUNDARIES|titleWindow|adScope|adjacent\(" -- packages/`
         prints nothing
-  - [ ] `table.yaml` has a row for every probe file and every row names its origin
-  - [ ] No dead code: each helper Step 7.1 added (`markScope`, `textRuns`, `runText`, `sameRun`, `pageText`,
+  - [x] `table.yaml` has a row for every probe file and every row names its origin
+  - [x] No dead code: each helper Step 7.1 added (`markScope`, `textRuns`, `runText`, `sameRun`, `pageText`,
         `scopeVerdict`) is imported by at least one check under `packages/cli/src/checks/compliance/` (a helper
         no check uses is removed with its tests and its contract line), and `SCOPE_MARKS` is read by the
         regression test's stripper and the contract-table test
-  - [ ] No regressions: regression gate passes, plus `npm run test:coverage` (thresholds hold after the removal)
-  - [ ] Committed on `phase-2`; CHANGELOG line recorded under Notes
-- **Status:** [~]
-- **Evidence:** (filled in when the status changes)
-- **Notes:** (none yet)
+  - [x] No regressions: regression gate passes, plus `npm run test:coverage` (thresholds hold after the removal)
+  - [x] Committed on `phase-2`; CHANGELOG line recorded under Notes
+- **Status:** [x]
+- **Evidence:** Action (builder): exit 0, 153/153. Retired-names git grep over packages/ prints nothing (boss, exit 1 on phase-2). Branch commit 462e4ee, merge 0c68748. Files: markup.js, reg-z.js (textRuns re-export removed), compliance-free-regz.test.js, compliance-markup.test.js, compliance-page-wide.test.js (deleted), compliance-scope-regression.test.js, compliance-scope-regz.test.js (scopeBlock test removed), scope-probes/table.yaml and 116 probe pages (58 unmarked verbatim, 58 marked). Wave C suite on phase-2 at 0c68748: npm test exit 0 (1109 tests, 1108 pass, 0 fail, 1 skipped); schemas:check exit 0; data validate exit 0; phase-1.sh ALL PASS; phase-2.sh ALL PASS; test:coverage exit 0 (99.74 / 94.20 / 99.05); claude plugin validate . Validation passed.
+- **Notes:** Three files outside Files touched were changed to remove leftovers the Wave B notes named (reg-z.js re-export, its test, the scopeBlock test); boss accepted (dead-code criterion). Probes run with check --only compliance (HTML-ONE-H1 on probes without h1 was set aside in every review round). r4_t3: REALTOR-FOOTNOTE in both forms (no TX prohibited label in the line). r4_i1: body mode drops tx-good's footer, so TX-IABS-LINK and TX-CPN-LINK appear in both forms; listing part matches the seed. c6a, c17 unmarked give three listing twins. r4_l2: the listing group wraps the card only; Phase 4 must keep agent-bio subtitles out of listing groups (a group's own text is read into every card). Stripped good fixtures: tx-good gives the CONSENT-SMS-DISCLOSURE, LISTING-SOLD-ROLE and LISTING-STATUS-LABEL twins; fl-good gives FL-IDENTITY-UNMARKED; ca, ny, wa exit 0 (no open blocker). For 7.10: comment at test/repo/fixture-marks.test.js:13 still says textRuns comes from reg-z.js. CHANGELOG (for 7.10): New compliance-scope-regression.test.js runs every round 2–4 review probe (test/fixtures/html/scope-probes/) marked and unmarked against table.yaml, and the good fixtures with their scope marks stripped; markup.js's page-wide, lone-wrapper, line-item, scopeBlock and adjacent code and compliance-page-wide.test.js are removed, and reg-z.js no longer re-exports textRuns (D-017, D-018).
 
 ## Step 7.10: Docs, knowledge, CHANGELOG, acceptance and follow-ups in sync
 - **Goal:** every document, knowledge note, script and log describes the marks-based scope exactly as the code
@@ -601,6 +601,6 @@ with its scope marks stripped gives no blocker (only confirm findings beyond its
   - [ ] Every FOLLOW-UPS item marked "(planned: Step 7.x)" is either done with a reference or carries a note
   - [ ] No regressions: full regression gate passes; `claude plugin validate .` exit 0
   - [ ] Committed on `phase-2`
-- **Status:** [ ]
+- **Status:** [~]
 - **Evidence:** (filled in when the status changes)
 - **Notes:** (none yet)

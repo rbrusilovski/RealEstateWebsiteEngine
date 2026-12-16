@@ -215,8 +215,8 @@ Traceability (roadmap Phase 2 item → step):
 - Step 7.6 [x] FL identity next to contact points from contact areas; two readings outside them
 - Step 7.7 [x] SMS consent disclosure and altered images from marks; two readings outside them
 - Step 7.8 [x] License titles from title marks, the first segment and the page
-- Step 7.9 [~] Regression table over the review probes; page-wide heuristic retired
-- Step 7.10 [ ] Docs, knowledge, CHANGELOG, acceptance and follow-ups in sync
+- Step 7.9 [x] Regression table over the review probes; page-wide heuristic retired
+- Step 7.10 [~] Docs, knowledge, CHANGELOG, acceptance and follow-ups in sync
 
 ## Conventions
 - **Repo and branch:** `/home/claude/realestatewebsiteengine`, branch `phase-2` (never `main`; the phase PR
